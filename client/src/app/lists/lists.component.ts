@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { Member } from '../_models/member';
 import { MembersService } from '../_services/members.service';
 import { FormsModule } from '@angular/forms';
@@ -6,11 +6,15 @@ import { MemberCardComponent } from '../members/member-card/member-card.componen
 import { ButtonsModule } from 'ngx-bootstrap/buttons';
 import { Pagination } from '../_models/pagination';
 import { PaginationModule } from 'ngx-bootstrap/pagination';
+import { CommonModule } from '@angular/common';
+import { Router } from '@angular/router';
+import { ToastrService } from 'ngx-toastr';
+import { BsDropdownModule } from 'ngx-bootstrap/dropdown';
 
 @Component({
   selector: 'app-lists',
   standalone: true,
-  imports: [FormsModule, MemberCardComponent, ButtonsModule, PaginationModule],
+  imports: [CommonModule, FormsModule, MemberCardComponent, ButtonsModule, PaginationModule, BsDropdownModule],
   templateUrl: './lists.component.html',
   styleUrl: './lists.component.scss'
 })
@@ -24,8 +28,13 @@ export class ListsComponent implements OnInit{
   pageSize = 12;
   pagination: Pagination | undefined;
   mutualPagination: Pagination | undefined;
+  showProfileModal = false;
+  selectedMember: Member | null = null;
+  hasLikedSelectedMember = false;
 
   private memberService: MembersService = inject(MembersService);
+  private router: Router = inject(Router);
+  private toastr: ToastrService = inject(ToastrService);
 
   constructor() {}
 
@@ -89,6 +98,149 @@ export class ListsComponent implements OnInit{
         this.pageNumber = event.page;
         this.loadLikes();
       }
+    }
+  }
+
+  openProfile(member: Member) {
+    this.selectedMember = member;
+    this.showProfileModal = true;
+    this.checkLikeStatus(member);
+  }
+
+  checkLikeStatus(member: Member) {
+    if(!member || !member.userName) {
+      this.hasLikedSelectedMember = false;
+      return;
+    }
+
+    // Check if current user has liked this member
+    this.memberService.getLikes('liked', 1, 100).subscribe({
+      next: response => {
+        if(response.result) {
+          this.hasLikedSelectedMember = response.result.some(m => m.userName === member.userName);
+        } else {
+          this.hasLikedSelectedMember = false;
+        }
+      },
+      error: () => {
+        this.hasLikedSelectedMember = false;
+      }
+    });
+  }
+
+  closeProfile() {
+    this.showProfileModal = false;
+    this.selectedMember = null;
+    this.hasLikedSelectedMember = false;
+  }
+
+  goToChat(member: Member | null) {
+    if(!member || !member.userName) return;
+    this.router.navigate(['/members', member.userName], { queryParams: { tab: 'Messages' } });
+    this.closeProfile();
+  }
+
+  removeLike(member: Member | null) {
+    if(!member || !member.userName) return;
+
+    if(confirm(`Are you sure you want to remove ${member.knownAs} from your likes?`)) {
+      this.memberService.removeLike(member.userName).subscribe({
+        next: () => {
+          this.toastr.success(`${member.knownAs} removed from likes`);
+          this.hasLikedSelectedMember = false;
+          // Reload current tab to reflect changes
+          if(this.activeTab === 'mutual') {
+            this.loadMutualMatches();
+          } else {
+            this.loadLikes();
+          }
+          this.closeProfile();
+        },
+        error: (err) => {
+          const errorMessage = err.error?.message || 'Failed to remove like';
+          this.toastr.error(errorMessage);
+        }
+      });
+    }
+  }
+
+  blockUser(member: Member | null) {
+    if(!member || !member.userName) return;
+
+    if(confirm(`Are you sure you want to block ${member.knownAs}? This action cannot be undone.`)) {
+      this.memberService.blockUser(member.userName).subscribe({
+        next: () => {
+          this.toastr.success(`${member.knownAs} has been blocked`);
+          // Reload current tab to reflect changes
+          if(this.activeTab === 'mutual') {
+            this.loadMutualMatches();
+          } else {
+            this.loadLikes();
+          }
+          this.closeProfile();
+        },
+        error: (err) => {
+          const errorMessage = err.error?.message || 'Failed to block user';
+          this.toastr.error(errorMessage);
+        }
+      });
+    }
+  }
+
+  reportUser(member: Member | null) {
+    if(!member || !member.userName) return;
+
+    const reportReasons = [
+      'Inappropriate content',
+      'Fake profile',
+      'Harassment',
+      'Spam',
+      'Underage',
+      'Other'
+    ];
+
+    const reasonIndex = prompt(
+      `Please select a reason for reporting ${member.knownAs}:\n\n` +
+      reportReasons.map((r, i) => `${i + 1}. ${r}`).join('\n') +
+      '\n\nEnter the number (1-6):'
+    );
+
+    if(reasonIndex && parseInt(reasonIndex) >= 1 && parseInt(reasonIndex) <= 6) {
+      const selectedReason = reportReasons[parseInt(reasonIndex) - 1];
+      
+      this.memberService.reportUser(member.userName, selectedReason).subscribe({
+        next: () => {
+          this.toastr.info(`Thank you for reporting ${member.knownAs}. We'll review this profile.`);
+          this.closeProfile();
+        },
+        error: (err) => {
+          const errorMessage = err.error?.message || 'Failed to report user';
+          this.toastr.error(errorMessage);
+        }
+      });
+    }
+  }
+
+  hideUser(member: Member | null) {
+    if(!member || !member.userName) return;
+
+    if(confirm(`Hide ${member.knownAs}'s profile from your matches?`)) {
+      this.memberService.hideUser(member.userName).subscribe({
+        next: () => {
+          this.toastr.success(`${member.knownAs}'s profile has been hidden`);
+          // Reload current tab to reflect changes
+          if(this.activeTab === 'mutual') {
+            this.loadMutualMatches();
+          } else {
+            this.loadLikes();
+          }
+          this.closeProfile();
+        },
+        error: (err) => {
+          const errorMessage = err.error?.message || 'Failed to hide user';
+          this.toastr.error(errorMessage);
+        }
+      });
     }
   }
 }

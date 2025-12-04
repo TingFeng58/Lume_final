@@ -25,6 +25,11 @@ export class MessageService {
 
   createHubConnection(user: User, otherUsername: string)
   {
+    // Stop existing connection if any
+    if (this.hubConnection) {
+      this.stopHubConnection();
+    }
+
     this.hubConnection = new HubConnectionBuilder()
       .withUrl(this.hubUrl + 'message?user=' + otherUsername, {
         accessTokenFactory: () => user.token
@@ -32,7 +37,13 @@ export class MessageService {
       .withAutomaticReconnect()
       .build();
 
-      this.hubConnection.start().catch(error => console.log(error));
+      this.hubConnection.start()
+        .then(() => {
+          console.log('SignalR connection established');
+        })
+        .catch(error => {
+          console.error('Error starting SignalR connection:', error);
+        });
 
       this.hubConnection.on('ReceiveMessageThread', messages => {
         this.messageThreadSource.next(messages);
@@ -81,8 +92,33 @@ export class MessageService {
   }
 
   async sendMessage(username: string, content: string){
-    return this.hubConnection?.invoke('SendMessage', {recipientUsername: username, content})
-      .catch(error => console.log(error));
+    if (!this.hubConnection) {
+      console.error('Hub connection not established');
+      return Promise.reject('Hub connection not established');
+    }
+    
+    // Check connection state
+    if (this.hubConnection.state !== 'Connected') {
+      console.warn('Hub connection not connected, state:', this.hubConnection.state);
+      // Try to start connection if it's disconnected
+      if (this.hubConnection.state === 'Disconnected') {
+        try {
+          await this.hubConnection.start();
+        } catch (error) {
+          console.error('Failed to restart connection:', error);
+          return Promise.reject('Failed to establish connection');
+        }
+      } else {
+        return Promise.reject('Connection not ready');
+      }
+    }
+    
+    try {
+      return await this.hubConnection.invoke('SendMessage', {recipientUsername: username, content});
+    } catch (error) {
+      console.error('Error sending message:', error);
+      throw error;
+    }
   }
 
   deleteMessage(id: number){

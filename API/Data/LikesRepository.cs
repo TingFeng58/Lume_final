@@ -104,5 +104,14 @@ namespace API.Data
                 .Include(x => x.LikedUsers)
                 .FirstOrDefaultAsync(x => x.Id == userId);
         }
+
+        public async Task<bool> DeleteUserLike(int sourceUserId, int targetUserId)
+        {
+            var userLike = await _context.Likes.FindAsync(sourceUserId, targetUserId);
+            if(userLike == null) return false;
+
+            _context.Likes.Remove(userLike);
+            return await _context.SaveChangesAsync() > 0;
+        }
     }
 }

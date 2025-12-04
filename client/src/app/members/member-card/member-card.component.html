@@ -1,5 +1,7 @@
 @if(member && member.userName){
-    <div class="match-card" routerLink="/members/{{member.userName}}">
+    <div class="match-card"
+         [routerLink]="disableNavigate ? null : '/members/' + member.userName"
+         (click)="handleClick($event)">
         <div class="card-image-wrapper">
             <img 
                 [src]="getPhotoUrl()" 

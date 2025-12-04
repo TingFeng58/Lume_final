@@ -44,6 +44,36 @@ namespace API.Controllers
             return BadRequest("Failed to like user.");
         }
 
+        [HttpDelete("{username}")]
+        public async Task<ActionResult> RemoveLike(string username)
+        {
+            var sourceUserId = User.GetUserId();
+            var likedUser = await _uow.UserRepository.GetUserByUsernameAsync(username);
+
+            if(likedUser == null) 
+                return NotFound("User not found.");
+
+            var sourceUser = await _uow.UserRepository.GetUserByUsernameAsync(User.GetUsername());
+            if(sourceUser == null)
+                return Unauthorized();
+
+            if(sourceUser.UserName == username) 
+                return BadRequest("You cannot unlike yourself.");
+
+            var userLike = await _uow.LikesRepository.GetUserLike(sourceUserId, likedUser.Id);
+            if(userLike == null) 
+                return BadRequest("You have not liked this user.");
+
+            var deleted = await _uow.LikesRepository.DeleteUserLike(sourceUserId, likedUser.Id);
+            if(!deleted)
+                return BadRequest("Failed to remove like.");
+
+            if(await _uow.Complete()) 
+                return Ok();
+
+            return BadRequest("Failed to save changes.");
+        }
+
         [HttpGet]
         public async Task<ActionResult<PagedList<LikeDto>>> GetUserLikes([FromQuery]LikesParams likesParams)
         {

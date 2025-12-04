@@ -1,91 +1,11 @@
-@if(isMessagesView) {
-    <!-- Modern Chat Interface - Messages Only View -->
-    @if(member && member.userName) {
-        <div class="chat-container">
-            <app-member-messages [username]="member.userName"></app-member-messages>
-        </div>
-    } @else if(routeUsername) {
-        <!-- Fallback: Use username from route params -->
-        <div class="chat-container">
-            <app-member-messages [username]="routeUsername"></app-member-messages>
-        </div>
-    }
-} @else if(member && member.userName) {
-    <!-- Full Member Detail View -->
-    <div class="row">
-        <div class="col-4">
-            <div class="card">
-                <img src="{{member.photoUrl || './assets/user.png'}}" alt="{{member.knownAs}}" class="card-img-top img-thumbnail">
-                <div class="card-body">
-                    @if((presenceService.onlineUsers$ | async)?.includes(member.userName)){
-                        <div class="mb-2">
-                            <i class="class fa fa-user-circle text-success"></i>
-                            Online now
-                        </div>
-                    }
-                    <div>
-                        <strong>Location:</strong>
-                        <p>{{member.city}}, {{member.country}}</p>
-                    </div>
-                    <div>
-                        <strong>Age:</strong>
-                        <p>{{member.age}}</p>
-                    </div>
-                    <div>
-                        <strong>Last Active:</strong>
-                        <p>{{ member.lastActive | timeago}}</p>
-                    </div>
-                    <div>
-                        <strong>Member since:</strong>
-                        <p>{{ member.created | date: "dd MMM yyyy"}}</p>
-                    </div>
-                </div>  
-                <div class="card-footer">
-                    <button class="btn btn-primary" 
-                            [class.btn-success]="hasLikedMember"
-                            [disabled]="hasLikedMember"
-                            (click)="likeMember()">
-                        @if(hasLikedMember) {
-                            <i class="fas fa-heart me-2"></i>Liked
-                        } @else {
-                            <i class="far fa-heart me-2"></i>Like
-                        }
-                    </button>
-                    <button class="btn btn-success" 
-                            [disabled]="!hasLikedMember && !isMutualMatch"
-                            [title]="(!hasLikedMember && !isMutualMatch) ? 'Like this person first to send a message' : 'Send Message'"
-                            (click)="sendMessageClick()">
-                        @if(isMutualMatch) {
-                            <i class="fas fa-star me-2"></i>Match
-                        } @else {
-                            <i class="fas fa-paper-plane me-2"></i>Message
-                        }
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-8">
-            <tabset class="member-tabset" #memberTabs>
-                <tab heading="About {{ member.knownAs }}" (selectTab)="onTabActivated($event)">
-                    <h4>Description</h4>
-                    <p>{{ member.introduction }}</p>
-                    <h4>LookingFor</h4>
-                    <p>{{ member.lookingFor }}</p>
-                </tab>
-                <tab heading="Interests">
-                    <h4>Interests</h4>
-                    <p>{{ member.interests }}</p>
-                </tab>
-                <tab heading="Photos" #photoTab="tab" class="gallery">
-                    @if(photoTab.active){
-                        <gallery [items]="images"></gallery>
-                    }
-                </tab>
-                <tab heading="Messages" (selectTab)="onTabActivated($event)">
-                    <app-member-messages [username]="member.userName"></app-member-messages>
-                </tab>
-            </tabset>
-        </div>
+<!-- Chat Interface Only -->
+@if(member && member.userName) {
+    <div class="chat-container">
+        <app-member-messages [username]="member.userName"></app-member-messages>
     </div>
-} 
+} @else if(routeUsername) {
+    <!-- Fallback: Use username from route params -->
+    <div class="chat-container">
+        <app-member-messages [username]="routeUsername"></app-member-messages>
+    </div>
+}

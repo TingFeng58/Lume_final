@@ -128,4 +128,20 @@ export class MembersService {
       })
     );
   }
+
+  removeLike(username: string){
+    return this.http.delete(this.baseUrl + 'likes/' + username);
+  }
+
+  blockUser(username: string){
+    return this.http.post(this.baseUrl + 'users/block/' + username, {});
+  }
+
+  reportUser(username: string, reason: string){
+    return this.http.post(this.baseUrl + 'users/report/' + username, { reason });
+  }
+
+  hideUser(username: string){
+    return this.http.post(this.baseUrl + 'users/hide/' + username, {});
+  }
 }

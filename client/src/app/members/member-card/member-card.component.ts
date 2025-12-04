@@ -1,4 +1,4 @@
-import { Component, inject, Input } from '@angular/core';
+import { Component, EventEmitter, Output, inject, Input } from '@angular/core';
 import { Member } from '../../_models/member';
 import { RouterLink } from '@angular/router';
 import { MembersService } from '../../_services/members.service';
@@ -15,6 +15,8 @@ import { CommonModule } from '@angular/common';
 })
 export class MemberCardComponent {
   @Input() member: Member | undefined;
+  @Input() disableNavigate = false;
+  @Output() cardClick = new EventEmitter<Member | undefined>();
   private defaultPhoto = './assets/user.png';
 
   private memberService: MembersService = inject(MembersService);
@@ -40,5 +42,13 @@ export class MemberCardComponent {
     this.memberService.addLike(member.userName).subscribe({
       next: () => this.toastr.success('You have liked ' + member.knownAs)
     })
+  }
+
+  handleClick(event: Event) {
+    if (this.disableNavigate) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.cardClick.emit(this.member);
+    }
   }
 }

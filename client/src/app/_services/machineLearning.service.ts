@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, of, catchError } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 export interface SentimentResult {
@@ -26,8 +26,16 @@ export class MachineLearningService {
   analyzeSentimentBatch(
     payload: SentimentPayload[]
   ): Observable<SentimentResult> {
+    // Return empty observable on error - sentiment analysis is optional
     return this.http.post<SentimentResult>(`${this.apiUrl}/sentiment/batch`, {
       messages: payload,
-    });
+    }).pipe(
+      catchError((error) => {
+        // Silently handle errors - sentiment analysis is optional
+        console.warn('Sentiment analysis service unavailable (non-critical):', error);
+        // Return empty observable to prevent error propagation
+        return of({} as SentimentResult);
+      })
+    );
   }
 }

@@ -35,8 +35,8 @@ export const errorsInterceptor: HttpInterceptorFn = (req, next) => {
               // Throw the collected validation errors
               throw modelStateErrors.flat();
             } else {
-              // If there are no validation errors, show a generic bad request error
-              const errorMessage = typeof error.error === 'string' ? error.error : 'Bad Request';
+              // If there are no validation errors, show error message from backend or generic message
+              const errorMessage = error.error?.message || (typeof error.error === 'string' ? error.error : 'Bad Request');
               toastr.error(errorMessage, error.status.toString());
             }
             break;
@@ -49,9 +49,19 @@ export const errorsInterceptor: HttpInterceptorFn = (req, next) => {
             const isUserLookup = req.url.includes('/users/') || req.url.includes('/api/users/');
             const isMessageLookup = req.url.includes('/messages');
             const isLikesLookup = req.url.includes('/likes');
+            const isBlockReportHide = req.url.includes('/block/') || req.url.includes('/report/') || req.url.includes('/hide/');
+            const isMessageThread = req.url.includes('/messages/thread/');
 
-            if (isUserLookup || isMessageLookup || isLikesLookup) {
-              toastr.error('Not found', '404');
+            // For message thread 404s, don't show error - might be new conversation
+            if (isMessageThread) {
+              // Silently handle - component will show empty state
+              break;
+            }
+
+            if (isUserLookup || isMessageLookup || isLikesLookup || isBlockReportHide) {
+              // Show error message but don't redirect - let component handle it
+              const errorMessage = error.error?.message || 'Not found';
+              toastr.error(errorMessage, '404');
             } else {
               router.navigateByUrl('/not-found');
             }
@@ -62,8 +72,16 @@ export const errorsInterceptor: HttpInterceptorFn = (req, next) => {
             router.navigateByUrl('/server-error', navigationExtras);
             break;
           default:
-            // For any other errors, show a generic error message
-            toastr.error('Something went wrong.');
+            // For any other errors, check if it's a SignalR, chat-related, or sentiment analysis error
+            const isChatError = req.url.includes('/message') || req.url.includes('/hub');
+            const isSentimentError = req.url.includes('/sentiment/') || req.url.includes('/api/sentiment/');
+            if (!isChatError && !isSentimentError) {
+              // Only show generic error for non-chat and non-sentiment errors
+              toastr.error('Something went wrong.');
+            } else if (isSentimentError) {
+              // Silently handle sentiment errors - they're optional
+              console.warn('Sentiment analysis error (non-critical):', error);
+            }
             console.log(error);
             break;
         }

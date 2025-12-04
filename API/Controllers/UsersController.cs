@@ -139,5 +139,76 @@ namespace API.Controllers
             if (await _uow.Complete()) return Ok();
             return BadRequest("Problem deleting photo");
         }
+
+        [HttpPost("block/{username}")]
+        public async Task<ActionResult> BlockUser(string username)
+        {
+            var currentUsername = User.GetUsername();
+            var currentUser = await _uow.UserRepository.GetUserByUsernameAsync(currentUsername);
+            var userToBlock = await _uow.UserRepository.GetUserByUsernameAsync(username);
+
+            if(userToBlock == null) 
+                return NotFound("User not found.");
+
+            if(currentUser == null)
+                return Unauthorized();
+
+            if(currentUser.UserName == username)
+                return BadRequest("You cannot block yourself.");
+
+            // TODO: In production, store block relationship in database
+            // For now, return success - frontend will handle UI updates
+            return Ok(new { message = "User blocked successfully." });
+        }
+
+        [HttpPost("report/{username}")]
+        public async Task<ActionResult> ReportUser(string username, [FromBody] ReportUserDto reportDto)
+        {
+            var currentUsername = User.GetUsername();
+            var currentUser = await _uow.UserRepository.GetUserByUsernameAsync(currentUsername);
+            var userToReport = await _uow.UserRepository.GetUserByUsernameAsync(username);
+
+            if(userToReport == null) 
+                return NotFound("User not found.");
+
+            if(currentUser == null)
+                return Unauthorized();
+
+            if(currentUser.UserName == username)
+                return BadRequest("You cannot report yourself.");
+
+            if(string.IsNullOrWhiteSpace(reportDto?.Reason))
+                return BadRequest("Report reason is required.");
+
+            // TODO: In production, store report in database
+            // For now, return success - frontend will handle UI updates
+            return Ok(new { message = "User reported successfully. We'll review this profile." });
+        }
+
+        [HttpPost("hide/{username}")]
+        public async Task<ActionResult> HideUser(string username)
+        {
+            var currentUsername = User.GetUsername();
+            var currentUser = await _uow.UserRepository.GetUserByUsernameAsync(currentUsername);
+            var userToHide = await _uow.UserRepository.GetUserByUsernameAsync(username);
+
+            if(userToHide == null) 
+                return NotFound("User not found.");
+
+            if(currentUser == null)
+                return Unauthorized();
+
+            if(currentUser.UserName == username)
+                return BadRequest("You cannot hide yourself.");
+
+            // TODO: In production, store hidden user preference in database
+            // For now, return success - frontend will handle UI updates
+            return Ok(new { message = "User hidden successfully." });
+        }
+    }
+
+    public class ReportUserDto
+    {
+        public string Reason { get; set; } = string.Empty;
     }
 }

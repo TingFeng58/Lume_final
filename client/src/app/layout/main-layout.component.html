@@ -1,0 +1,155 @@
+<div class="main-layout-container">
+    <div class="row g-0 h-100">
+        <!-- Left Sidebar -->
+        <div class="col-md-3 sidebar-column">
+            <div class="sidebar">
+                <!-- Sidebar Header -->
+                <div class="sidebar-header">
+                    <div class="profile-section" dropdown>
+                        <div style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer;" dropdownToggle>
+                            <img [src]="currentUser?.photoUrl || './assets/user.png'" 
+                                 alt="You" 
+                                 class="profile-avatar">
+                            <span class="profile-label">You</span>
+                        </div>
+                        <div class="dropdown-menu dropdown-menu-end" *dropdownMenu>
+                            <a class="dropdown-item" (click)="navigateToEditProfile()">
+                                <i class="fas fa-cog me-2"></i>Settings
+                            </a>
+                            <li><hr class="dropdown-divider"></li>
+                            <a class="dropdown-item" (click)="logout()">
+                                <i class="fas fa-sign-out-alt me-2"></i>Logout
+                            </a>
+                        </div>
+                    </div>
+                    <div class="header-icons">
+                        <i class="fas fa-compass icon-white" 
+                           title="Discover"
+                           (click)="handleCompassClick()"
+                           [class.active-icon]="showGoalSection || isActiveRoute('/members')"></i>
+                    </div>
+                </div>
+
+                <!-- Navigation Tabs - Side by Side -->
+                <div class="sidebar-tabs-horizontal">
+                    <button class="tab-btn" 
+                            [class.active]="activeTab === 'matches'"
+                            (click)="setActiveTab('matches')">
+                        <i class="fas fa-heart"></i>
+                        <span>Matches</span>
+                    </button>
+                    <button class="tab-btn" 
+                            [class.active]="activeTab === 'messages'"
+                            (click)="setActiveTab('messages')">
+                        <i class="fas fa-envelope"></i>
+                        <span>Messages</span>
+                    </button>
+                </div>
+
+                <!-- Goal-Driven Dating Section - Toggle via compass icon -->
+                @if(showGoalSection) {
+                    <div class="sidebar-content goal-section-container">
+                        <div class="goal-section">
+                            <h5 class="goal-title">GOAL-DRIVEN DATING</h5>
+                            <p class="goal-subtitle">Find people with similar relationship goals</p>
+                            <div class="goal-buttons">
+                                <button class="goal-btn goal-purple" 
+                                        [class.active]="selectedGoal === 'long-term'"
+                                        (click)="filterByGoal('long-term')">
+                                    <i class="fas fa-heart"></i>
+                                    <span>Long-term partner</span>
+                                </button>
+                                <button class="goal-btn goal-orange" 
+                                        [class.active]="selectedGoal === 'short-term'"
+                                        (click)="filterByGoal('short-term')">
+                                    <span>Short-term fun</span>
+                                </button>
+                                <button class="goal-btn goal-pink" 
+                                        [class.active]="selectedGoal === 'friends'"
+                                        (click)="filterByGoal('friends')">
+                                    <i class="fas fa-users"></i>
+                                    <span>New friends</span>
+                                </button>
+                                <button class="goal-btn goal-orange-verified" 
+                                        [class.active]="selectedGoal === 'verified'"
+                                        (click)="filterByGoal('verified')">
+                                    <i class="fas fa-check-circle"></i>
+                                    <span>Photo Verified</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <!-- Recent Content - Show based on active tab -->
+                <div class="sidebar-content recent-content">
+                    @if(activeTab === 'matches') {
+                        <div class="recent-matches">
+                            <div class="likes-card" (click)="navigateToMatches()">
+                                <div class="likes-circle">
+                                    <span class="likes-number">{{ likesCount }}</span>
+                                </div>
+                                <div class="likes-text">
+                                    <span class="likes-count">{{ likesCount }} Likes</span>
+                                    <i class="fas fa-heart likes-icon"></i>
+                                </div>
+                            </div>
+                            <div class="recent-list">
+                                <h6 class="recent-title">Recent Matches</h6>
+                                @if(recentMatches && recentMatches.length > 0) {
+                                    <div class="recent-items">
+                                        @for(match of recentMatches; track match.userName) {
+                                            <div class="recent-item" (click)="navigateToMember(match.userName)">
+                                                <img [src]="match.photoUrl || './assets/user.png'" 
+                                                     [alt]="match.knownAs" 
+                                                     class="recent-avatar">
+                                                <div class="recent-info">
+                                                    <div class="recent-name">{{ match.knownAs }}</div>
+                                                    <div class="recent-meta">{{ match.age }} years old</div>
+                                                </div>
+                                            </div>
+                                        }
+                                    </div>
+                                } @else {
+                                    <p class="recent-empty">No recent matches</p>
+                                }
+                            </div>
+                        </div>
+                    }
+
+                    @if(activeTab === 'messages') {
+                        <div class="recent-messages">
+                            <div class="recent-list">
+                                <h6 class="recent-title">Recent Messages</h6>
+                                @if(recentMessages && recentMessages.length > 0) {
+                                    <div class="recent-items">
+                                        @for(message of recentMessages; track message.id) {
+                                            <div class="recent-item" (click)="navigateToMessage(message)">
+                                                <img [src]="getMessagePhoto(message) || './assets/user.png'" 
+                                                     [alt]="getMessageName(message)" 
+                                                     class="recent-avatar">
+                                                <div class="recent-info">
+                                                    <div class="recent-name">{{ getMessageName(message) }}</div>
+                                                    <div class="recent-preview">{{ message.content }}</div>
+                                                    <div class="recent-time">{{ message.messageSent | timeago }}</div>
+                                                </div>
+                                            </div>
+                                        }
+                                    </div>
+                                } @else {
+                                    <p class="recent-empty">No recent messages</p>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <div class="col-md-9 main-content-area">
+            <router-outlet></router-outlet>
+        </div>
+    </div>
+</div>
+

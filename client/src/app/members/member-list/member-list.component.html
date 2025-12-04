@@ -1,90 +1,113 @@
-<div class="text-center mt-20" style="margin-top: 150px">
-    <h2>Your matches - {{ pagination?.totalItems }}</h2>
-</div>
+<div class="discover-content">
+    <div class="swipe-area">
+                @if(currentMember) {
+                    <div class="swipe-card" [@cardAnimation]="cardState">
+                        <div class="card-image-container">
+                            <img [src]="currentMember.photoUrl || './assets/user.png'" 
+                                 [alt]="currentMember.knownAs" 
+                                 class="card-image">
+                            <div class="card-overlay">
+                                <div class="status-indicator">
+                                    <span class="status-dot"></span>
+                                    <span class="status-text">Recently Active</span>
+                                </div>
+                                <div class="card-info">
+                                    <h2 class="card-name">{{ currentMember.knownAs.toUpperCase() }}, {{ currentMember.age }}</h2>
+                                    <div class="card-location">
+                                        <i class="fas fa-map-marker-alt"></i>
+                                        <span>Lives in {{ getLocationText() }}</span>
+                                    </div>
+                                    <div class="card-nearby">
+                                        <i class="fas fa-paper-plane"></i>
+                                        <span>Nearby</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
 
-@if(userParams){
-    <div class="container mt-3">
-        <form #form="ngForm" class="d-flex mb-3" (ngSubmit)="loadMembers()" autocomplete="off">
-            <div class="d-flex mx-2">
-                <label class="col-form-label">Age From: </label>
-                <input 
-                    type="number" 
-                    class="form-control ms-1" 
-                    style="width: 80px" 
-                    name="minAge" 
-                    [(ngModel)]="userParams.minAge">
-            </div>
-            <div class="d-flex mx-2">
-                <label class="col-form-label">Age To: </label>
-                <input 
-                    type="number" 
-                    class="form-control ms-1" 
-                    style="width: 80px" 
-                    name="maxAge" 
-                    [(ngModel)]="userParams.maxAge">
-            </div>
-            <div class="d-flex px-2">
-                <label class="col-form-label me-2">Show: </label>
-                <select 
-                    name="gender" 
-                    style="width: 155px" 
-                    class="form-select ms-1" 
-                    [(ngModel)]="userParams.gender">
-                    @for(gender of genderList; track gender){
-                        <option [value]="gender.value">
-                            {{ gender.display }}
-                        </option>
-                    }
-                </select>
-            </div>
-            <button class="btn btn-primary ms-1" type="submit">Apply Filters</button>
-            <button class="btn btn-info ms-1" type="button" (click)="resetFilters()">Reset Filters</button>
-            <div class="col">
-                <div class="btn-group float-end">
-                    <button
-                        type="button" 
-                        class="btn btn-primary" 
-                        name="orderBy"
-                        [(ngModel)]="userParams.orderBy"
-                        btnRadio="lastActive" 
-                        (click)="loadMembers()">
-                        Last Active
-                    </button>
-                    <button
-                        type="button" 
-                        class="btn btn-primary" 
-                        name="orderBy"
-                        [(ngModel)]="userParams.orderBy"
-                        btnRadio="created" 
-                        (click)="loadMembers()">
-                        Newest Members
-                    </button>
+                        <!-- Expanded Profile Info -->
+                        @if(profileExpanded) {
+                            <div class="expanded-profile">
+                                <div class="profile-section">
+                                    <h4>About</h4>
+                                    <p>{{ currentMember.introduction || 'No introduction provided' }}</p>
+                                </div>
+                                <div class="profile-section">
+                                    <h4>Looking For</h4>
+                                    <p>{{ currentMember.lookingFor || 'Not specified' }}</p>
+                                </div>
+                                @if(currentMember.interests) {
+                                    <div class="profile-section">
+                                        <h4>Interests</h4>
+                                        <div class="interests-tags">
+                                            @for(interest of getInterestsArray(); track interest) {
+                                                <span class="tag">{{ interest }}</span>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                } @else {
+                    <div class="no-more-cards">
+                        <i class="fas fa-heart-broken fa-4x text-muted mb-3"></i>
+                        <h3>No more profiles</h3>
+                        <p class="text-muted">Try adjusting your filters or check back later!</p>
+                        <button class="btn btn-primary mt-3" (click)="resetFilters()">
+                            <i class="fas fa-redo me-2"></i>Refresh
+                        </button>
+                    </div>
+                }
+
+                <!-- Action Buttons -->
+                @if(currentMember) {
+                    <div class="action-buttons">
+                        <button class="action-btn btn-refresh" (click)="undoSwipe()" title="Undo">
+                            <i class="fas fa-redo"></i>
+                        </button>
+                        <button class="action-btn btn-nope" (click)="swipeLeft()" title="Nope">
+                            <i class="fas fa-times"></i>
+                        </button>
+                        <button class="action-btn btn-like" (click)="swipeRight()" title="Like">
+                            <i class="fas fa-heart"></i>
+                        </button>
+                        <button class="action-btn btn-message" (click)="sendMessage()" title="Send Message">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                }
+    </div>
+
+    <!-- Tips Panel -->
+    @if(showTips) {
+        <div class="tips-panel">
+            <button class="tips-close" (click)="dismissTips()" title="Close tips">
+                <i class="fas fa-times"></i>
+            </button>
+            <div class="tips-content">
+                <h4 class="tips-title">
+                    <i class="fas fa-lightbulb me-2"></i>Tips
+                </h4>
+                <div class="tips-list">
+                    <div class="tip-item">
+                        <i class="fas fa-hand-pointer tip-icon"></i>
+                        <p>Swipe right to like someone</p>
+                    </div>
+                    <div class="tip-item">
+                        <i class="fas fa-times tip-icon"></i>
+                        <p>Swipe left to pass</p>
+                    </div>
+                    <div class="tip-item">
+                        <i class="fas fa-redo tip-icon"></i>
+                        <p>Click undo to go back</p>
+                    </div>
+                    <div class="tip-item">
+                        <i class="fas fa-paper-plane tip-icon"></i>
+                        <p>Send a message to start chatting</p>
+                    </div>
                 </div>
             </div>
-        </form>
-    </div>
-}
-
-<div class="row">
-    @for(member of members; track member){
-        <div class="col-2">
-            <member-card [member]="member"></member-card>
         </div>
     }
 </div>
-
-@if(pagination){
-    <div class="d-flex justify-content-center">
-        <pagination 
-            [boundaryLinks]="true" 
-            [totalItems]="pagination.totalItems"
-            [itemsPerPage]="pagination.itemsPerPage"
-            [maxSize]="12"
-            (pageChanged)="pageChanged($event)"
-            previousText="&lsaquo;" 
-            nextText="&rsaquo;" 
-            firstText="&laquo;" 
-            lastText="&raquo;">
-    </pagination>
-    </div>
-}

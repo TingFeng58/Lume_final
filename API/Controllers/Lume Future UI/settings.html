@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings - Lumé</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="styles.css" rel="stylesheet">
+    <link href="settings.css" rel="stylesheet">
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav class="navbar navbar-expand-lg navbar-dark fixed-top">
+        <div class="container">
+            <a class="navbar-brand" href="index.html">
+                <i class="fas fa-dove me-2"></i>Lumé
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="discover.html">
+                    <i class="fas fa-search me-1"></i>Discover
+                </a>
+                <a class="nav-link" href="matches.html">
+                    <i class="fas fa-heart me-1"></i>Matches
+                </a>
+                <a class="nav-link" href="messages.html">
+                    <i class="fas fa-envelope me-1"></i>Messages
+                </a>
+                <div class="dropdown">
+                    <a class="nav-link dropdown-toggle active" href="#" role="button" data-bs-toggle="dropdown">
+                        <i class="fas fa-user me-1"></i>Profile
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="profile.html">My Profile</a></li>
+                        <li><a class="dropdown-item active" href="settings.html">Settings</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="index.html">Logout</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container-fluid mt-5 pt-5">
+        <div class="row">
+            <!-- Settings Sidebar -->
+            <div class="col-lg-3 col-md-4">
+                <div class="settings-sidebar">
+                    <div class="settings-nav">
+                        <div class="nav-item active" data-target="account">
+                            <i class="fas fa-user-cog"></i>
+                            <span>Account Settings</span>
+                        </div>
+                        <div class="nav-item" data-target="discovery">
+                            <i class="fas fa-search"></i>
+                            <span>Discovery Settings</span>
+                        </div>
+                        <div class="nav-item" data-target="privacy">
+                            <i class="fas fa-shield-alt"></i>
+                            <span>Privacy & Visibility</span>
+                        </div>
+                        <div class="nav-item" data-target="notifications">
+                            <i class="fas fa-bell"></i>
+                            <span>Notifications</span>
+                        </div>
+                        <div class="nav-item" data-target="appearance">
+                            <i class="fas fa-palette"></i>
+                            <span>Appearance</span>
+                        </div>
+                        <div class="nav-item" data-target="preferences">
+                            <i class="fas fa-cog"></i>
+                            <span>Display Preferences</span>
+                        </div>
+                        <div class="nav-item" data-target="safety">
+                            <i class="fas fa-shield-alt"></i>
+                            <span>Safety & Support</span>
+                        </div>
+                        <div class="nav-item" data-target="legal">
+                            <i class="fas fa-gavel"></i>
+                            <span>Legal & Policies</span>
+                        </div>
+                        <div class="nav-item danger" data-target="danger">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <span>Danger Zone</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Settings Content -->
+            <div class="col-lg-9 col-md-8">
+                <div class="settings-content">
+                    <!-- Account Settings -->
+                    <div class="settings-section active" id="account">
+                        <h3><i class="fas fa-user-cog me-2"></i>Account Settings</h3>
+                        
+                        <div class="settings-card">
+                            <h5>Profile Information</h5>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <label class="form-label">Email Address</label>
+                                    <input type="email" class="form-control" value="user@example.com">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Phone Number</label>
+                                    <input type="tel" class="form-control" value="+1 234 567 8900">
+                                </div>
+                            </div>
+                            <div class="row mt-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Date of Birth</label>
+                                    <input type="date" class="form-control" value="1995-06-15">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Gender</label>
+                                    <select class="form-select">
+                                        <option>Male</option>
+                                        <option>Female</option>
+                                        <option>Non-binary</option>
+                                        <option>Prefer not to say</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <h5>Password & Security</h5>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <label class="form-label">Current Password</label>
+                                    <input type="password" class="form-control">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">New Password</label>
+                                    <input type="password" class="form-control">
+                                </div>
+                            </div>
+                            <div class="row mt-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Confirm New Password</label>
+                                    <input type="password" class="form-control">
+                                </div>
+                                <div class="col-md-6">
+                                    <button class="btn btn-primary mt-4">Change Password</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <h5>Two-Factor Authentication</h5>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <p class="mb-1">Add an extra layer of security to your account</p>
+                                    <small class="text-muted">Receive a code via SMS or email when signing in</small>
+                                </div>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="twoFactor">
+                                    <label class="form-check-label" for="twoFactor"></label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Discovery Settings -->
+                    <div class="settings-section" id="discovery">
+                        <h3><i class="fas fa-search me-2"></i>Discovery Settings</h3>
+                        
+                        <div class="settings-card">
+                            <h5>Who You See</h5>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <label class="form-label">Show Me</label>
+                                    <select class="form-select">
+                                        <option>Everyone</option>
+                                        <option>Men</option>
+                                        <option>Women</option>                              
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Age Range</label>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <input type="number" class="form-control" value="18" min="18" max="100">
+                                        <span>to</span>
+                                        <input type="number" class="form-control" value="35" min="18" max="100">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <h5>Distance & Location</h5>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <label class="form-label">Maximum Distance</label>
+                                    <select class="form-select" id="maxDistance">
+                                        <option value="1">1 km</option>
+                                        <option value="5">5 km</option>
+                                        <option value="10">10 km</option>
+                                        <option value="25">25 km</option>
+                                        <option value="50">50 km</option>
+                                        <option value="100">100 km</option>
+                                        <option value="global">Global</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Location</label>
+                                    <input type="text" class="form-control" value="New York, NY" placeholder="Enter your location">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <h5>Discovery Preferences</h5>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="showOnline" checked>
+                                <label class="form-check-label" for="showOnline">Show online status</label>
+                            </div>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="showLastActive" checked>
+                                <label class="form-check-label" for="showLastActive">Show last active time</label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="showDistance">
+                                <label class="form-check-label" for="showDistance">Show distance</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Privacy & Visibility -->
+                    <div class="settings-section" id="privacy">
+                        <h3><i class="fas fa-shield-alt me-2"></i>Privacy & Visibility</h3>
+                        
+                        <div class="settings-card">
+                            <h5>Profile Visibility</h5>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="profileVisible" checked>
+                                <label class="form-check-label" for="profileVisible">Make my profile visible to others</label>
+                            </div>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="showAge" checked>
+                                <label class="form-check-label" for="showAge">Show my age</label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="showLocation" checked>
+                                <label class="form-check-label" for="showLocation">Show my location</label>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <h5>Blocked Contacts</h5>
+                            <div class="blocked-contacts">
+                                <div class="blocked-contact">
+                                    <img src="https://randomuser.me/api/portraits/women/32.jpg" class="blocked-avatar" alt="Blocked User">
+                                    <div class="blocked-info">
+                                        <h6>Sarah Chen</h6>
+                                        <small class="text-muted">Blocked on Dec 15, 2023</small>
+                                    </div>
+                                    <button class="btn btn-outline-danger btn-sm">Unblock</button>
+                                </div>
+                                <div class="blocked-contact">
+                                    <img src="https://randomuser.me/api/portraits/women/45.jpg" class="blocked-avatar" alt="Blocked User">
+                                    <div class="blocked-info">
+                                        <h6>Emma Rodriguez</h6>
+                                        <small class="text-muted">Blocked on Dec 10, 2023</small>
+                                    </div>
+                                    <button class="btn btn-outline-danger btn-sm">Unblock</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <h5>Data & Privacy</h5>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="dataAnalytics" checked>
+                                <label class="form-check-label" for="dataAnalytics">Allow data analytics</label>
+                            </div>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="personalizedAds" checked>
+                                <label class="form-check-label" for="personalizedAds">Personalized advertisements</label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="thirdPartySharing">
+                                <label class="form-check-label" for="thirdPartySharing">Third-party data sharing</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Notifications -->
+                    <div class="settings-section" id="notifications">
+                        <h3><i class="fas fa-bell me-2"></i>Notifications</h3>
+                        
+                        <div class="settings-card">
+                            <h5>Push Notifications</h5>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="newMatches" checked>
+                                <label class="form-check-label" for="newMatches">New matches</label>
+                            </div>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="newMessages" checked>
+                                <label class="form-check-label" for="newMessages">New messages</label>
+                            </div>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="likes" checked>
+                                <label class="form-check-label" for="likes">New likes</label>
+                            </div>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="superLikes">
+                                <label class="form-check-label" for="superLikes">Super likes</label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="events">
+                                <label class="form-check-label" for="events">Events and activities</label>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <h5>Email Notifications</h5>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="emailMatches" checked>
+                                <label class="form-check-label" for="emailMatches">New matches</label>
+                            </div>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="emailMessages">
+                                <label class="form-check-label" for="emailMessages">New messages</label>
+                            </div>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="emailUpdates" checked>
+                                <label class="form-check-label" for="emailUpdates">App updates and news</label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="emailMarketing">
+                                <label class="form-check-label" for="emailMarketing">Marketing emails</label>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <h5>Notification Schedule</h5>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <label class="form-label">Quiet Hours</label>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <input type="time" class="form-control" value="22:00">
+                                        <span>to</span>
+                                        <input type="time" class="form-control" value="08:00">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Time Zone</label>
+                                    <select class="form-select">
+                                        <option>Eastern Time (ET)</option>
+                                        <option>Central Time (CT)</option>
+                                        <option>Mountain Time (MT)</option>
+                                        <option>Pacific Time (PT)</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Appearance -->
+                    <div class="settings-section" id="appearance">
+                        <h3><i class="fas fa-palette me-2"></i>Appearance</h3>
+                        
+                        <div class="settings-card">
+                            <h5>Theme</h5>
+                            <div class="theme-options">
+                                <div class="theme-option active">
+                                    <div class="theme-preview light"></div>
+                                    <span>Light</span>
+                                </div>
+                                <div class="theme-option">
+                                    <div class="theme-preview dark"></div>
+                                    <span>Dark</span>
+                                </div>
+                                <div class="theme-option">
+                                    <div class="theme-preview auto"></div>
+                                    <span>Auto</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <h5>Text Size</h5>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="textSize" id="textSmall">
+                                <label class="form-check-label" for="textSmall">Small</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="textSize" id="textMedium" checked>
+                                <label class="form-check-label" for="textMedium">Medium</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="textSize" id="textLarge">
+                                <label class="form-check-label" for="textLarge">Large</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Display Preferences -->
+                    <div class="settings-section" id="preferences">
+                        <h3><i class="fas fa-cog me-2"></i>Display Preferences</h3>
+                        
+                        <div class="settings-card">
+                            <h5>Language</h5>
+                            <select class="form-select">
+                                <option>English (US)</option>
+                                <option>English (UK)</option>
+                                <option>Spanish</option>
+                                <option>French</option>
+                                <option>German</option>
+                                <option>Italian</option>
+                                <option>Portuguese</option>
+                                <option>Russian</option>
+                                <option>Chinese</option>
+                                <option>Japanese</option>
+                                <option>Korean</option>
+                            </select>
+                        </div>
+
+                        <div class="settings-card">
+                            <h5>Distance Units</h5>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="distanceUnit" id="miles" checked>
+                                <label class="form-check-label" for="miles">Miles</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="distanceUnit" id="kilometers">
+                                <label class="form-check-label" for="kilometers">Kilometers</label>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <h5>Date Format</h5>
+                            <select class="form-select">
+                                <option>MM/DD/YYYY</option>
+                                <option>DD/MM/YYYY</option>
+                                <option>YYYY-MM-DD</option>
+                            </select>
+                        </div>
+
+                        <div class="settings-card">
+                            <h5>Time Format</h5>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="timeFormat" id="12hour" checked>
+                                <label class="form-check-label" for="12hour">12-hour</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="timeFormat" id="24hour">
+                                <label class="form-check-label" for="24hour">24-hour</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Safety & Support -->
+                    <div class="settings-section" id="safety">
+                        <h3><i class="fas fa-shield-alt me-2"></i>Safety & Support</h3>
+                        
+                        <div class="settings-card">
+                            <h5>Safety Features</h5>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="safetyCheck" checked>
+                                <label class="form-check-label" for="safetyCheck">Safety check reminders</label>
+                            </div>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="emergencyContacts">
+                                <label class="form-check-label" for="emergencyContacts">Emergency contacts</label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="locationSharing">
+                                <label class="form-check-label" for="locationSharing">Location sharing with trusted contacts</label>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <h5>Help & Support</h5>
+                            <div class="support-links">
+                                <a href="#" class="support-link">
+                                    <i class="fas fa-question-circle"></i>
+                                    <span>Help Center</span>
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                                <a href="#" class="support-link">
+                                    <i class="fas fa-comments"></i>
+                                    <span>Contact Support</span>
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                                <a href="#" class="support-link">
+                                    <i class="fas fa-bug"></i>
+                                    <span>Report a Bug</span>
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                                <a href="#" class="support-link">
+                                    <i class="fas fa-star"></i>
+                                    <span>Rate the App</span>
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <h5>Safety Resources</h5>
+                            <div class="support-links">
+                                <a href="#" class="support-link">
+                                    <i class="fas fa-heart"></i>
+                                    <span>Dating Safety Tips</span>
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                                <a href="#" class="support-link">
+                                    <i class="fas fa-exclamation-triangle"></i>
+                                    <span>Report Inappropriate Behavior</span>
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                                <a href="#" class="support-link">
+                                    <i class="fas fa-user-shield"></i>
+                                    <span>Block & Report</span>
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Legal & Policies -->
+                    <div class="settings-section" id="legal">
+                        <h3><i class="fas fa-gavel me-2"></i>Legal & Policies</h3>
+                        
+                        <div class="settings-card">
+                            <h5>Legal Documents</h5>
+                            <div class="support-links">
+                                <a href="#" class="support-link">
+                                    <i class="fas fa-file-contract"></i>
+                                    <span>Terms of Service</span>
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                                <a href="#" class="support-link">
+                                    <i class="fas fa-user-shield"></i>
+                                    <span>Privacy Policy</span>
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                                <a href="#" class="support-link">
+                                    <i class="fas fa-cookie-bite"></i>
+                                    <span>Cookie Policy</span>
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                                <a href="#" class="support-link">
+                                    <i class="fas fa-shield-alt"></i>
+                                    <span>Safety Policy</span>
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                                <a href="#" class="support-link">
+                                    <i class="fas fa-balance-scale"></i>
+                                    <span>Community Guidelines</span>
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <h5>Data & Privacy</h5>
+                            <div class="support-links">
+                                <a href="#" class="support-link">
+                                    <i class="fas fa-download"></i>
+                                    <span>Download My Data</span>
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                                <a href="#" class="support-link">
+                                    <i class="fas fa-edit"></i>
+                                    <span>Request Data Correction</span>
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                                <a href="#" class="support-link">
+                                    <i class="fas fa-trash"></i>
+                                    <span>Request Data Deletion</span>
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Danger Zone -->
+                    <div class="settings-section" id="danger">
+                        <h3><i class="fas fa-exclamation-triangle me-2 text-danger"></i>Danger Zone</h3>
+                        
+                        <div class="settings-card danger-card">
+                            <h5 class="text-danger">Delete Account</h5>
+                            <p class="text-muted">Once you delete your account, there is no going back. Please be certain.</p>
+                            <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#deleteAccountModal">
+                                <i class="fas fa-trash me-2"></i>Delete Account
+                            </button>
+                        </div>
+
+                        <div class="settings-card danger-card">
+                            <h5 class="text-danger">Deactivate Account</h5>
+                            <p class="text-muted">Temporarily hide your profile from other users. You can reactivate anytime.</p>
+                            <button class="btn btn-outline-danger">
+                                <i class="fas fa-pause me-2"></i>Deactivate Account
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Account Modal -->
+    <div class="modal fade" id="deleteAccountModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-danger">Delete Account</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Are you sure you want to delete your account? This action cannot be undone.</p>
+                    <p class="text-muted small">All your data, matches, and messages will be permanently deleted.</p>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="confirmDelete">
+                        <label class="form-check-label" for="confirmDelete">
+                            I understand that this action is irreversible
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" disabled id="confirmDeleteBtn">Delete Account</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="settings.js"></script>
+</body>
+</html> 

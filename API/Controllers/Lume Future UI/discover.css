@@ -1,0 +1,315 @@
+body {
+    background: #f9f9f6;
+}
+
+/* Discover Page Styles */
+
+.swipe-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 80vh;
+    padding: 2rem 0;
+}
+
+/* Add extra top margin to main container */
+.container-fluid {
+    margin-top: 6rem !important;
+    padding-top: 2rem !important;
+}
+
+.swipe-card {
+    position: relative;
+    width: 350px;
+    height: 500px;
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s ease;
+    cursor: grab;
+    margin-bottom: 2rem;
+}
+
+.swipe-card:active {
+    cursor: grabbing;
+}
+
+.swipe-card.active {
+    transform: scale(1);
+}
+
+.swipe-card.swiped-left {
+    transform: translateX(-100vw) rotate(-20deg);
+    opacity: 0;
+}
+
+.swipe-card.swiped-right {
+    transform: translateX(100vw) rotate(20deg);
+    opacity: 0;
+}
+
+.card-image {
+    width: 100%;
+    height: 100%;
+    position: relative;
+}
+
+.card-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.card-overlay {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
+    color: white;
+    padding: 2rem 1.5rem 1.5rem;
+}
+
+.user-info h3 {
+    font-size: 1.5rem;
+    font-weight: bold;
+    margin-bottom: 0.5rem;
+}
+
+.user-info p {
+    margin-bottom: 0.5rem;
+    font-size: 0.9rem;
+}
+
+.user-info .bio {
+    font-size: 0.85rem;
+    opacity: 0.9;
+    margin-top: 0.5rem;
+}
+
+.card-actions {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+}
+
+.btn-circle {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+    transition: all 0.3s ease;
+}
+
+.btn-circle:hover {
+    transform: scale(1.1);
+}
+
+.btn-circle.btn-lg {
+    width: 60px;
+    height: 60px;
+    font-size: 1.2rem;
+}
+
+.swipe-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+}
+
+/* Filter Card */
+.filter-card {
+    position: sticky;
+    top: 100px;
+    max-height: calc(100vh - 120px);
+    overflow-y: auto;
+}
+
+/* Blue-purple gradient for headers */
+.filter-card .card-header {
+    background: linear-gradient(135deg, #4f8cff 0%, #a259e6 100%);
+    color: white;
+    border-radius: var(--border-radius) var(--border-radius) 0 0;
+}
+
+/* Stats Card */
+.stats-card .card-header {
+    background: linear-gradient(135deg, #4f8cff 0%, #a259e6 100%);
+    color: white;
+    border-radius: var(--border-radius) var(--border-radius) 0 0;
+}
+
+.stats-card .card-body {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+}
+
+.stat-item {
+    text-align: center;
+    padding: 1rem 0;
+    border-bottom: 1px solid #eee;
+}
+
+.stat-item:last-child {
+    border-bottom: none;
+}
+
+.stat-number {
+    font-size: 2rem;
+    font-weight: bold;
+    color: var(--primary-color);
+}
+
+.stat-label {
+    font-size: 0.9rem;
+    color: #666;
+    margin-top: 0.25rem;
+}
+
+/* Activity Items */
+.activity-item {
+    display: flex;
+    align-items: center;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid #eee;
+}
+
+.activity-item:last-child {
+    border-bottom: none;
+}
+
+.activity-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #f8f9fa;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 1rem;
+}
+
+.activity-text {
+    flex: 1;
+    font-size: 0.9rem;
+}
+
+.activity-icon .fas.fa-heart {
+    color: var(--primary-color);
+}
+
+.activity-icon .fas.fa-comment {
+    color: var(--primary-color);
+}
+
+/* Responsive Design */
+@media (max-width: 992px) {
+    .swipe-card {
+        width: 300px;
+        height: 450px;
+    }
+    
+    .swipe-actions {
+        gap: 0.5rem;
+    }
+    
+    .btn-circle.btn-lg {
+        width: 50px;
+        height: 50px;
+        font-size: 1rem;
+    }
+}
+
+@media (max-width: 768px) {
+    .swipe-container {
+        min-height: 60vh;
+    }
+    
+    .swipe-card {
+        width: 280px;
+        height: 400px;
+    }
+    
+    .card-overlay {
+        padding: 1.5rem 1rem 1rem;
+    }
+    
+    .user-info h3 {
+        font-size: 1.3rem;
+    }
+    
+    .swipe-actions {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+}
+
+/* Swipe Animation */
+@keyframes swipeLeft {
+    to {
+        transform: translateX(-100vw) rotate(-20deg);
+        opacity: 0;
+    }
+}
+
+@keyframes swipeRight {
+    to {
+        transform: translateX(100vw) rotate(20deg);
+        opacity: 0;
+    }
+}
+
+.swipe-left {
+    animation: swipeLeft 0.5s ease-out forwards;
+}
+
+.swipe-right {
+    animation: swipeRight 0.5s ease-out forwards;
+}
+
+/* Like/Dislike Indicators */
+.like-indicator {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 4rem;
+    color: var(--success-color);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.dislike-indicator {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 4rem;
+    color: var(--danger-color);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.like-indicator.show,
+.dislike-indicator.show {
+    opacity: 1;
+}
+
+/* Loading State */
+.swipe-card.loading {
+    opacity: 0.7;
+    pointer-events: none;
+}
+
+.loading-spinner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: var(--primary-color);
+} 

@@ -18,9 +18,11 @@ import { HasRoleDirective } from '../_directives/has-role.directive';
 export class NavComponent implements OnInit{
 
   model: any = {};
+  showLoginModal = false;
+  showRegisterModal = false;
 
   accountService: AccountService = inject(AccountService);
-  private router: Router = inject(Router);
+  router: Router = inject(Router);
   private toastr: ToastrService = inject(ToastrService);
 
   ngOnInit(): void {}
@@ -30,6 +32,7 @@ export class NavComponent implements OnInit{
       next: () => {
         this.router.navigateByUrl('/members');
         this.model = {};
+        this.showLoginModal = false;
       },
       error: error => this.toastr.error(error.error)
     })

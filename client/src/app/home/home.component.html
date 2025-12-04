@@ -1,19 +1,40 @@
-<div class="container" style="text-align: center; margin-top: 150px;">
-    @if(!registerMode){
-        <h1>Find your match</h1>
-        <p>Come on in to view your matches... all you need to do is sign up!</p>
-        <div>
-            <button class="btn btn-primary me-2" (click)="setRegisterMode()">Register</button>
-            <button class="btn btn-primary btn-info">Learn More</button>
-        </div>
-    }
-    @else{
+@if(!registerMode){
+    <!-- Hero Section -->
+    <section class="hero-section">
         <div class="container">
-            <div class="row justify-content-center">
-                <div class="col-4">
-                    <app-register (cancelRegister)="cancelRegisterMode($event)"></app-register>
+            <div class="row align-items-center min-vh-100">
+                <div class="col-lg-6">
+                    <h1 class="display-4 fw-bold text-white mb-4">
+                        Find Your Perfect Match
+                    </h1>
+                    <p class="lead text-white-50 mb-4">
+                        Connect with amazing people who share your interests and values. 
+                        Start your journey to meaningful relationships today.
+                    </p>
+                    <div class="d-flex gap-3">
+                        <button class="btn btn-primary btn-lg" (click)="setRegisterMode()">
+                            <i class="fas fa-heart me-2"></i>Get Started
+                        </button>
+                        <button class="btn btn-outline-light btn-lg">
+                            <i class="fas fa-play me-2"></i>Learn More
+                        </button>
+                    </div>
+                </div>
+                <div class="col-lg-6 text-center">
+                    <div class="hero-image">
+                        <i class="fas fa-users fa-10x text-white-50"></i>
+                    </div>
                 </div>
             </div>
         </div>
-    }
-</div>
+    </section>
+}
+@else{
+    <div class="container-fluid mt-5 pt-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-6 col-md-8">
+                <app-register (cancelRegister)="cancelRegisterMode($event)"></app-register>
+            </div>
+        </div>
+    </div>
+}

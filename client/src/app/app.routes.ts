@@ -13,12 +13,14 @@ import { preventUnsavedChangesGuard } from './_guards/prevent-unsaved-changes.gu
 import { memberDetailedResolver } from './_resolvers/member-detailed.resolver';
 import { AdminPanelComponent } from './admin/admin-panel/admin-panel.component';
 import { adminGuard } from './_guards/admin.guard';
+import { MainLayoutComponent } from './layout/main-layout.component';
 
 export const routes: Routes = [
     {path: '', component: HomeComponent},
     {path: '', 
         runGuardsAndResolvers: 'always',
         canActivate: [authGuard],
+        component: MainLayoutComponent,
         children: [
             {path: 'members', component: MemberListComponent},
             {path: 'members/:username', component: MemberDetailComponent, resolve: {member: memberDetailedResolver}},

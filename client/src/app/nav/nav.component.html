@@ -1,50 +1,119 @@
-<nav class="navbar navbar-expand-md navbar-dark fixed-top bg-dark">
+<nav class="navbar navbar-expand-lg navbar-dark fixed-top">
     <div class="container">
-        <a class="navbar-brand" routerLink="/">Dating App</a>
+        <a class="navbar-brand" routerLink="/">
+            <i class="fas fa-dove me-2"></i>Lumé
+        </a>
+        
         @if((accountService.currentUser$| async); as user) {
-            <ul class="navbar-nav me-auto mb-2 mb-md-0">
-                <li class="nav-item">
-                    <a class="nav-link" routerLink="/members" routerLinkActive="active">Matches</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" routerLink="/lists" routerLinkActive="active">Lists</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" routerLink="/messages" routerLinkActive="active">Messages</a>
-                </li>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" routerLink="/members" routerLinkActive="active">
+                    <i class="fas fa-search me-1"></i>Discover
+                </a>
+                <a class="nav-link" routerLink="/lists" routerLinkActive="active">
+                    <i class="fas fa-heart me-1"></i>Matches
+                </a>
+                <a class="nav-link" routerLink="/messages" routerLinkActive="active">
+                    <i class="fas fa-envelope me-1"></i>Messages
+                </a>
                 <li *appHasRole="['Admin', 'Moderator']" class="nav-item">
-                    <a class="nav-link" routerLink="/admin" routerLinkActive="active">Admin</a>
+                    <a class="nav-link" routerLink="/admin" routerLinkActive="active">
+                        <i class="fas fa-shield-alt me-1"></i>Admin
+                    </a>
                 </li>
-                <li class="nav-item">
-                    <a class="nav-link" routerLink="/errors" routerLinkActive="active">Errors</a>
-                </li>
-            </ul>
-
-            <div class="dropdown" dropdown>
-                <img src="{{user.photoUrl || './assets/user.png'}}" alt="user photo">
-                <a class="dropdown-toggle text-light ms-2" dropdownToggle>Welcome {{ user.knownAs }}</a>
-                <div class="dropdown-menu" *dropdownMenu>
-                    <a class="dropdown-item" routerLink="/member/edit">Edit Profile</a>
-                    <a class="dropdown-item" (click)="logout()">Logout</a>
-                </div>   
+                <div class="dropdown" dropdown>
+                    <a class="nav-link dropdown-toggle" href="#" role="button" dropdownToggle>
+                        <i class="fas fa-user me-1"></i>Profile
+                    </a>
+                    <div class="dropdown-menu dropdown-menu-end" *dropdownMenu>
+                        <a class="dropdown-item" routerLink="/member/edit">
+                            <i class="fas fa-user-edit me-2"></i>My Profile
+                        </a>
+                        <a class="dropdown-item" routerLink="/member/edit">
+                            <i class="fas fa-cog me-2"></i>Settings
+                        </a>
+                        <li><hr class="dropdown-divider"></li>
+                        <a class="dropdown-item" (click)="logout()">
+                            <i class="fas fa-sign-out-alt me-2"></i>Logout
+                        </a>
+                    </div>
+                </div>
             </div>
         }
         @else {
-            <form #loginForm="ngForm" class="d-flex" autocomplete="off" (ngSubmit)="login()">
-                <input 
-                    name="username"
-                    [(ngModel)]="model.username"
-                    class="form-control me-2" 
-                    type="text" 
-                    placeholder="Username">
-                <input 
-                    name="password"
-                    [(ngModel)]="model.password"
-                    class="form-control me-2" 
-                    type="password" 
-                    placeholder="Password">
-                <button class="btn btn-success" type="submit">Login</button>
-            </form>
+            <div class="navbar-nav ms-auto">
+                <button class="btn btn-outline-light me-2" (click)="showLoginModal = true">
+                    <i class="fas fa-sign-in-alt me-1"></i>Login
+                </button>
+                <button class="btn btn-light" (click)="showRegisterModal = true">
+                    <i class="fas fa-user-plus me-1"></i>Sign Up
+                </button>
+            </div>
         }
     </div>
 </nav>
+
+<!-- Login Modal -->
+@if(showLoginModal) {
+<div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0" style="background: var(--gradient-primary); color: white;">
+                <h5 class="modal-title">Welcome Back to Lumé</h5>
+                <button type="button" class="btn-close btn-close-white" (click)="showLoginModal = false"></button>
+            </div>
+            <div class="modal-body">
+                <form #loginForm="ngForm" (ngSubmit)="login()">
+                    <div class="mb-3">
+                        <label class="form-label">Username</label>
+                        <input 
+                            name="username"
+                            [(ngModel)]="model.username"
+                            class="form-control" 
+                            type="text" 
+                            placeholder="Enter your username"
+                            required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Password</label>
+                        <input 
+                            name="password"
+                            [(ngModel)]="model.password"
+                            class="form-control" 
+                            type="password" 
+                            placeholder="Enter your password"
+                            required>
+                    </div>
+                    <div class="mb-3 form-check">
+                        <input type="checkbox" class="form-check-input" id="rememberMe">
+                        <label class="form-check-label" for="rememberMe">Remember me</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 mb-3">Login</button>
+                    <div class="text-center mt-3">
+                        <a href="#" class="text-decoration-none" (click)="showLoginModal = false">Forgot password?</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+}
+
+<!-- Register Modal -->
+@if(showRegisterModal) {
+<div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0" style="background: var(--gradient-primary); color: white;">
+                <h5 class="modal-title">Join Lumé Today</h5>
+                <button type="button" class="btn-close btn-close-white" (click)="showRegisterModal = false"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-center text-muted">Please use the registration form on the home page</p>
+                <button class="btn btn-primary w-100" (click)="showRegisterModal = false; router.navigateByUrl('/')">
+                    Go to Registration
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+}

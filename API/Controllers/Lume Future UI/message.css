@@ -1,0 +1,91 @@
+body {
+    background: #f9f9f6;
+}
+
+.main-title {
+    margin-top: 1.5rem;
+    margin-bottom: 1.5rem;
+    font-size: 2.2rem;
+    font-weight: bold;
+    color: #2c3e50;
+}
+
+.nav-tabs .nav-link.active {
+    background: linear-gradient(135deg, #4f8cff 0%, #a259e6 100%);
+    color: white;
+    border-bottom: 3px solid #a259e6;
+}
+
+.message-card {
+    background: #fff;
+    border-radius: 15px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+    padding: 1.25rem 1rem;
+    cursor: pointer;
+    transition: box-shadow 0.2s, transform 0.2s;
+    position: relative;
+    min-height: 90px;
+}
+
+.message-card:hover {
+    box-shadow: 0 10px 25px rgba(79,140,255,0.15);
+    transform: translateY(-2px);
+}
+
+.message-card.unread {
+    border-left: 5px solid #ff6b9d;
+}
+
+.message-card.sent {
+    border-left: 5px solid #4f8cff;
+}
+
+.avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid #e9ecef;
+}
+
+.message-preview {
+    color: #555;
+    font-size: 0.98rem;
+    margin-top: 0.25rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.message-time {
+    font-size: 0.85rem;
+    color: #a259e6;
+    font-weight: 500;
+}
+
+.unread-badge {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    font-size: 0.8rem;
+    background: #ff6b9d;
+    color: #fff;
+}
+
+.sent-badge {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    font-size: 0.8rem;
+    background: #4f8cff;
+    color: #fff;
+}
+
+@media (max-width: 768px) {
+    .main-title {
+        font-size: 1.5rem;
+    }
+    .message-card {
+        padding: 1rem 0.5rem;
+    }
+}

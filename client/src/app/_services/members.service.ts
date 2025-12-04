@@ -112,4 +112,20 @@ export class MembersService {
 
     return getPaginatedResult<Member[]>(this.baseUrl + 'likes', params, this.http);
   }
+
+  getMutualLikes(pageNumber: number, pageSize: number){
+    return this.getLikes('mutual', pageNumber, pageSize);
+  }
+
+  checkMutualMatch(username: string){
+    // This would require a new endpoint, but for now we can check by getting mutual likes
+    return this.getMutualLikes(1, 100).pipe(
+      map(response => {
+        if(response.result){
+          return response.result.some(member => member.userName === username);
+        }
+        return false;
+      })
+    );
+  }
 }

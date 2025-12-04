@@ -99,7 +99,7 @@
                                 @if(recentMatches && recentMatches.length > 0) {
                                     <div class="recent-items">
                                         @for(match of recentMatches; track match.userName) {
-                                            <div class="recent-item" (click)="navigateToMember(match.userName)">
+                                            <div class="recent-item" (click)="navigateToMatchesPage()">
                                                 <img [src]="match.photoUrl || './assets/user.png'" 
                                                      [alt]="match.knownAs" 
                                                      class="recent-avatar">

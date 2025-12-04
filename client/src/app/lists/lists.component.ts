@@ -16,32 +16,79 @@ import { PaginationModule } from 'ngx-bootstrap/pagination';
 })
 export class ListsComponent implements OnInit{
   members: Member[] | undefined;
+  mutualMembers: Member[] | undefined;
   predicate = 'liked';
+  activeTab: 'liked' | 'likedBy' | 'mutual' = 'mutual'; // Default to mutual matches
   pageNumber = 1;
+  mutualPageNumber = 1;
   pageSize = 12;
   pagination: Pagination | undefined;
+  mutualPagination: Pagination | undefined;
 
   private memberService: MembersService = inject(MembersService);
 
   constructor() {}
 
   ngOnInit(){
+    this.loadMutualMatches();
     this.loadLikes();
   }
 
   loadLikes(){
     this.memberService.getLikes(this.predicate, this.pageNumber, this.pageSize).subscribe({
       next: response => {
-        this.members = response.result;
+        // Filter out invalid members
+        this.members = response.result?.filter((member: Member) => 
+          member && member.userName && member.userName.trim() !== ''
+        );
         this.pagination = response.pagination;
+      },
+      error: (err) => {
+        console.error('Error loading likes:', err);
+        this.members = [];
       }
     })
   }
 
-  pageChanged(event: any){
-    if(this.pageNumber != event.page){
-      this.pageNumber = event.page;
+  loadMutualMatches(){
+    this.memberService.getMutualLikes(this.mutualPageNumber, this.pageSize).subscribe({
+      next: response => {
+        // Filter out invalid members
+        this.mutualMembers = response.result?.filter((member: Member) => 
+          member && member.userName && member.userName.trim() !== ''
+        );
+        this.mutualPagination = response.pagination;
+      },
+      error: (err) => {
+        console.error('Error loading mutual matches:', err);
+        this.mutualMembers = [];
+      }
+    })
+  }
+
+  setActiveTab(tab: 'liked' | 'likedBy' | 'mutual'){
+    this.activeTab = tab;
+    if(tab === 'mutual'){
+      this.mutualPageNumber = 1; // Reset to page 1 when switching to mutual tab
+      this.loadMutualMatches();
+    } else {
+      this.predicate = tab;
+      this.pageNumber = 1; // Reset to page 1 when switching to other tabs
       this.loadLikes();
+    }
+  }
+
+  pageChanged(event: any){
+    if(this.activeTab === 'mutual'){
+      if(this.mutualPageNumber != event.page){
+        this.mutualPageNumber = event.page;
+        this.loadMutualMatches();
+      }
+    } else {
+      if(this.pageNumber != event.page){
+        this.pageNumber = event.page;
+        this.loadLikes();
+      }
     }
   }
 }

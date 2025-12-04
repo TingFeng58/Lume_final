@@ -48,6 +48,7 @@ export class MemberListComponent implements OnInit{
   cardState = 'normal';
   swipedMembers: Member[] = [];
   showTips = true;
+  likedMembers: Set<string> = new Set(); // Track liked members
 
   private membersService: MembersService = inject(MembersService);
   private accountService: AccountService = inject(AccountService);
@@ -63,19 +64,44 @@ export class MemberListComponent implements OnInit{
 
   ngOnInit(): void {
     this.loadMembers();
+    this.loadLikedMembers();
+  }
+
+  loadLikedMembers(){
+    // Load list of members user has liked
+    this.membersService.getLikes('liked', 1, 100).subscribe({
+      next: response => {
+        if(response.result){
+          this.likedMembers = new Set(response.result.map(m => m.userName));
+        }
+      }
+    });
   }
 
   loadMembers(){
-    if(this.userParams){
+    if(this.userParams && this.currentUser){
+      // Ensure gender is set to opposite of current user
+      const oppositeGender = this.currentUser.gender === 'female' ? 'male' : 'female';
+      this.userParams.gender = oppositeGender;
+      
+      // Clear cache to ensure fresh data
+      this.membersService.memberCache.clear();
+      
       this.membersService.setUserParams(this.userParams);
       this.membersService.getMembers(this.userParams).subscribe({
         next: response => {
           if(response.result && response.pagination){
-            this.members = response.result;
+            // Additional client-side validation: filter out same gender and self
+            this.members = response.result.filter((member: Member) => 
+              member.userName !== this.currentUser?.username &&
+              member.gender === oppositeGender
+            );
             this.pagination = response.pagination;
             if(this.members.length > 0){
               this.currentMember = this.members[0];
               this.currentIndex = 0;
+            } else {
+              this.currentMember = undefined;
             }
           }
         }
@@ -113,9 +139,14 @@ export class MemberListComponent implements OnInit{
   addLike(member: Member){
     this.membersService.addLike(member.userName).subscribe({
       next: () => {
+        this.likedMembers.add(member.userName);
         this.toastr.success('You have liked ' + member.knownAs);
       }
     });
+  }
+
+  hasLikedMember(username: string): boolean {
+    return this.likedMembers.has(username);
   }
 
   nextMember(){
@@ -144,6 +175,11 @@ export class MemberListComponent implements OnInit{
 
   sendMessage(){
     if(this.currentMember){
+      // Check if user has liked this member before allowing messaging
+      if(!this.hasLikedMember(this.currentMember.userName)){
+        this.toastr.warning('Please like this person first before sending a message', 'Like Required');
+        return;
+      }
       this.router.navigate(['/members', this.currentMember.userName], { queryParams: { tab: 'Messages' } });
     }
   }

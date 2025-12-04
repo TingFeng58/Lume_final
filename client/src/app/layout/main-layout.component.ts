@@ -124,6 +124,13 @@ export class MainLayoutComponent implements OnInit {
 
   setActiveTab(tab: 'matches' | 'messages') {
     this.activeTab = tab;
+    // Navigate to respective page
+    if(tab === 'matches') {
+      this.router.navigateByUrl('/lists');
+    } else if(tab === 'messages') {
+      this.router.navigateByUrl('/messages');
+    }
+    // Load content after navigation
     this.loadRecentContent();
   }
 
@@ -140,15 +147,25 @@ export class MainLayoutComponent implements OnInit {
   loadRecentMatches() {
     if (!this.currentUser) return;
     
-    this.membersService.getLikes('liked', 1, 5).subscribe({
+    // Load mutual matches for recent matches
+    this.membersService.getMutualLikes(1, 5).subscribe({
       next: response => {
         if (response.result) {
           this.recentMatches = response.result.slice(0, 5);
         }
       },
       error: () => {
-        // Silently handle errors
-        this.recentMatches = [];
+        // Fallback to regular likes if mutual matches fails
+        this.membersService.getLikes('liked', 1, 5).subscribe({
+          next: response => {
+            if (response.result) {
+              this.recentMatches = response.result.slice(0, 5);
+            }
+          },
+          error: () => {
+            this.recentMatches = [];
+          }
+        });
       }
     });
   }
@@ -173,11 +190,30 @@ export class MainLayoutComponent implements OnInit {
     this.router.navigate(['/members', username]);
   }
 
+  navigateToMatchesPage() {
+    this.router.navigateByUrl('/lists');
+  }
+
   navigateToMessage(message: Message) {
+    if (!message) return;
+
     const username = message.senderUsername === this.currentUser?.username 
       ? message.recipientUsername 
       : message.senderUsername;
-    this.router.navigate(['/members', username], { queryParams: { tab: 'Messages' } });
+
+    if (!username || username.trim() === '') {
+      console.error('Cannot determine username for message navigation');
+      this.router.navigateByUrl('/messages');
+      return;
+    }
+
+    this.router.navigate(['/members', username], { 
+      queryParams: { tab: 'Messages' },
+      queryParamsHandling: 'merge'
+    }).catch(err => {
+      console.error('Navigation error:', err);
+      this.router.navigateByUrl('/messages');
+    });
   }
 
   getMessagePhoto(message: Message): string {

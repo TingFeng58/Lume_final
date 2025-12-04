@@ -32,6 +32,16 @@ namespace API.Controllers
 
             if(recipient == null) return NotFound();
 
+            // Check if users have mutual match or if sender has liked recipient
+            var hasMutualMatch = await _uow.LikesRepository.CheckMutualLike(sender.Id, recipient.Id);
+            var senderLikedRecipient = await _uow.LikesRepository.CheckUserLike(sender.Id, recipient.Id);
+
+            // Allow messaging if: mutual match OR sender has liked recipient (one-way like allows messaging)
+            if (!hasMutualMatch && !senderLikedRecipient)
+            {
+                return BadRequest("You can only message users you've liked. Like them first to start a conversation.");
+            }
+
             var message = new Message
             {
                 Sender = sender,

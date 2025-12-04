@@ -27,13 +27,15 @@ namespace API.Controllers
         [HttpGet]
         public async Task<ActionResult<IEnumerable<MemberDto>>> GetUsers([FromQuery]UserParams userParams)
         {
-            var gender = await _uow.UserRepository.GetUserGender(User.GetUsername());
-            userParams.CurrentUsername = User.GetUsername();
+            var currentUsername = User.GetUsername();
+            var currentUserGender = await _uow.UserRepository.GetUserGender(currentUsername);
+            userParams.CurrentUsername = currentUsername;
     
-            if(string.IsNullOrEmpty(userParams.Gender))
-            {
-                userParams.Gender = gender == "male" ? "female" : "male";
-            }
+            // Always enforce opposite gender filter
+            var oppositeGender = currentUserGender == "male" ? "female" : "male";
+            
+            // Override any provided gender to ensure it's always opposite
+            userParams.Gender = oppositeGender;
 
             var users = await _uow.UserRepository.GetMembersAsync(userParams);
 

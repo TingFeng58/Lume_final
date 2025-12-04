@@ -36,8 +36,17 @@ namespace API.Data
         {
             var query = _context.Users.AsQueryable();
 
-            query = query.Where(u => u.UserName != userParams.CurrentUsername);
-            query = query.Where(u => u.Gender == userParams.Gender);
+            // Always exclude current user
+            if (!string.IsNullOrEmpty(userParams.CurrentUsername))
+            {
+                query = query.Where(u => u.UserName != userParams.CurrentUsername);
+            }
+
+            // Always filter by opposite gender
+            if (!string.IsNullOrEmpty(userParams.Gender))
+            {
+                query = query.Where(u => u.Gender == userParams.Gender);
+            }
 
             var minDob = DateOnly.FromDateTime(DateTime.Today.AddYears(-userParams.MaxAge - 1));
             var maxDob = DateOnly.FromDateTime(DateTime.Today.AddYears(-userParams.MinAge));

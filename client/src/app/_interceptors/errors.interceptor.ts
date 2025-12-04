@@ -45,8 +45,16 @@ export const errorsInterceptor: HttpInterceptorFn = (req, next) => {
             toastr.error('Unauthorized', error.status.toString());
             break;
           case 404:
-            // Navigate to the not-found page
-            router.navigateByUrl('/not-found');
+            // Avoid redirecting for domain-specific fetches; let components handle
+            const isUserLookup = req.url.includes('/users/') || req.url.includes('/api/users/');
+            const isMessageLookup = req.url.includes('/messages');
+            const isLikesLookup = req.url.includes('/likes');
+
+            if (isUserLookup || isMessageLookup || isLikesLookup) {
+              toastr.error('Not found', '404');
+            } else {
+              router.navigateByUrl('/not-found');
+            }
             break;
           case 500:
             // If there's a server error, pass the error details to the server-error page

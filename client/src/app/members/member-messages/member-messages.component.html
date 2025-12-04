@@ -1,61 +1,93 @@
-<div class="card">
-    <div class="card-body">
-        @if((messageService.messsageThread$ | async)?.length === 0){
-            <div>No messages yet... Say hi by using the message below!</div>
-        }
-        @if((messageService.messsageThread$ | async)!.length > 0){
-            <ul 
-                #scrollMe 
-                style="overflow-y: auto; overflow-x: hidden; height: 500px; width: 100%;" 
-                [scrollTop]="scrollMe.scrollHeight">
-                @for(message of (messageService.messsageThread$ | async); track message){
-                    <div>
-                        <span class="chat-img float-end">
-                            <img 
-                                src="{{message.senderPhotoUrl || './assets/user.png'}}" 
-                                alt="Sender Photo" 
-                                class="rounded-circle">
-                        </span>
-                        <div class="chat-body">
-                            <div class="header">
-                                <small class="text-muted">
-                                    <span class="time-text fa fa-clock">&nbsp;{{ message.messageSent | timeago }}</span>
-                                    @if(!message.dateRead && message.senderUsername !== username){
-                                        <span class="text-danger">&nbsp;(unread)</span>
-                                    }
-                                    @if(message.dateRead && message.senderUsername !== username){
-                                        <span class="text-success">&nbsp;(read {{ message.dateRead | timeago }})</span>
-                                    }
-                                </small>
-                                <p>{{ message.content }}</p>
-                            </div>
-                        </div>
+<div class="chat-container">
+    <!-- Chat Header -->
+    <div class="chat-header">
+        <div class="header-left">
+            <div class="avatar-wrapper">
+                <img [src]="getOtherUserPhoto()" [alt]="getOtherUserName()" class="header-avatar">
+                @if((presenceService.onlineUsers$ | async)?.includes(username || '')){
+                    <span class="online-dot"></span>
+                }
+            </div>
+            <div class="header-info">
+                <h5 class="header-name">{{ getOtherUserName() }}</h5>
+                @if((presenceService.onlineUsers$ | async)?.includes(username || '')){
+                    <div class="header-status">
+                        <span class="status-indicator status-online"></span>
+                        <span class="status-text">Online now</span>
+                    </div>
+                } @else {
+                    <div class="header-status">
+                        <span class="status-text">Offline</span>
                     </div>
                 }
-            </ul>
+            </div>
+        </div>
+        <div class="header-actions">
+            <button class="btn-icon" title="More options">
+                <i class="fas fa-ellipsis-h"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Chat History -->
+    <div class="chat-history" #chatHistory>
+        @if(!messages || messages.length === 0){
+            <div class="empty-chat">
+                <i class="fas fa-comments"></i>
+                <p>No messages yet... Say hi by using the message below!</p>
+            </div>
+        }
+        @if(messages && messages.length > 0){
+            @for(message of messages; track message.id){
+                <div class="chat-bubble" [class.you]="isMessageFromCurrentUser(message)" [class.other]="!isMessageFromCurrentUser(message)">
+                    <div class="bubble-content">
+                        {{ message.content }}
+                    </div>
+                    <div class="bubble-meta">
+                        <span class="bubble-time">{{ message.messageSent | timeago }}</span>
+                        @if(isMessageFromCurrentUser(message)){
+                            @if(message.dateRead){
+                                <i class="fas fa-check-double text-primary ms-2" title="Read"></i>
+                            } @else {
+                                <i class="fas fa-check ms-2" title="Sent"></i>
+                            }
+                        }
+                    </div>
+                </div>
+            }
         }
     </div>
 
-    <div class="card-footer">
-        <form #messageForm="ngForm" (ngSubmit)="sendMessage()" autocomplete="off">
-            <div class="input-group">
+    <!-- Chat Input -->
+    <div class="chat-input-container">
+        <div class="chat-input-bar">
+            <button class="btn-icon" title="Attach file">
+                <i class="fas fa-paperclip"></i>
+            </button>
+            <button class="btn-icon" title="Send photo">
+                <i class="fas fa-camera"></i>
+            </button>
+            <button class="btn-icon" title="Emoji">
+                <i class="far fa-smile"></i>
+            </button>
+            <form #messageForm="ngForm" (ngSubmit)="sendMessage()" class="input-wrapper">
                 <input
                     name="messageContent"
                     required
                     [(ngModel)]="messageContent"
-                    type="text" 
-                    class="form-control input-sm"
-                    placeholder="Send a private message"
+                    type="text"
+                    class="message-input"
+                    placeholder="Type your message..."
+                    (keydown.enter)="sendMessage()"
                 >
-                <div class="input-group-append">
-                    <button 
-                        [disabled]="!messageForm.valid"
-                        class="btn btn-primary" 
-                        type="submit">
-                            Send
+                <button 
+                    [disabled]="!messageForm.valid"
+                    class="send-btn"
+                    type="submit"
+                    title="Send message">
+                    <i class="fas fa-paper-plane"></i>
                 </button>
-                </div>
-            </div>
-        </form>
+            </form>
+        </div>
     </div>
 </div>

@@ -1,50 +1,106 @@
 <div class="lists-container">
-    <div class="text-center mb-4">
-        <h2> {{ predicate === 'liked' ? 'Members I like' : 'Members who like me' }}</h2>
+    <div class="matches-header">
+        <h1 class="matches-title">MATCHES</h1>
     </div>
 
     <div class="container-fluid">
-    <div class="d-flex">
-        <div class="btn-group" name="predicate">
-            <button 
-                class="btn btn-primary" 
-                btnRadio="liked" 
-                [(ngModel)]="predicate" 
-                (click)="loadLikes()">
-                Members I Like
-            </button>
-            <button 
-                class="btn btn-primary" 
-                btnRadio="likedBy" 
-                [(ngModel)]="predicate" 
-                (click)="loadLikes()">
-                Members who like me
-            </button>
+    <!-- Custom Tabs -->
+    <div class="matches-tabs">
+        <button 
+            class="match-tab" 
+            [class.active]="activeTab === 'mutual'"
+            (click)="setActiveTab('mutual')"
+            type="button">
+            <i class="fas fa-star me-2"></i>Mutual Matches
+            @if(mutualMembers && mutualMembers.length > 0) {
+                <span class="tab-badge">{{ mutualMembers.length }}</span>
+            }
+        </button>
+        <button 
+            class="match-tab" 
+            [class.active]="activeTab === 'liked'"
+            (click)="setActiveTab('liked')"
+            type="button">
+            <i class="fas fa-heart me-2"></i>Members I Like
+        </button>
+        <button 
+            class="match-tab" 
+            [class.active]="activeTab === 'likedBy'"
+            (click)="setActiveTab('likedBy')"
+            type="button">
+            <i class="fas fa-user-plus me-2"></i>Members who like me
+        </button>
+    </div>
+
+    <!-- Tab Content -->
+    @if(activeTab === 'mutual') {
+        <div class="tab-content">
+            @if(mutualMembers && mutualMembers.length > 0) {
+                <div class="matches-grid">
+                    @for(member of mutualMembers; track member.id){
+                        @if(member && member.userName) {
+                            <member-card [member]="member"></member-card>
+                        }
+                    }
+                </div>
+                @if(mutualPagination){
+                    <div class="d-flex justify-content-center mt-4">
+                        <pagination 
+                            [boundaryLinks]="true" 
+                            [totalItems]="mutualPagination.totalItems"
+                            [itemsPerPage]="mutualPagination.itemsPerPage"
+                            [maxSize]="12"
+                            (pageChanged)="pageChanged($event)"
+                            previousText="&lsaquo;" 
+                            nextText="&rsaquo;" 
+                            firstText="&laquo;" 
+                            lastText="&raquo;">
+                        </pagination>
+                    </div>
+                }
+            } @else {
+                <div class="empty-state">
+                    <i class="fas fa-heart-broken"></i>
+                    <h4>No mutual matches yet</h4>
+                    <p>Keep swiping to find your perfect match!</p>
+                </div>
+            }
         </div>
-    </div>
+    }
 
-    <div class="row mt-3">
-        @for(member of members; track member){
-            <div class="col-2">
-                <member-card [member]="member"></member-card>
-            </div>
-        }
+    @if(activeTab === 'liked' || activeTab === 'likedBy') {
+        <div class="tab-content">
+            @if(members && members.length > 0) {
+                <div class="matches-grid">
+                    @for(member of members; track member.id){
+                        @if(member && member.userName) {
+                            <member-card [member]="member"></member-card>
+                        }
+                    }
+                </div>
+                @if(pagination){
+                    <div class="d-flex justify-content-center mt-4">
+                        <pagination 
+                            [boundaryLinks]="true" 
+                            [totalItems]="pagination.totalItems"
+                            [itemsPerPage]="pagination.itemsPerPage"
+                            [maxSize]="12"
+                            (pageChanged)="pageChanged($event)"
+                            previousText="&lsaquo;" 
+                            nextText="&rsaquo;" 
+                            firstText="&laquo;" 
+                            lastText="&raquo;">
+                        </pagination>
+                    </div>
+                }
+            } @else {
+                <div class="empty-state">
+                    <i class="fas fa-heart"></i>
+                    <h4>No {{ predicate === 'liked' ? 'likes' : 'likes from others' }} yet</h4>
+                    <p>Start swiping to find people you like!</p>
+                </div>
+            }
+        </div>
+    }
     </div>
 </div>
-</div>
-
-@if(pagination){
-    <div class="d-flex justify-content-center">
-        <pagination 
-            [boundaryLinks]="true" 
-            [totalItems]="pagination.totalItems"
-            [itemsPerPage]="pagination.itemsPerPage"
-            [maxSize]="12"
-            (pageChanged)="pageChanged($event)"
-            previousText="&lsaquo;" 
-            nextText="&rsaquo;" 
-            firstText="&laquo;" 
-            lastText="&raquo;">
-    </pagination>
-    </div>
-}

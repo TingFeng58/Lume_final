@@ -15,10 +15,26 @@ import { CommonModule } from '@angular/common';
 })
 export class MemberCardComponent {
   @Input() member: Member | undefined;
+  private defaultPhoto = './assets/user.png';
 
   private memberService: MembersService = inject(MembersService);
   private toastr: ToastrService = inject(ToastrService);
   public presenceService: PresenceService = inject(PresenceService);
+
+  getPhotoUrl(): string {
+    if (!this.member) return this.defaultPhoto;
+    const photoUrl = this.member.photoUrl;
+    // Handle null, undefined, and empty string
+    if (!photoUrl || photoUrl.trim() === '') {
+      return this.defaultPhoto;
+    }
+    return photoUrl;
+  }
+
+  handleImageError(event: Event) {
+    const img = event.target as HTMLImageElement;
+    img.src = this.defaultPhoto;
+  }
 
   addLike(member: Member){
     this.memberService.addLike(member.userName).subscribe({

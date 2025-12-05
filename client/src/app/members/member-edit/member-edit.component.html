@@ -1,84 +1,360 @@
 @if(member){
-    <div class="member-edit-container">
-        <div class="row">
-        <div class="col-4">
-            <h1>Your Profile</h1>
-        </div>
-        <div class="col-8">
-            @if(editForm.dirty){
-                <div class="alert alert-info pb-0">
-                    <p><strong>Information: </strong>You have made changes. Any unsaved changes will be lost.</p>
+<div class="member-edit-container">
+    <div class="row g-0 h-100">
+        <!-- Main Content - Profile Edit -->
+        <div class="col-12 main-content-column">
+            <div class="profile-edit-card">
+                <!-- Tabs -->
+                <div class="edit-tabs">
+                    <button class="edit-tab" [class.active]="activeTab === 'edit'" (click)="activeTab = 'edit'">Edit</button>
+                    <button class="edit-tab" [class.active]="activeTab === 'preview'" (click)="activeTab = 'preview'">Preview</button>
                 </div>
-            }
-        </div>
-        <div class="col-4">
-            <div class="card">
-                <img src="{{member.photoUrl || './assets/user.png'}}" alt="{{member.knownAs}}" class="card-img-top img-thumbnail">
-                <div class="card-body">
-                    <div>
-                        <strong>Location:</strong>
-                        <p>{{member.city}}, {{member.country}}</p>
-                    </div>
-                    <div>
-                        <strong>Age:</strong>
-                        <p>{{member.age}}</p>
-                    </div>
-                    <div>
-                        <strong>Last Active:</strong>
-                        <p>{{member.lastActive | timeago}}</p>
-                    </div>
-                    <div>
-                        <strong>Member since:</strong>
-                        <p>{{member.created | date: "dd MMM yyyy" }}</p>
-                    </div>
-                </div>  
-                <div class="card-footer">
-                    <button class="btn btn-success col-12" 
-                        type="submit" 
-                        form="editForm"
-                        [disabled]="!editForm.dirty">
-                            Save Changes
-                    </button>
-                </div>
-            </div>
-        </div>
 
-        <div class="col-8">
-            <tabset class="member-tabset">
-                <tab heading="About {{ member.knownAs }}">
-                   <form #editForm="ngForm" id="editForm" (ngSubmit)="updateMember()">
-                        <h4 class="mt-2">Description</h4>
-                        <textarea class="form-control" 
+                <!-- Edit Tab Content -->
+                @if(activeTab === 'edit') {
+                <form #editForm="ngForm" id="editForm" (ngSubmit)="updateMember()" class="edit-form">
+                    <!-- Profile Photos -->
+                    <div class="form-section">
+                        <h5 class="section-title">PROFILE PHOTOS</h5>
+                        <photo-editor [member]="member"></photo-editor>
+                    </div>
+
+                    <!-- Smart Photos -->
+                    <div class="form-section">
+                        <div class="form-control-toggle">
+                            <label>Smart Photos</label>
+                            <div class="toggle-switch">
+                                <input type="checkbox" id="smartPhotos" [(ngModel)]="smartPhotos" name="smartPhotos">
+                                <label for="smartPhotos" class="toggle-label"></label>
+                            </div>
+                        </div>
+                        <p class="form-note">Smart Photos continuously tests all of your profile photos and picks the best one to show first.</p>
+                    </div>
+
+                    <!-- About -->
+                    <div class="form-section">
+                        <h5 class="section-title">ABOUT {{member.knownAs ? member.knownAs.toUpperCase() : ''}}</h5>
+                        <textarea 
+                            class="form-textarea" 
                             name="introduction"
                             [(ngModel)]="member.introduction"
-                            rows="6">
-                        </textarea>
-                        <h4 class="mt-2">Looking For</h4>
-                        <textarea class="form-control" 
-                            name="lookingFor"
-                            [(ngModel)]="member.lookingFor"
-                            rows="6">
-                        </textarea>
-                        <h4 class="mt-2">Interests</h4>
-                        <textarea class="form-control" 
-                            name="interests"
-                            [(ngModel)]="member.interests"
-                            rows="6">
-                        </textarea>
-                        <h4 class="mt-2">Location Details: </h4>
-                        <div class="d-flex flex-row align-items-center">
-                            <label for="city">City: </label>
-                            <input type="text" [(ngModel)]="member.city" name="city" class="form-control mx-2">
-                            <label for="country">Country: </label>
-                            <input type="text" [(ngModel)]="member.country" name="country" class="form-control mx-2">
+                            maxlength="500"
+                            rows="6"
+                            placeholder="Tell us about yourself..."></textarea>
+                        <div class="char-count">{{(member.introduction ? member.introduction.length : 0)}}/500</div>
+                        <p class="form-note">Do not include social media handles or other contact information in your profile.</p>
+                    </div>
+
+                    <!-- Prompts -->
+                    <div class="form-section">
+                        <h5 class="section-title">PROMPTS</h5>
+                        @for(prompt of member.prompts || []; track $index) {
+                            <div class="prompt-item">
+                                <select class="form-select" [(ngModel)]="prompt.question" [name]="'promptQuestion' + $index">
+                                    <option value="">Select a prompt</option>
+                                    @for(promptOption of PROFILE_PROMPTS; track promptOption) {
+                                        <option [value]="promptOption">{{promptOption}}</option>
+                                    }
+                                </select>
+                                <input type="text" class="form-input" [(ngModel)]="prompt.answer" [name]="'promptAnswer' + $index" placeholder="Answer prompt">
+                                <button type="button" class="btn-remove" (click)="removePrompt($index)"><i class="fas fa-times"></i></button>
+                            </div>
+                        }
+                        @if((member.prompts && member.prompts.length) ? member.prompts.length < 3 : true) {
+                            <button type="button" class="btn-add-prompt" (click)="addPrompt()">
+                                <i class="fas fa-plus"></i> Add Prompt
+                            </button>
+                        }
+                    </div>
+
+                    <!-- Passions -->
+                    <div class="form-section">
+                        <h5 class="section-title">PASSIONS <span class="badge-percent">+15%</span></h5>
+                        <div class="passions-display">
+                            <span class="passions-count">({{member.passions ? member.passions.length : 0}}/5)</span>
+                            @if(member.passions && member.passions.length > 0) {
+                                <div class="passions-tags">
+                                    @for(passion of member.passions; track passion) {
+                                        <span class="passion-tag">{{passion}} <i class="fas fa-times" (click)="removePassion(passion)"></i></span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <button type="button" class="btn-edit-passions" (click)="openPassionsModal()">
+                            @if(member.passions && member.passions.length > 0) {
+                                Edit Passions
+                            } @else {
+                                Add Passions
+                            }
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                        <p class="form-note">Select passions that you'd like to share with the people you connect with. Choose a minimum of 3.</p>
+                    </div>
+
+                    <!-- Passions Modal -->
+                    @if(showPassionsModal) {
+                        <app-passions-selector 
+                            [selectedPassions]="member.passions || []"
+                            (passionsChange)="member.passions = $event; closePassionsModal()"
+                            (close)="closePassionsModal()">
+                        </app-passions-selector>
+                    }
+
+                    <!-- Height -->
+                    <div class="form-section">
+                        <h5 class="section-title">HEIGHT <span class="badge-percent">+3%</span></h5>
+                        <div class="form-input-group">
+                            <input type="number" class="form-input" name="height" [(ngModel)]="member.height" placeholder="Add height (cm)" min="100" max="250">
+                            <span class="input-suffix">cm</span>
+                        </div>
+                    </div>
+
+                    <!-- Relationship Goals -->
+                    <div class="form-section">
+                        <h5 class="section-title">RELATIONSHIP GOALS <span class="badge-percent">+3%</span></h5>
+                        <select class="form-select" name="relationshipGoal" [(ngModel)]="member.relationshipGoal">
+                            <option value="">Looking for</option>
+                            @for(goal of RELATIONSHIP_GOALS; track goal) {
+                                <option [value]="goal">{{goal}}</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Languages -->
+                    <div class="form-section">
+                        <h5 class="section-title">LANGUAGES I KNOW <span class="badge-percent">+3%</span></h5>
+                        <div class="languages-display">
+                            @if(member.languages && member.languages.length > 0) {
+                                <div class="languages-tags">
+                                    @for(lang of member.languages; track lang) {
+                                        <span class="language-tag">{{lang}} <i class="fas fa-times" (click)="removeLanguage(lang)"></i></span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <button type="button" class="btn-add-languages" (click)="openLanguagesModal()">
+                            Add languages <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+
+                    <!-- Basics Section -->
+                    <div class="form-section">
+                        <h5 class="section-title">BASICS <span class="badge-percent">+3%</span></h5>
+                        <div class="form-field-row">
+                            <label>Zodiac</label>
+                            <select class="form-select" name="zodiac" [(ngModel)]="member.zodiac">
+                                <option value="">Add</option>
+                                @for(zodiac of ZODIAC_SIGNS; track zodiac) {
+                                    <option [value]="zodiac">{{zodiac}}</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field-row">
+                            <label>Education</label>
+                            <select class="form-select" name="education" [(ngModel)]="member.education">
+                                <option value="">Add</option>
+                                @for(edu of EDUCATION_LEVELS; track edu) {
+                                    <option [value]="edu">{{edu}}</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field-row">
+                            <label>Family Plans</label>
+                            <select class="form-select" name="familyPlans" [(ngModel)]="member.familyPlans">
+                                <option value="">Add</option>
+                                @for(plan of FAMILY_PLANS; track plan) {
+                                    <option [value]="plan">{{plan}}</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field-row">
+                            <label>Personality Type</label>
+                            <select class="form-select" name="personalityType" [(ngModel)]="member.personalityType">
+                                <option value="">Add</option>
+                                @for(type of PERSONALITY_TYPES; track type) {
+                                    <option [value]="type">{{type}}</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field-row">
+                            <label>Communication Style</label>
+                            <select class="form-select" name="communicationStyle" [(ngModel)]="member.communicationStyle">
+                                <option value="">Add</option>
+                                @for(style of COMMUNICATION_STYLES; track style) {
+                                    <option [value]="style">{{style}}</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field-row">
+                            <label>Love Style</label>
+                            <select class="form-select" name="loveStyle" [(ngModel)]="member.loveStyle">
+                                <option value="">Add</option>
+                                @for(style of LOVE_STYLES; track style) {
+                                    <option [value]="style">{{style}}</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Lifestyle Section -->
+                    <div class="form-section">
+                        <h5 class="section-title">LIFESTYLE <span class="badge-percent">+3%</span></h5>
+                        <div class="form-field-row">
+                            <label>Pets</label>
+                            <select class="form-select" name="pets" [(ngModel)]="member.pets">
+                                <option value="">Add</option>
+                                @for(pet of PETS_OPTIONS; track pet) {
+                                    <option [value]="pet">{{pet}}</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field-row">
+                            <label>Drinking</label>
+                            <select class="form-select" name="drinking" [(ngModel)]="member.drinking">
+                                <option value="">Add</option>
+                                @for(option of DRINKING_OPTIONS; track option) {
+                                    <option [value]="option">{{option}}</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field-row">
+                            <label>Smoking</label>
+                            <select class="form-select" name="smoking" [(ngModel)]="member.smoking">
+                                <option value="">Add</option>
+                                @for(option of SMOKING_OPTIONS; track option) {
+                                    <option [value]="option">{{option}}</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field-row">
+                            <label>Workout</label>
+                            <select class="form-select" name="workout" [(ngModel)]="member.workout">
+                                <option value="">Add</option>
+                                @for(option of WORKOUT_OPTIONS; track option) {
+                                    <option [value]="option">{{option}}</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field-row">
+                            <label>Dietary Preference</label>
+                            <select class="form-select" name="dietaryPreference" [(ngModel)]="member.dietaryPreference">
+                                <option value="">Add</option>
+                                @for(pref of DIETARY_PREFERENCES; track pref) {
+                                    <option [value]="pref">{{pref}}</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field-row">
+                            <label>Sleeping Habits</label>
+                            <select class="form-select" name="sleepingHabits" [(ngModel)]="member.sleepingHabits">
+                                <option value="">Add</option>
+                                @for(habit of SLEEPING_HABITS; track habit) {
+                                    <option [value]="habit">{{habit}}</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Job Title -->
+                    <div class="form-section">
+                        <h5 class="section-title">JOB TITLE <span class="badge-important">IMPORTANT</span> <span class="badge-percent">+3%</span></h5>
+                        <input type="text" class="form-input" name="jobTitle" [(ngModel)]="member.jobTitle" placeholder="Add Job Title">
+                    </div>
+
+                    <!-- Company -->
+                    <div class="form-section">
+                        <h5 class="section-title">COMPANY <span class="badge-percent">+3%</span></h5>
+                        <input type="text" class="form-input" name="company" [(ngModel)]="member.company" placeholder="Add Company">
+                    </div>
+
+                    <!-- School -->
+                    <div class="form-section">
+                        <h5 class="section-title">SCHOOL <span class="badge-percent">+3%</span></h5>
+                        <div class="form-input-group">
+                            <input type="text" class="form-input" name="school" [(ngModel)]="member.school" placeholder="Add School">
+                            <i class="fas fa-chevron-right"></i>
+                        </div>
+                    </div>
+
+                    <!-- Living In -->
+                    <div class="form-section">
+                        <h5 class="section-title">LIVING IN <span class="badge-percent">+3%</span></h5>
+                        <div class="form-input-group">
+                            <input type="text" class="form-input" name="city" [(ngModel)]="member.city" placeholder="Add City">
+                            <i class="fas fa-chevron-right"></i>
+                        </div>
+                    </div>
+
+                    <!-- Spotify Anthem -->
+                    <div class="form-section">
+                        <h5 class="section-title">SPOTIFY ANTHEM <span class="badge-percent">+3%</span></h5>
+                        <button type="button" class="btn-select-anthem" (click)="openSpotifyAnthemModal()">
+                            Choose anthem <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+
+                    <!-- Top Spotify Artists -->
+                    <div class="form-section">
+                        <h5 class="section-title">TOP SPOTIFY ARTISTS <span class="badge-percent">+3%</span></h5>
+                        <button type="button" class="btn-connect-spotify" (click)="connectSpotify()">
+                            <i class="fab fa-spotify"></i> Connect Spotify <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+
+                    <!-- Gender -->
+                    <div class="form-section">
+                        <h5 class="section-title">GENDER</h5>
+                        <select class="form-select" name="gender" [(ngModel)]="member.gender">
+                            @for(genderOption of GENDER_OPTIONS; track genderOption) {
+                                <option [value]="genderOption.toLowerCase()">{{genderOption}}</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Save Button -->
+                    <div class="form-actions">
+                        <button type="submit" class="btn-save" [disabled]="!editForm.dirty">
+                            Save
+                        </button>
                         </div>
                    </form>
-                </tab>
-                <tab heading="Edit Photos">
-                    <photo-editor [member]="member"></photo-editor>
-                </tab>
-            </tabset>
+                }
+
+                <!-- Preview Tab Content -->
+                @if(activeTab === 'preview') {
+                <div class="preview-content">
+                    <div class="preview-card">
+                        <img [src]="member.photoUrl || './assets/user.png'" [alt]="member.knownAs" class="preview-photo">
+                        <div class="preview-info">
+                            <h3 class="preview-name">{{member.knownAs}}{{member.age ? ', ' + member.age : ''}}</h3>
+                            @if(member.city) {
+                                <p class="preview-location"><i class="fas fa-map-marker-alt"></i> {{member.city}}{{member.country ? ', ' + member.country : ''}}</p>
+                            }
+                            @if(member.relationshipGoal) {
+                                <p class="preview-goal">{{member.relationshipGoal}}</p>
+                            }
+                            @if(member.introduction) {
+                                <div class="preview-section">
+                                    <h6>About</h6>
+                                    <p>{{member.introduction}}</p>
+                                </div>
+                            }
+                            @if(member.passions && member.passions.length > 0) {
+                                <div class="preview-section">
+                                    <h6>Passions</h6>
+                                    <div class="preview-tags">
+                                        @for(passion of member.passions; track passion) {
+                                            <span class="preview-tag">{{passion}}</span>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+                }
+            </div>
         </div>
-    </div>
-    </div>
+        </div>
+    </div> 
 }

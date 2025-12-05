@@ -40,7 +40,8 @@ export class NavComponent implements OnInit{
 
   logout(){
     this.accountService.logout();
-    this.router.navigateByUrl('/');
+    // After logout, user will be redirected by auth guard
+    window.location.href = '/';
   }
 
 }

@@ -1,0 +1,9 @@
+{
+  "python.defaultInterpreterPath": "C:\\Users\\T.Feng\\anaconda3\\python.exe",
+  "python.analysis.extraPaths": [
+    "${workspaceFolder}/AI"
+  ],
+  "python.analysis.typeCheckingMode": "basic",
+  "python.analysis.diagnosticMode": "workspace"
+}
+

@@ -1,6 +1,6 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { Member } from '../../_models/member';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { MemberMessagesComponent } from '../member-messages/member-messages.component';
 import { MessageService } from '../../_services/message.service';
@@ -22,40 +22,63 @@ export class MemberDetailComponent implements OnInit, OnDestroy{
   routeUsername: string | null = null;
 
   private messageService: MessageService = inject(MessageService);
-  private router: ActivatedRoute = inject(ActivatedRoute);
+  private route: ActivatedRoute = inject(ActivatedRoute);
+  private router: Router = inject(Router);
   private accountService: AccountService = inject(AccountService);
 
  
   constructor() {
     this.accountService.currentUser$.pipe(take(1)).subscribe({
       next: user => {
-        if(user) this.user = user
+        if(user) {
+          this.user = user;
+          // Validate after user is loaded
+          this.validateAndInitialize();
+        }
       }
     })
   }
 
   ngOnInit(): void {
       // Get username from route params first
-      this.routeUsername = this.router.snapshot.paramMap.get('username');
+      this.routeUsername = this.route.snapshot.paramMap.get('username');
       
       if(!this.routeUsername) {
         console.error('No username in route params');
         return;
       }
       
-      // Always show chat interface - this route is chat-only now
-      this.member = { userName: this.routeUsername } as Member;
-      
-      // Initialize SignalR connection
-      if(this.user && this.routeUsername) {
-        setTimeout(() => {
-          try {
-            this.messageService.createHubConnection(this.user!, this.routeUsername!);
-          } catch (error) {
-            console.error('Error creating hub connection:', error);
-          }
-        }, 300);
+      // If user is already loaded, validate immediately
+      if(this.user) {
+        this.validateAndInitialize();
       }
+      // Otherwise, validation will happen in constructor subscription
+  }
+
+  private validateAndInitialize(): void {
+    if(!this.routeUsername) return;
+    
+    // Validate: Prevent user from chatting with themselves
+    if(this.user && this.routeUsername.toLowerCase() === this.user.username.toLowerCase()) {
+      console.warn('Cannot chat with yourself. Redirecting to messages list.');
+      // Redirect to messages list instead
+      this.router.navigateByUrl('/messages');
+      return;
+    }
+    
+    // Always show chat interface - this route is chat-only now
+    this.member = { userName: this.routeUsername } as Member;
+    
+    // Initialize SignalR connection
+    if(this.user && this.routeUsername) {
+      setTimeout(() => {
+        try {
+          this.messageService.createHubConnection(this.user!, this.routeUsername!);
+        } catch (error) {
+          console.error('Error creating hub connection:', error);
+        }
+      }, 300);
+    }
   }
 
 

@@ -1,91 +1,84 @@
 @if(member){
-    <div class="row mb-4">
-        @for(photo of member.photos; track member.photos.indexOf){
-            <div class="col-2 mb-2">
-                <img src="{{photo.url}}" alt="photo of user" class="img-thumbnail mb-1"  [class.not-approved]="!photo.isApproved">
-                @if(!photo.isApproved){
-                    <div class="text-center img-text" *ngIf="!photo.isApproved">
-                        <span class="text-danger small">Awaiting approval</span>
-                    </div>
+<div class="photo-editor-container">
+    <!-- Photo Grid - 3x3 (max 9 photos) -->
+    <div class="photos-grid">
+        @for(photo of member.photos; track photo.id; let i = $index) {
+            <div class="photo-slot filled">
+                <img [src]="photo.url" [alt]="'Photo ' + (i + 1)" class="photo-image">
+                @if(photo.isMain) {
+                    <div class="main-badge">MAIN</div>
                 }
-                <div class="text-center">
-                    <button 
-                        class="btn btn-sm"
-                        [disabled]="photo.isMain || !photo.isApproved"
-                        (click)="setMainPhoto(photo)"
-                        [ngClass]="photo.isMain ? 'btn-success active' : 'btn-outline-success'">
-                    Main</button>
-                    <button 
-                        class="btn btn-sm btn-danger"
-                        [disabled]="photo.isMain"
-                        (click)="deletePhoto(photo.id)"><i class="fa fa-trash"></i></button>
+                @if(!photo.isApproved) {
+                    <div class="approval-badge">Awaiting approval</div>
+                }
+                <div class="photo-actions">
+                    @if(!photo.isMain) {
+                        <button class="btn-main" (click)="setMainPhoto(photo)" [disabled]="!photo.isApproved">
+                            MAIN
+                        </button>
+                    }
+                    <button class="btn-delete" (click)="deletePhoto(photo.id)" [disabled]="photo.isMain && member.photos.length === 1">
+                        <i class="fas fa-trash"></i>
+                    </button>
                 </div>
+                @if(!photo.isMain) {
+                    <button class="btn-edit" (click)="editPhoto(photo)">
+                        <i class="fas fa-pencil"></i>
+                    </button>
+                }
             </div>
         }
-    </div>
-}
-
-<div class="row">
-    <div class="col-3">
-
-        <h3>Add Photos</h3>
-
-        <div ng2FileDrop
-             [ngClass]="{'nv-file-over': hasBaseDropZoneOver}"
-             (fileOver)="fileOverBase($event)"
-             [uploader]="uploader"
-             class="card bg-faded p-3 text-center mb-3 my-drop-zone">
-             <i class="fa fa-upload fa-3x"></i>
-            Drop photos here
-        </div>
-
-        Multiple
-        <input type="file" ng2FileSelect [uploader]="uploader" multiple  /><br/>
-
-        Single
-        <input type="file" ng2FileSelect [uploader]="uploader" />
-    </div>
-
-    <div class="col-9" style="margin-bottom: 40px" *ngIf="uploader?.queue?.length">
-
-        <h3>Upload queue</h3>
-        <p>Queue length: {{ uploader?.queue?.length }}</p>
-
-        <table class="table">
-            <thead>
-            <tr>
-                <th width="50%">Name</th>
-                <th>Size</th>
-            </tr>
-            </thead>
-            <tbody>
-            <tr *ngFor="let item of uploader?.queue">
-                <td><strong>{{ item?.file?.name }}</strong></td>
-                <td *ngIf="uploader?.options?.isHTML5" nowrap>{{ item?.file?.size/1024/1024 | number:'.2' }} MB</td>
-            </tr>
-            </tbody>
-        </table>
-
-        <div>
-            <div>
-                Queue progress:
-                <div class="progress">
-                    <div class="progress-bar" role="progressbar" [ngStyle]="{ 'width': uploader?.progress + '%' }"></div>
+        @if(member.photos.length < 9) {
+            @for(emptySlot of getEmptySlots(); track emptySlot) {
+                <div class="photo-slot empty" 
+                     [class.drag-over]="hasBaseDropZoneOver"
+                     (dragover)="onDragOver($event)"
+                     (dragleave)="onDragLeave($event)"
+                     (drop)="onDrop($event)">
+                    @if(uploader) {
+                        <div class="upload-area" 
+                             ng2FileDrop
+                             [ngClass]="{'nv-file-over': hasBaseDropZoneOver}"
+                             (fileOver)="fileOverBase($event)"
+                             [uploader]="uploader">
+                            <i class="fas fa-arrow-up"></i>
+                            <div class="upload-line"></div>
+                            <p class="upload-text">Drop photos here</p>
+                        </div>
+                        <div class="add-photo-icon">
+                            <i class="fas fa-plus"></i>
+                        </div>
+                        <input type="file" 
+                               ng2FileSelect 
+                               [uploader]="uploader"
+                               accept="image/*"
+                               class="file-input"
+                               (change)="onFileSelected($event)">
+                    }
                 </div>
-            </div>
-            <button type="button" class="btn btn-success btn-s"
-                    (click)="uploader?.uploadAll()" [disabled]="!uploader?.getNotUploadedItems()?.length">
-                <span class="fa fa-upload"></span> Upload all
-            </button>
-            <button type="button" class="btn btn-warning btn-s"
-                    (click)="uploader?.cancelAll()" [disabled]="!uploader?.isUploading">
-                <span class="fa fa-ban"></span> Cancel all
-            </button>
-            <button type="button" class="btn btn-danger btn-s"
-                    (click)="uploader?.clearQueue()" [disabled]="!uploader?.queue?.length">
-                <span class="fa fa-trash"></span> Remove all
-            </button>
-        </div>
-
+            }
+        }
     </div>
+    
+    <!-- Upload Queue (if any files selected) -->
+    @if(uploader && uploader.queue && uploader.queue.length > 0) {
+        <div class="upload-queue">
+            <h6 class="queue-title">Upload Queue ({{uploader.queue.length}})</h6>
+            <div class="queue-progress">
+                <div class="progress-bar" [style.width.%]="uploader.progress || 0"></div>
+            </div>
+            <div class="queue-actions">
+                <button type="button" class="btn-upload" (click)="uploader.uploadAll()" [disabled]="!uploader.getNotUploadedItems() || uploader.getNotUploadedItems()!.length === 0">
+                    <i class="fas fa-upload"></i> Upload All
+                </button>
+                <button type="button" class="btn-cancel" (click)="uploader.cancelAll()" [disabled]="!uploader.isUploading">
+                    <i class="fas fa-ban"></i> Cancel All
+                </button>
+                <button type="button" class="btn-remove-all" (click)="uploader.clearQueue()" [disabled]="!uploader.queue || uploader.queue.length === 0">
+                    <i class="fas fa-trash"></i> Remove All
+                </button>
+            </div>
+        </div>
+    }
 </div>
+}

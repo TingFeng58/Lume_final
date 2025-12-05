@@ -12,7 +12,7 @@ import { MessageService } from '../../_services/message.service';
 import { TimeagoPipe } from '../../_pipes/timeago.pipe';
 import { FormsModule, NgForm } from '@angular/forms';
 import { CommonModule, AsyncPipe } from '@angular/common';
-import { map, take } from 'rxjs';
+import { map, take, debounceTime, distinctUntilChanged, Subject, switchMap, takeUntil, of, EMPTY, timeout, catchError } from 'rxjs';
 import { MachineLearningService } from '../../_services/machineLearning.service';
 import { AccountService } from '../../_services/account.service';
 import { MembersService } from '../../_services/members.service';
@@ -53,13 +53,121 @@ export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDest
   selectedMember: Member | null = null;
   hasLikedSelectedMember = false;
 
+  // Sentiment analysis properties
+  currentSentiment: 'positive' | 'neutral' | 'negative' | null = null;
+  sentimentScore: number | null = null;
+  isAnalyzingSentiment = false;
+  private messageContentSubject = new Subject<string>();
+
+  // AI Assist properties
+  aiAssistEnabled = false;
+  conversationTips: string[] = [];
+  showTipsBox = false;
+  isLoadingTips = false;
+
+  // Quick Reply properties
+  quickReplies: string[] = [];
+  isLoadingQuickReplies = false;
+  showQuickReplies = false;
+  private quickRepliesSubject = new Subject<void>();
+  
+  // Request cancellation
+  private destroy$ = new Subject<void>();
+  private sentimentAnalysisSubject = new Subject<string>();
+
   constructor() {
     this.accountService.currentUser$.pipe(take(1)).subscribe({
       next: user => this.currentUser = user
     });
+
+    // Subscribe to message content changes with debounce for sentiment analysis
+    // Reduced debounce to 800ms for faster feedback while still reducing API calls
+    this.messageContentSubject.pipe(
+      debounceTime(800), // Faster feedback - analyze after 800ms pause
+      distinctUntilChanged(),
+      takeUntil(this.destroy$)
+    ).subscribe(content => {
+      // Only analyze sentiment if message is long enough and user is still typing
+      // Don't analyze for very short messages (less than 3 chars)
+      if (content && content.trim().length >= 3) {
+        this.sentimentAnalysisSubject.next(content);
+      } else {
+        this.currentSentiment = null;
+        this.sentimentScore = null;
+        this.isAnalyzingSentiment = false;
+      }
+    });
+
+    // Sentiment analysis with request cancellation using switchMap
+    this.sentimentAnalysisSubject.pipe(
+      switchMap(content => {
+        if (!this.currentUser || !content || content.trim().length < 3) {
+          this.isAnalyzingSentiment = false; // Reset loading state
+          return EMPTY;
+        }
+        this.isAnalyzingSentiment = true;
+        return this.sentimentService.analyzeSentimentSingle(content, this.currentUser.username).pipe(
+          timeout(5000), // 5 second timeout to prevent infinite loading
+          catchError(err => {
+            console.warn('Sentiment analysis failed:', err);
+            this.isAnalyzingSentiment = false;
+            this.currentSentiment = 'neutral'; // Fallback to neutral
+            this.sentimentScore = 50;
+            return of({ sentiment: 50, raw_prediction: 'NEUTRAL' } as any);
+          })
+        );
+      }),
+      takeUntil(this.destroy$)
+    ).subscribe({
+      next: (result) => {
+        if (result && result.sentiment !== undefined) {
+          this.sentimentScore = result.sentiment;
+          
+          // Map sentiment score to labels
+          if (result.sentiment >= 70) {
+            this.currentSentiment = 'positive';
+          } else if (result.sentiment <= 39) {
+            this.currentSentiment = 'negative';
+          } else {
+            this.currentSentiment = 'neutral';
+          }
+        }
+        
+        this.isAnalyzingSentiment = false;
+        // Don't reload tips while typing - only after message is sent
+      },
+      error: (err) => {
+        console.warn('Sentiment analysis error:', err);
+        this.isAnalyzingSentiment = false;
+        this.currentSentiment = 'neutral';
+        this.sentimentScore = 50;
+      }
+    });
+
+    // Subscribe to quick replies loading trigger with debounce
+    this.quickRepliesSubject.pipe(
+      debounceTime(500), // Reduced to 500ms for faster feedback
+      takeUntil(this.destroy$)
+    ).subscribe(() => {
+      if (this.aiAssistEnabled && this.messageContent.trim().length === 0) {
+        // Only load quick replies if input is empty (user hasn't started typing)
+        this.loadQuickReplies();
+      }
+    });
   }
 
   ngOnInit(): void {
+    // Setup loaders with request cancellation
+    this.setupConversationTipsLoader();
+    this.setupQuickRepliesLoader();
+    
+    // Validate: Prevent user from chatting with themselves
+    if(this.username && this.currentUser && this.username.toLowerCase() === this.currentUser.username.toLowerCase()) {
+      console.warn('Cannot chat with yourself. Redirecting to messages list.');
+      this.router.navigateByUrl('/messages');
+      return;
+    }
+    
     if(this.username && this.currentUser) {
       // Stop any existing connection first
       this.messageService.stopHubConnection();
@@ -76,7 +184,9 @@ export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDest
       this.loadMemberInfo();
       
       // Load message thread
-      this.messageService.getMessageThread(this.username).subscribe({
+      this.messageService.getMessageThread(this.username).pipe(
+        takeUntil(this.destroy$)
+      ).subscribe({
         next: messages => {
           if(messages) {
             this.messages = messages;
@@ -96,7 +206,28 @@ export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDest
     this.messageService.messsageThread$.subscribe({
       next: messages => {
         if(messages) {
+          const previousMessageCount = this.messages.length;
           this.messages = messages;
+          
+          // Check if new message was received from other user
+          const newMessageReceived = messages.length > previousMessageCount && 
+            messages.length > 0 && 
+            !this.isMessageFromCurrentUser(messages[messages.length - 1]);
+          
+          // Reload AI tips if AI assist is enabled
+          if (this.aiAssistEnabled && this.showTipsBox) {
+            this.loadConversationTips();
+          }
+          
+          // Load quick replies if AI assist is enabled and new message received
+          if (this.aiAssistEnabled && newMessageReceived) {
+            setTimeout(() => {
+              this.loadQuickReplies();
+            }, 500);
+          } else if (this.aiAssistEnabled && messages.length > 0) {
+            // Also trigger quick replies load when messages update (debounced)
+            this.triggerQuickRepliesLoad();
+          }
         }
       }
     });
@@ -106,11 +237,24 @@ export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDest
     setTimeout(() => {
       this.getSentiment();
     }, 1000);
+
+    // Load quick replies if AI assist is enabled and messages exist
+    if (this.aiAssistEnabled && this.messages && this.messages.length > 0) {
+      setTimeout(() => {
+        this.loadQuickReplies();
+      }, 1500);
+    }
   }
 
   ngOnDestroy(): void {
-    // Cleanup if needed - parent component manages hub connection
-    // No cleanup required here as parent component handles SignalR connection
+    // Complete all subscriptions to prevent memory leaks
+    this.destroy$.next();
+    this.destroy$.complete();
+    this.messageContentSubject.complete();
+    this.sentimentAnalysisSubject.complete();
+    this.quickRepliesSubject.complete();
+    this.conversationTipsSubject.complete();
+    this.quickRepliesLoaderSubject.complete();
   }
 
   ngAfterViewChecked(): void {
@@ -146,17 +290,49 @@ export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDest
   }
 
   getOtherUserPhoto(): string {
-    if(!this.messages || this.messages.length === 0) {
-      return this.otherMember?.photoUrl || './assets/user.png';
+    // If we have otherMember loaded, use it
+    if(this.otherMember?.photoUrl) {
+      return this.otherMember.photoUrl;
     }
-    const firstMessage = this.messages[0];
-    return this.isMessageFromCurrentUser(firstMessage) 
-      ? firstMessage.recipientPhotoUrl || './assets/user.png'
-      : firstMessage.senderPhotoUrl || './assets/user.png';
+    
+    // Otherwise, try to get from messages
+    if(this.messages && this.messages.length > 0) {
+      const firstMessage = this.messages[0];
+      const photoUrl = this.isMessageFromCurrentUser(firstMessage) 
+        ? firstMessage.recipientPhotoUrl 
+        : firstMessage.senderPhotoUrl;
+      if(photoUrl) {
+        return photoUrl;
+      }
+    }
+    
+    // Fallback to default
+    return './assets/user.png';
   }
 
   getOtherUserName(): string {
-    return this.otherMember?.knownAs || this.username || 'User';
+    // If we have otherMember loaded, use it
+    if(this.otherMember?.knownAs) {
+      return this.otherMember.knownAs;
+    }
+    
+    // Otherwise, try to get from messages
+    if(this.messages && this.messages.length > 0) {
+      const firstMessage = this.messages[0];
+      const name = this.isMessageFromCurrentUser(firstMessage) 
+        ? firstMessage.recipientUsername 
+        : firstMessage.senderUsername;
+      if(name && name.toLowerCase() !== this.currentUser?.username.toLowerCase()) {
+        return name;
+      }
+    }
+    
+    // Fallback to username from route (but validate it's not current user)
+    if(this.username && this.username.toLowerCase() !== this.currentUser?.username.toLowerCase()) {
+      return this.username;
+    }
+    
+    return 'User';
   }
 
   getSentiment() {
@@ -204,20 +380,402 @@ export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDest
     }
   }
 
-  sendMessage() {
-    if (!this.username || !this.messageContent.trim()) return;
+  sendMessage(event?: Event) {
+    // Prevent default form submission
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    
+    if (!this.username || !this.messageContent.trim()) {
+      return;
+    }
+
+    const messageToSend = this.messageContent.trim();
+    
+    // Disable send button to prevent double-sending
+    const sendButton = document.querySelector('.send-btn') as HTMLButtonElement;
+    if (sendButton) {
+      sendButton.disabled = true;
+    }
+    
+    // Immediately analyze sentiment for the message being sent (faster feedback)
+    if (this.currentUser && messageToSend.length >= 3) {
+      // Trigger immediate sentiment analysis without debounce
+      this.isAnalyzingSentiment = true;
+      this.sentimentService.analyzeSentimentSingle(messageToSend, this.currentUser.username).pipe(
+        timeout(5000),
+        takeUntil(this.destroy$),
+        catchError(err => {
+          console.warn('Sentiment analysis failed:', err);
+          this.isAnalyzingSentiment = false;
+          this.currentSentiment = 'neutral';
+          this.sentimentScore = 50;
+          return of({ sentiment: 50, raw_prediction: 'NEUTRAL' } as any);
+        })
+      ).subscribe({
+        next: (result) => {
+          if (result && result.sentiment !== undefined) {
+            this.sentimentScore = result.sentiment;
+            if (result.sentiment >= 70) {
+              this.currentSentiment = 'positive';
+            } else if (result.sentiment <= 39) {
+              this.currentSentiment = 'negative';
+            } else {
+              this.currentSentiment = 'neutral';
+            }
+          }
+          this.isAnalyzingSentiment = false;
+        }
+      });
+    }
 
     this.messageService
-      .sendMessage(this.username, this.messageContent)
+      .sendMessage(this.username, messageToSend)
       .then(() => {
         this.messageContent = '';
         this.messageForm?.reset();
+        // Keep sentiment visible briefly, then clear
+        setTimeout(() => {
+          this.currentSentiment = null;
+          this.sentimentScore = null;
+        }, 2000);
         this.scrollToBottom();
+        
+        // Only reload AI tips and quick replies if AI assist is enabled AND tips box is visible
+        // Reduced wait time for faster feedback
+        if (this.aiAssistEnabled && this.showTipsBox) {
+          setTimeout(() => {
+            this.loadConversationTips();
+          }, 500); // Faster reload after message sent
+        }
+        
+        // Load quick replies only if input is empty (user hasn't started typing new message)
+        if (this.aiAssistEnabled && this.messageContent.trim().length === 0) {
+          setTimeout(() => {
+            this.loadQuickReplies();
+          }, 500); // Faster reload after message sent
+        }
       })
-      .catch((error) => {
+      .catch((error: any) => {
         console.error('Error sending message:', error);
-        this.toastr.error('Failed to send message. Please try again.');
+        
+        // Provide more specific error messages
+        let errorMessage = 'Failed to send message. Please try again.';
+        if (error?.message) {
+          errorMessage = error.message;
+        } else if (typeof error === 'string') {
+          errorMessage = error;
+        }
+        
+        this.toastr.error(errorMessage, 'Message Send Failed', {
+          timeOut: 5000,
+          closeButton: true
+        });
+        
+        // Reset loading states on error
+        this.isAnalyzingSentiment = false;
+        
+        // Re-enable send button
+        if (sendButton) {
+          sendButton.disabled = false;
+        }
+        
+        // If connection issue, try to reconnect
+        if (errorMessage.includes('Connection') || errorMessage.includes('connection')) {
+          setTimeout(() => {
+            if (this.currentUser && this.username) {
+              try {
+                this.messageService.createHubConnection(this.currentUser, this.username);
+              } catch (reconnectError) {
+                console.error('Failed to reconnect:', reconnectError);
+              }
+            }
+          }, 1000);
+        }
+      })
+      .finally(() => {
+        // Re-enable send button in case it wasn't re-enabled
+        if (sendButton) {
+          sendButton.disabled = false;
+        }
       });
+  }
+
+  // Sentiment Analysis Methods
+  onMessageContentChange() {
+    this.messageContentSubject.next(this.messageContent);
+    
+    // Hide quick replies when user starts typing
+    if (this.messageContent && this.messageContent.trim().length > 0) {
+      this.showQuickReplies = false;
+    } else if (this.aiAssistEnabled && this.messageContent.trim().length === 0) {
+      // Show quick replies again when input is cleared
+      setTimeout(() => {
+        this.loadQuickReplies();
+      }, 500);
+    }
+  }
+
+  // Sentiment analysis is now handled via switchMap in constructor for automatic request cancellation
+  // This method is kept for backward compatibility but is no longer used
+
+  getSentimentIcon(): string {
+    switch (this.currentSentiment) {
+      case 'positive':
+        return 'fas fa-laugh-beam sentiment-positive';
+      case 'negative':
+        return 'fas fa-frown sentiment-negative';
+      default:
+        return 'far fa-smile sentiment-neutral';
+    }
+  }
+
+  getSentimentLabel(): string {
+    switch (this.currentSentiment) {
+      case 'positive':
+        return 'Positive vibe';
+      case 'negative':
+        return 'Consider improving tone';
+      default:
+        return 'Neutral';
+    }
+  }
+
+  // AI Assist Methods
+  toggleAIAssist() {
+    this.aiAssistEnabled = !this.aiAssistEnabled;
+    
+    if (this.aiAssistEnabled) {
+      // Immediately show loading states for better UX
+      this.isLoadingTips = true;
+      this.isLoadingQuickReplies = true;
+      this.showTipsBox = true; // Show tips box immediately with loading indicator
+      
+      // Load tips and quick replies
+      this.loadConversationTips();
+      this.loadQuickReplies();
+    } else {
+      this.showTipsBox = false;
+      this.conversationTips = [];
+      this.showQuickReplies = false;
+      this.quickReplies = [];
+      this.isLoadingTips = false;
+      this.isLoadingQuickReplies = false;
+    }
+  }
+
+  private conversationTipsSubject = new Subject<void>();
+
+  loadConversationTips() {
+    if (!this.aiAssistEnabled) return;
+    
+    // Trigger the subject to use switchMap for cancellation
+    this.conversationTipsSubject.next();
+  }
+
+  private setupConversationTipsLoader() {
+    this.conversationTipsSubject.pipe(
+      switchMap(() => {
+        if (!this.aiAssistEnabled) {
+          this.isLoadingTips = false; // Reset loading state
+          return EMPTY;
+        }
+        
+        this.isLoadingTips = true;
+        
+        // Get current sentiment if available
+        const currentSentiment = this.sentimentScore !== null ? {
+          sentiment: this.sentimentScore,
+          raw_prediction: this.currentSentiment?.toUpperCase() || 'NEUTRAL'
+        } : undefined;
+
+        return this.sentimentService.getConversationTips(
+          this.messages,
+          this.messageContent,
+          currentSentiment as any
+        ).pipe(
+          timeout(10000), // 10 second timeout to prevent infinite loading
+          catchError(err => {
+            console.warn('Failed to load conversation tips:', err);
+            // Return fallback tips immediately
+            return of({
+              tips: this.getFallbackTips(),
+              source: 'fallback'
+            } as any);
+          })
+        );
+      }),
+      takeUntil(this.destroy$)
+    ).subscribe({
+      next: (response) => {
+        if (response) {
+          this.conversationTips = response.tips || this.getFallbackTips();
+          this.showTipsBox = true;
+        } else {
+          // Fallback if response is empty
+          this.conversationTips = this.getFallbackTips();
+          this.showTipsBox = true;
+        }
+        this.isLoadingTips = false;
+      },
+      error: (err) => {
+        console.warn('Failed to load conversation tips:', err);
+        // Use fallback tips
+        this.conversationTips = this.getFallbackTips();
+        this.showTipsBox = true;
+        this.isLoadingTips = false;
+      }
+    });
+  }
+
+  hideTipsBox() {
+    this.showTipsBox = false;
+  }
+
+  // Quick Reply Methods
+  private quickRepliesLoaderSubject = new Subject<void>();
+
+  loadQuickReplies() {
+    if (!this.aiAssistEnabled || !this.messages || this.messages.length === 0) {
+      this.showQuickReplies = false;
+      return;
+    }
+
+    // Don't load if user is currently typing a message
+    if (this.messageContent && this.messageContent.trim().length > 0) {
+      return;
+    }
+    
+    // Trigger the subject to use switchMap for cancellation
+    this.quickRepliesLoaderSubject.next();
+  }
+
+  private setupQuickRepliesLoader() {
+    this.quickRepliesLoaderSubject.pipe(
+      switchMap(() => {
+        if (!this.aiAssistEnabled || !this.messages || this.messages.length === 0) {
+          this.isLoadingQuickReplies = false; // Reset loading state
+          return EMPTY;
+        }
+
+        // Don't load if user is currently typing a message
+        if (this.messageContent && this.messageContent.trim().length > 0) {
+          this.isLoadingQuickReplies = false; // Reset loading state
+          return EMPTY;
+        }
+
+        this.isLoadingQuickReplies = true;
+        
+        // Get the last message from the other user
+        const lastMessageFromOther = this.messages
+          .slice()
+          .reverse()
+          .find(msg => !this.isMessageFromCurrentUser(msg)) || null;
+
+        // Only show quick replies if there's a message from the other user
+        if (!lastMessageFromOther) {
+          this.showQuickReplies = false;
+          this.isLoadingQuickReplies = false;
+          return EMPTY;
+        }
+
+        return this.sentimentService.getQuickReplies(
+          this.messages,
+          lastMessageFromOther,
+          this.messageContent
+        ).pipe(
+          timeout(10000), // 10 second timeout to prevent infinite loading
+          catchError(err => {
+            console.warn('Failed to load quick replies:', err);
+            // Return fallback quick replies
+            return of({
+              suggestions: this.getFallbackQuickReplies(),
+              source: 'fallback'
+            } as any);
+          })
+        );
+      }),
+      takeUntil(this.destroy$)
+    ).subscribe({
+      next: (response) => {
+        if (response) {
+          this.quickReplies = response.suggestions || this.getFallbackQuickReplies();
+          this.showQuickReplies = this.quickReplies.length > 0;
+        } else {
+          // Fallback if response is empty
+          this.quickReplies = this.getFallbackQuickReplies();
+          this.showQuickReplies = this.quickReplies.length > 0;
+        }
+        this.isLoadingQuickReplies = false;
+      },
+      error: (err) => {
+        console.warn('Failed to load quick replies:', err);
+        this.quickReplies = this.getFallbackQuickReplies();
+        this.showQuickReplies = this.quickReplies.length > 0;
+        this.isLoadingQuickReplies = false;
+      }
+    });
+  }
+
+  private getFallbackQuickReplies(): string[] {
+    // Fallback quick replies when API fails
+    return [
+      "That sounds great!",
+      "I'd love to hear more about that",
+      "Sure! That works for me"
+    ];
+  }
+
+  triggerQuickRepliesLoad() {
+    // Trigger quick replies loading with debounce
+    this.quickRepliesSubject.next();
+  }
+
+  insertQuickReply(reply: string) {
+    if (!reply || reply.trim() === '') return;
+    
+    // Insert the reply into the message input
+    this.messageContent = reply.trim();
+    
+    // Focus the input field
+    setTimeout(() => {
+      const input = document.querySelector('.message-input') as HTMLInputElement;
+      if (input) {
+        input.focus();
+        // Move cursor to end
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+    }, 100);
+    
+    // Trigger sentiment analysis on the inserted text
+    this.onMessageContentChange();
+    
+    // Optionally hide quick replies after selection (or keep them visible)
+    // this.showQuickReplies = false;
+  }
+
+  private getFallbackTips(): string[] {
+    const messageCount = this.messages.length;
+    if (messageCount < 5) {
+      return [
+        "Start with a friendly greeting! 👋",
+        "Ask about their day to show interest",
+        "Share something positive about your day"
+      ];
+    } else if (messageCount < 15) {
+      return [
+        "Ask follow-up questions to keep the conversation flowing",
+        "Share a personal story or experience",
+        "Find common interests to discuss"
+      ];
+    } else {
+      return [
+        "Suggest meeting up for coffee or a casual activity",
+        "Show genuine interest in their hobbies",
+        "Plan future activities together"
+      ];
+    }
   }
 
   viewProfile() {

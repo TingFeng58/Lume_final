@@ -2,13 +2,5 @@
     <h3>Loading...</h3>
 </ngx-spinner>
 
-@if(showNav) {
-    <app-nav></app-nav>
-    <div class="container" style="margin-top: 100px;">
-        <router-outlet></router-outlet>
-    </div>
-} @else {
-    <router-outlet></router-outlet>
-}
-
+<router-outlet></router-outlet>
 

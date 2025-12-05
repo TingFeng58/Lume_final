@@ -125,13 +125,13 @@
                     <i class="fas fa-ellipsis-h"></i>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end" *dropdownMenu>
-                    <li><a class="dropdown-item text-danger" (click)="blockUser(selectedMember)">
+                    <li><a class="dropdown-item text-danger" (click)="blockUser(selectedMember.userName)">
                         <i class="fas fa-ban me-2"></i>Block User
                     </a></li>
-                    <li><a class="dropdown-item text-warning" (click)="reportUser(selectedMember)">
+                    <li><a class="dropdown-item text-warning" (click)="reportUser(selectedMember.userName)">
                         <i class="fas fa-flag me-2"></i>Report User
                     </a></li>
-                    <li><a class="dropdown-item" (click)="hideUser(selectedMember)">
+                    <li><a class="dropdown-item" (click)="hideUser(selectedMember.userName)">
                         <i class="fas fa-eye-slash me-2"></i>Hide Profile
                     </a></li>
                 </ul>
@@ -150,6 +150,36 @@
                     <i class="fas fa-map-marker-alt"></i> {{ selectedMember.city }}, {{ selectedMember.country }}
                 </span>
             </div>
+            @if(selectedMember.relationshipGoal) {
+                <div class="profile-section">
+                    <div class="profile-label">Relationship Goal</div>
+                    <div class="profile-text goal-text">{{ selectedMember.relationshipGoal }}</div>
+                </div>
+            }
+            @if(selectedMember.height) {
+                <div class="profile-section">
+                    <div class="profile-label">Height</div>
+                    <div class="profile-text">{{ selectedMember.height }}cm</div>
+                </div>
+            }
+            @if(selectedMember.jobTitle) {
+                <div class="profile-section">
+                    <div class="profile-label">Job</div>
+                    <div class="profile-text">{{ selectedMember.jobTitle }}{{ selectedMember.company ? ' at ' + selectedMember.company : '' }}</div>
+                </div>
+            }
+            @if(selectedMember.education) {
+                <div class="profile-section">
+                    <div class="profile-label">Education</div>
+                    <div class="profile-text">{{ selectedMember.education }}</div>
+                </div>
+            }
+            @if(selectedMember.school) {
+                <div class="profile-section">
+                    <div class="profile-label">School</div>
+                    <div class="profile-text">{{ selectedMember.school }}</div>
+                </div>
+            }
             <div class="profile-section">
                 <div class="profile-label">Bio</div>
                 <div class="profile-text">{{ selectedMember.introduction || 'No bio provided.' }}</div>
@@ -158,6 +188,16 @@
                 <div class="profile-label">About Me</div>
                 <div class="profile-text">{{ selectedMember.lookingFor || 'No description provided.' }}</div>
             </div>
+            @if(selectedMember.passions && selectedMember.passions.length > 0) {
+                <div class="profile-section">
+                    <div class="profile-label">Passions</div>
+                    <div class="chip-row">
+                        @for(passion of selectedMember.passions; track passion) {
+                            <span class="chip">{{ passion }}</span>
+                        }
+                    </div>
+                </div>
+            }
             <div class="profile-section">
                 <div class="profile-label">Interests</div>
                 <div class="chip-row">
@@ -170,11 +210,65 @@
                     }
                 </div>
             </div>
+            @if(selectedMember.languages && selectedMember.languages.length > 0) {
+                <div class="profile-section">
+                    <div class="profile-label">Languages</div>
+                    <div class="chip-row">
+                        @for(lang of selectedMember.languages; track lang) {
+                            <span class="chip">{{ lang }}</span>
+                        }
+                    </div>
+                </div>
+            }
+            @if(selectedMember.zodiac || selectedMember.personalityType || selectedMember.communicationStyle || selectedMember.loveStyle) {
+                <div class="profile-section">
+                    <div class="profile-label">Basics</div>
+                    <div class="profile-details-grid">
+                        @if(selectedMember.zodiac) {
+                            <div class="detail-item"><strong>Zodiac:</strong> {{ selectedMember.zodiac }}</div>
+                        }
+                        @if(selectedMember.personalityType) {
+                            <div class="detail-item"><strong>Personality:</strong> {{ selectedMember.personalityType }}</div>
+                        }
+                        @if(selectedMember.communicationStyle) {
+                            <div class="detail-item"><strong>Communication:</strong> {{ selectedMember.communicationStyle }}</div>
+                        }
+                        @if(selectedMember.loveStyle) {
+                            <div class="detail-item"><strong>Love Style:</strong> {{ selectedMember.loveStyle }}</div>
+                        }
+                    </div>
+                </div>
+            }
+            @if(selectedMember.pets || selectedMember.drinking || selectedMember.smoking || selectedMember.workout || selectedMember.dietaryPreference || selectedMember.sleepingHabits) {
+                <div class="profile-section">
+                    <div class="profile-label">Lifestyle</div>
+                    <div class="profile-details-grid">
+                        @if(selectedMember.pets) {
+                            <div class="detail-item"><strong>Pets:</strong> {{ selectedMember.pets }}</div>
+                        }
+                        @if(selectedMember.drinking) {
+                            <div class="detail-item"><strong>Drinking:</strong> {{ selectedMember.drinking }}</div>
+                        }
+                        @if(selectedMember.smoking) {
+                            <div class="detail-item"><strong>Smoking:</strong> {{ selectedMember.smoking }}</div>
+                        }
+                        @if(selectedMember.workout) {
+                            <div class="detail-item"><strong>Workout:</strong> {{ selectedMember.workout }}</div>
+                        }
+                        @if(selectedMember.dietaryPreference) {
+                            <div class="detail-item"><strong>Diet:</strong> {{ selectedMember.dietaryPreference }}</div>
+                        }
+                        @if(selectedMember.sleepingHabits) {
+                            <div class="detail-item"><strong>Sleeping:</strong> {{ selectedMember.sleepingHabits }}</div>
+                        }
+                    </div>
+                </div>
+            }
         </div>
     </div>
     <div class="profile-actions">
         @if(hasLikedSelectedMember) {
-            <button class="btn-remove-like" (click)="removeLike(selectedMember)">
+            <button class="btn-remove-like" (click)="removeLike(selectedMember.userName)">
                 <i class="fas fa-heart-broken me-2"></i>Remove Like
             </button>
         }

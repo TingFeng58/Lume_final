@@ -1,47 +1,41 @@
 import { Component, OnInit, PLATFORM_ID, inject } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
-import { NavComponent } from "./nav/nav.component";
+import { RouterOutlet, Router } from '@angular/router';
 import { AccountService } from './_services/account.service';
-import { HomeComponent } from "./home/home.component";
 import { NgxSpinnerModule } from 'ngx-spinner';
-import { filter } from 'rxjs/operators';
 
 @Component({
     selector: 'app-root',
     standalone: true,
     templateUrl: './app.component.html',
     styleUrl: './app.component.scss',
-    imports: [CommonModule, RouterOutlet, NavComponent, HomeComponent, NgxSpinnerModule]
+    imports: [CommonModule, RouterOutlet, NgxSpinnerModule]
 })
 export class AppComponent implements OnInit{
   title = 'Dating App';
-  showNav = true;
 
   private accountService: AccountService = inject(AccountService);
   private platformId: Object = inject(PLATFORM_ID);
   private router: Router = inject(Router);
 
-  users!: any;
-
-  constructor(){
-    this.router.events.pipe(
-      filter(event => event instanceof NavigationEnd)
-    ).subscribe((event: any) => {
-      // Hide nav on all authenticated pages (members, lists, messages, member/edit, admin)
-      const url = event.url;
-      const authenticatedRoutes = ['/members', '/lists', '/messages', '/member/edit', '/admin'];
-      this.showNav = !authenticatedRoutes.some(route => url === route || url.startsWith(route + '/') || url.startsWith(route + '?'));
-    });
-  }
-
   ngOnInit(): void {
+    // Set current user synchronously before routing to prevent flickering
     this.setCurrentUser();
-    // Check initial route
-    const url = this.router.url;
-    const authenticatedRoutes = ['/members', '/lists', '/messages', '/member/edit', '/admin'];
-    this.showNav = !authenticatedRoutes.some(route => url === route || url.startsWith(route + '/') || url.startsWith(route + '?'));
+    
+    // Redirect to login if not authenticated, or members if authenticated
+    if (isPlatformBrowser(this.platformId)) {
+      const userString = localStorage.getItem("user");
+      const url = this.router.url;
+      
+      // Only redirect if on root path
+      if (url === '/' || url === '') {
+        if (!userString) {
+          this.router.navigateByUrl('/login');
+        } else {
+          this.router.navigateByUrl('/members');
+        }
+      }
+    }
   }
 
   setCurrentUser(){

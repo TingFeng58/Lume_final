@@ -10,12 +10,27 @@
                 (error)="handleImageError($event)">
             <div class="card-overlay">
                 <div class="card-info">
-                    <h3 class="card-name">
-                        {{ member.knownAs || 'Unknown' }}{{ member.age ? ', ' + member.age : '' }}
-                    </h3>
+                    <div class="card-header-row">
+                        <h3 class="card-name">
+                            {{ member.knownAs || 'Unknown' }}{{ member.age ? ', ' + member.age : '' }}
+                        </h3>
+                        @if(member.relationshipGoal) {
+                            <span class="goal-badge">{{ member.relationshipGoal }}</span>
+                        }
+                    </div>
                     @if(member.city) {
                         <p class="card-location">
                             <i class="fas fa-map-marker-alt me-1"></i>{{ member.city }}
+                        </p>
+                    }
+                    @if(member.height) {
+                        <p class="card-detail">
+                            <i class="fas fa-ruler-vertical me-1"></i>{{ member.height }}cm
+                        </p>
+                    }
+                    @if(member.jobTitle) {
+                        <p class="card-detail">
+                            <i class="fas fa-briefcase me-1"></i>{{ member.jobTitle }}
                         </p>
                     }
                 </div>

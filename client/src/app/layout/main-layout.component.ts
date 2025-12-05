@@ -11,11 +11,12 @@ import { filter } from 'rxjs/operators';
 import { RouterOutlet } from '@angular/router';
 import { BsDropdownModule } from 'ngx-bootstrap/dropdown';
 import { TimeagoPipe } from '../_pipes/timeago.pipe';
+import { FormsModule } from '@angular/forms';
 
 @Component({
   selector: 'app-main-layout',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, BsDropdownModule, TimeagoPipe, DatePipe],
+  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, BsDropdownModule, TimeagoPipe, DatePipe, FormsModule],
   templateUrl: './main-layout.component.html',
   styleUrl: './main-layout.component.scss'
 })
@@ -28,6 +29,10 @@ export class MainLayoutComponent implements OnInit {
   activeTab: 'matches' | 'messages' = 'matches';
   recentMatches: Member[] = [];
   recentMessages: Message[] = [];
+  isSettingsPage = false;
+  hasBio = false;
+  keyboardShortcuts = false;
+  previousRoute = '/members'; // Store previous route to navigate back
 
   private accountService: AccountService = inject(AccountService);
   private membersService: MembersService = inject(MembersService);
@@ -53,9 +58,22 @@ export class MainLayoutComponent implements OnInit {
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd)
     ).subscribe((event: any) => {
+      const previousRoute = this.currentRoute;
       this.currentRoute = event.url;
-      this.setActiveTabFromRoute();
-      if (this.currentUser) {
+      this.isSettingsPage = this.currentRoute.includes('/member/edit');
+      
+      // Store previous route when navigating away from settings
+      if (previousRoute.includes('/member/edit') && !this.isSettingsPage) {
+        this.previousRoute = previousRoute;
+      }
+      
+      // Store route when navigating to settings
+      if (this.isSettingsPage && !previousRoute.includes('/member/edit')) {
+        this.previousRoute = previousRoute;
+      }
+      
+      this.setActiveTabFromRoute(event.url);
+      if (this.currentUser && !this.isSettingsPage) {
         this.loadRecentContent();
       }
     });
@@ -63,19 +81,42 @@ export class MainLayoutComponent implements OnInit {
 
   ngOnInit(): void {
     this.currentRoute = this.router.url;
-    this.setActiveTabFromRoute();
-    // Only load content if user is authenticated
-    if (this.currentUser) {
+    this.isSettingsPage = this.currentRoute.includes('/member/edit');
+    this.setActiveTabFromRoute(this.router.url);
+    // Only load content if user is authenticated and not on settings page
+    if (this.currentUser && !this.isSettingsPage) {
       this.loadLikesCount();
       this.loadRecentContent();
     }
   }
 
-  setActiveTabFromRoute() {
-    if (this.currentRoute.includes('/lists')) {
-      this.activeTab = 'matches';
-    } else if (this.currentRoute.includes('/messages')) {
+  setActiveTabFromRoute(url?: string) {
+    const routeUrl = url || this.currentRoute;
+    
+    // Check for chat interface: /members/:username (with or without tab=Messages query param)
+    const membersMatch = routeUrl.match(/^\/members\/([^\/\?]+)/);
+    if (membersMatch) {
+      // Check if it has tab=Messages query parameter
+      if (routeUrl.includes('tab=Messages') || routeUrl.includes('tab=Messages&')) {
+        this.activeTab = 'messages';
+        return;
+      }
+      // If it's /members/:username, it's a chat interface - switch to messages tab
       this.activeTab = 'messages';
+      return;
+    }
+    
+    // Check for other routes
+    if (routeUrl.includes('/lists')) {
+      this.activeTab = 'matches';
+    } else if (routeUrl.includes('/messages')) {
+      this.activeTab = 'messages';
+    } else if (routeUrl === '/members' || routeUrl.startsWith('/members?')) {
+      // Discover page (/members without username) - keep current tab or default to matches
+      // Don't change tab here, let user's current selection persist
+      if (!this.activeTab) {
+        this.activeTab = 'matches';
+      }
     }
   }
 
@@ -233,12 +274,26 @@ export class MainLayoutComponent implements OnInit {
   }
 
   navigateToEditProfile() {
+    // Store current route before navigating to settings
+    if (!this.isSettingsPage) {
+      this.previousRoute = this.currentRoute;
+    }
     this.router.navigateByUrl('/member/edit');
+  }
+
+  navigateAwayFromSettings() {
+    // Navigate back to previous route or default to discover page
+    if (this.previousRoute && this.previousRoute !== '/member/edit') {
+      this.router.navigateByUrl(this.previousRoute);
+    } else {
+      this.router.navigateByUrl('/members');
+    }
   }
 
   logout() {
     this.accountService.logout();
-    this.router.navigateByUrl('/');
+    // After logout, user will be redirected by auth guard
+    window.location.href = '/';
   }
 
   isActiveRoute(route: string): boolean {

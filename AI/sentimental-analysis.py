@@ -4,9 +4,69 @@ from transformers import pipeline
 import torch
 import numpy as np
 from datetime import datetime
+import os
+from dotenv import load_dotenv
+import google.generativeai as genai
+from functools import lru_cache
+import hashlib
+
+# Load environment variables
+load_dotenv()
 
 app = Flask(__name__)
 CORS(app)  # Enable CORS for Angular frontend
+
+# Initialize Gemini AI
+GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
+# Use gemini-2.5-flash as default (faster and free tier friendly) or gemini-2.5-pro for better quality
+# Note: Older models like gemini-1.5-flash and gemini-pro are deprecated
+GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-2.5-flash')
+
+# Global variables for Gemini
+gemini_available = False
+gemini_model = None
+
+if GEMINI_API_KEY and GEMINI_API_KEY != 'your_gemini_api_key_here':
+    try:
+        genai.configure(api_key=GEMINI_API_KEY)
+        # Try to initialize the model
+        model_to_try = GEMINI_MODEL
+        try:
+            gemini_model = genai.GenerativeModel(model_to_try)
+            # Test the model with a simple call to verify it works
+            test_response = gemini_model.generate_content("Hello")
+            gemini_available = True
+            print(f"✓ Gemini AI initialized successfully with model: {model_to_try}")
+        except Exception as test_error:
+            print(f"Warning: Model {model_to_try} test failed: {test_error}")
+            # Try fallback models (newer versions first)
+            fallback_models = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-pro-latest']
+            gemini_model = None
+            gemini_available = False
+            for fallback_model in fallback_models:
+                if fallback_model == model_to_try:
+                    continue  # Skip the one we already tried
+                try:
+                    print(f"Trying fallback model: {fallback_model}")
+                    test_model = genai.GenerativeModel(fallback_model)
+                    test_response = test_model.generate_content("Hello")
+                    gemini_model = test_model
+                    gemini_available = True
+                    print(f"✓ Gemini AI initialized with fallback model: {fallback_model}")
+                    break
+                except Exception as fallback_error:
+                    print(f"Fallback model {fallback_model} also failed: {fallback_error}")
+                    continue
+            if not gemini_available:
+                print("Warning: All Gemini models failed. AI features will use fallback.")
+    except Exception as e:
+        print(f"Warning: Failed to configure Gemini AI: {e}")
+        gemini_available = False
+        gemini_model = None
+else:
+    gemini_available = False
+    gemini_model = None
+    print("Warning: GEMINI_API_KEY not set. AI conversation tips will use fallback.")
 
 class DatingSentimentAnalyzer:
     def __init__(self):
@@ -104,10 +164,13 @@ class DatingSentimentAnalyzer:
 # Initialize analyzer
 analyzer = DatingSentimentAnalyzer()
 
+# Cache for sentiment analysis results (to reduce API calls)
+sentiment_cache = {}
+
 @app.route('/api/sentiment/analyze', methods=['POST'])
 def analyze_sentiment():
     """
-    Analyze sentiment of a single message
+    Analyze sentiment of a single message with caching
     """
     try:
         data = request.get_json()
@@ -121,8 +184,22 @@ def analyze_sentiment():
         if not sender_username or not content:
             return jsonify({'error': 'Missing senderUsername or content'}), 400
         
+        # Check cache first (using content hash as key)
+        content_hash = hashlib.md5(content.encode()).hexdigest()
+        if content_hash in sentiment_cache:
+            cached_result = sentiment_cache[content_hash].copy()
+            cached_result['cached'] = True
+            return jsonify(cached_result)
+        
         # Analyze sentiment
         result = analyzer.analyze_message(content, sender_username)
+        
+        # Cache the result (limit cache size to 100 entries)
+        if len(sentiment_cache) >= 100:
+            # Remove oldest entry (simple FIFO)
+            oldest_key = next(iter(sentiment_cache))
+            del sentiment_cache[oldest_key]
+        sentiment_cache[content_hash] = result
         
         return jsonify(result)
         
@@ -168,12 +245,478 @@ def analyze_batch_sentiment():
             'details': str(e)
         }), 500
 
+@app.route('/api/ai/conversation-tips', methods=['POST'])
+def get_conversation_tips():
+    """
+    Generate AI-powered conversation tips using Gemini AI
+    Integrates sentiment analysis results as reference
+    """
+    global gemini_available, gemini_model  # Declare global at the start of function
+    
+    try:
+        data = request.get_json()
+        
+        if not data:
+            return jsonify({'error': 'No JSON data provided'}), 400
+        
+        messages = data.get('messages', [])
+        current_message = data.get('currentMessage', '')
+        sentiment_data = data.get('sentiment', None)  # Optional sentiment analysis result
+        
+        if not isinstance(messages, list):
+            return jsonify({'error': 'Messages must be an array'}), 400
+        
+        # If Gemini is not available, use fallback rule-based tips
+        if not gemini_available or not gemini_model:
+            return jsonify({
+                'tips': _generate_fallback_tips(messages, current_message, sentiment_data)
+            })
+        
+        # Prepare conversation context for Gemini
+        conversation_context = _prepare_conversation_context(messages, current_message, sentiment_data)
+        
+        # Craft prompt for Gemini
+        prompt = _create_gemini_prompt(conversation_context, sentiment_data)
+        
+        try:
+            # Generate tips using Gemini
+            response = gemini_model.generate_content(prompt)
+            
+            # Check if response has text
+            if not response or not hasattr(response, 'text') or not response.text:
+                raise Exception("Empty response from Gemini")
+            
+            # Parse Gemini response
+            tips_text = response.text.strip()
+            
+            # Extract tips (Gemini may return numbered list or paragraphs)
+            tips = _parse_gemini_response(tips_text)
+            
+            # Ensure we have 3-5 tips
+            if len(tips) < 3:
+                # Fallback if Gemini doesn't provide enough tips
+                fallback_tips = _generate_fallback_tips(messages, current_message, sentiment_data)
+                tips.extend(fallback_tips[:5 - len(tips)])
+            
+            return jsonify({
+                'tips': tips[:5],  # Limit to 5 tips
+                'source': 'gemini'
+            })
+            
+        except Exception as e:
+            error_msg = str(e)
+            print(f"Gemini API error: {error_msg}")
+            
+            # Check if it's a model not found error
+            if '404' in error_msg or 'not found' in error_msg.lower() or 'not supported' in error_msg.lower():
+                print(f"Model {GEMINI_MODEL} is not available. Disabling Gemini and using fallback.")
+                gemini_available = False
+                gemini_model = None
+            
+            # Fallback to rule-based tips
+            return jsonify({
+                'tips': _generate_fallback_tips(messages, current_message, sentiment_data),
+                'source': 'fallback',
+                'error': error_msg
+            })
+        
+    except Exception as e:
+        return jsonify({
+            'error': 'Internal server error',
+            'details': str(e),
+            'tips': _generate_fallback_tips([], '', None)  # Emergency fallback
+        }), 500
+
+
+def _prepare_conversation_context(messages, current_message, sentiment_data):
+    """Prepare conversation context for AI analysis"""
+    context = {
+        'message_count': len(messages),
+        'recent_messages': messages[-10:] if len(messages) > 10 else messages,  # Last 10 messages
+        'current_draft': current_message,
+        'sentiment': sentiment_data
+    }
+    return context
+
+
+def _create_gemini_prompt(context, sentiment_data):
+    """Create a prompt for Gemini to generate conversation tips"""
+    
+    # Build conversation history string
+    conversation_history = ""
+    for i, msg in enumerate(context['recent_messages']):
+        sender = msg.get('senderUsername', 'User')
+        content = msg.get('content', '')
+        conversation_history += f"{sender}: {content}\n"
+    
+    # Sentiment context
+    sentiment_context = ""
+    if sentiment_data:
+        sentiment_score = sentiment_data.get('sentiment', 50)
+        sentiment_label = sentiment_data.get('raw_prediction', 'NEUTRAL')
+        
+        if sentiment_score >= 70:
+            sentiment_context = f"The current message has a POSITIVE sentiment (score: {sentiment_score}). "
+        elif sentiment_score <= 39:
+            sentiment_context = f"The current message has a NEGATIVE sentiment (score: {sentiment_score}). Consider ways to improve the tone. "
+        else:
+            sentiment_context = f"The current message has a NEUTRAL sentiment (score: {sentiment_score}). "
+    
+    prompt = f"""You are a helpful dating conversation coach. Analyze this conversation and provide 3-5 actionable conversation tips.
+
+Conversation History:
+{conversation_history}
+
+Current Draft Message: "{context['current_draft']}"
+
+{sentiment_context}
+
+Based on the conversation context and sentiment analysis, provide 3-5 specific, actionable tips to help improve this dating conversation. Focus on:
+1. Keeping the conversation engaging and natural
+2. Showing genuine interest
+3. Finding common ground
+4. Suggesting next steps when appropriate
+5. Maintaining a positive tone
+
+Format your response as a numbered list (1. Tip one, 2. Tip two, etc.). Keep each tip concise (one sentence)."""
+
+    return prompt
+
+
+def _parse_gemini_response(response_text):
+    """Parse Gemini's response into a list of tips"""
+    tips = []
+    
+    # Split by numbered list patterns
+    lines = response_text.split('\n')
+    
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        
+        # Remove numbering (1., 2., etc.) or bullets (-, *, etc.)
+        import re
+        line = re.sub(r'^\d+[\.\)]\s*', '', line)  # Remove "1. " or "1) "
+        line = re.sub(r'^[-*•]\s*', '', line)  # Remove "- " or "* " or "• "
+        
+        if line and len(line) > 10:  # Only add substantial tips
+            tips.append(line)
+    
+    # If no numbered list found, try splitting by periods or newlines
+    if len(tips) < 3:
+        # Try splitting by sentence boundaries
+        sentences = re.split(r'[.!?]\s+', response_text)
+        for sentence in sentences:
+            sentence = sentence.strip()
+            if sentence and len(sentence) > 15:
+                tips.append(sentence)
+    
+    return tips[:5]  # Return max 5 tips
+
+
+def _generate_fallback_tips(messages, current_message, sentiment_data):
+    """Generate rule-based conversation tips as fallback"""
+    message_count = len(messages)
+    tips = []
+    
+    # Determine conversation stage
+    if message_count < 5:
+        tips.extend([
+            "Start with a friendly greeting! 👋",
+            "Ask about their day to show interest",
+            "Share something positive about your day"
+        ])
+    elif message_count < 15:
+        tips.extend([
+            "Ask follow-up questions to keep the conversation flowing",
+            "Share a personal story or experience",
+            "Find common interests to discuss"
+        ])
+    elif message_count < 30:
+        tips.extend([
+            "Suggest meeting up for coffee or a casual activity",
+            "Share your weekend plans and ask about theirs",
+            "Show genuine interest in their hobbies and passions"
+        ])
+    elif message_count < 50:
+        tips.extend([
+            "Plan a specific date or activity together",
+            "Share deeper thoughts and feelings",
+            "Ask about their future goals and dreams"
+        ])
+    else:
+        tips.extend([
+            "Express your feelings openly and honestly",
+            "Plan future activities together",
+            "Discuss relationship expectations and goals"
+        ])
+    
+    # Add sentiment-based tips if available
+    if sentiment_data:
+        sentiment_score = sentiment_data.get('sentiment', 50)
+        if sentiment_score <= 39:
+            tips.insert(0, "Consider using more positive language to improve the tone")
+        elif sentiment_score >= 70:
+            tips.insert(0, "Great positive energy! Keep it up! 😊")
+    
+    return tips[:5]
+
+
+@app.route('/api/ai/quick-replies', methods=['POST'])
+def get_quick_replies():
+    """
+    Generate AI-powered quick reply suggestions using Gemini AI
+    Similar to ChatGPT's quick reply feature
+    """
+    global gemini_available, gemini_model  # Declare global at the start of function
+    
+    try:
+        data = request.get_json()
+        
+        if not data:
+            return jsonify({'error': 'No JSON data provided'}), 400
+        
+        messages = data.get('messages', [])
+        last_message = data.get('lastMessage', None)  # Last message from other user
+        current_message = data.get('currentMessage', '')
+        
+        if not isinstance(messages, list):
+            return jsonify({'error': 'Messages must be an array'}), 400
+        
+        # If Gemini is not available, use fallback quick replies
+        if not gemini_available or not gemini_model:
+            return jsonify({
+                'suggestions': _generate_fallback_quick_replies(messages, last_message, current_message),
+                'source': 'fallback'
+            })
+        
+        # Prepare conversation context for Gemini
+        conversation_context = _prepare_quick_reply_context(messages, last_message, current_message)
+        
+        # Craft prompt for Gemini
+        prompt = _create_quick_reply_prompt(conversation_context)
+        
+        try:
+            # Generate quick replies using Gemini
+            response = gemini_model.generate_content(prompt)
+            
+            # Check if response has text
+            if not response or not hasattr(response, 'text') or not response.text:
+                raise Exception("Empty response from Gemini")
+            
+            # Parse Gemini response
+            replies_text = response.text.strip()
+            
+            # Extract quick replies
+            suggestions = _parse_quick_reply_response(replies_text)
+            
+            # Ensure we have 3-5 suggestions
+            if len(suggestions) < 3:
+                # Fallback if Gemini doesn't provide enough suggestions
+                fallback_suggestions = _generate_fallback_quick_replies(messages, last_message, current_message)
+                suggestions.extend(fallback_suggestions[:5 - len(suggestions)])
+            
+            return jsonify({
+                'suggestions': suggestions[:5],  # Limit to 5 suggestions
+                'source': 'gemini'
+            })
+            
+        except Exception as e:
+            error_msg = str(e)
+            print(f"Gemini API error: {error_msg}")
+            
+            # Check if it's a model not found error
+            if '404' in error_msg or 'not found' in error_msg.lower() or 'not supported' in error_msg.lower():
+                print(f"Model {GEMINI_MODEL} is not available. Disabling Gemini and using fallback.")
+                gemini_available = False
+                gemini_model = None
+            
+            # Fallback to rule-based quick replies
+            return jsonify({
+                'suggestions': _generate_fallback_quick_replies(messages, last_message, current_message),
+                'source': 'fallback',
+                'error': error_msg
+            })
+        
+    except Exception as e:
+        return jsonify({
+            'error': 'Internal server error',
+            'details': str(e),
+            'suggestions': _generate_fallback_quick_replies([], None, '')  # Emergency fallback
+        }), 500
+
+
+def _prepare_quick_reply_context(messages, last_message, current_message):
+    """Prepare conversation context for quick reply generation"""
+    context = {
+        'message_count': len(messages),
+        'recent_messages': messages[-8:] if len(messages) > 8 else messages,  # Last 8 messages for context
+        'last_message': last_message,
+        'current_draft': current_message
+    }
+    return context
+
+
+def _create_quick_reply_prompt(context):
+    """Create a prompt for Gemini to generate quick reply suggestions"""
+    
+    # Build conversation history string
+    conversation_history = ""
+    for i, msg in enumerate(context['recent_messages']):
+        sender = msg.get('senderUsername', 'User')
+        content = msg.get('content', '')
+        conversation_history += f"{sender}: {content}\n"
+    
+    # Get the last message from the other person
+    last_message_text = ""
+    if context['last_message']:
+        last_message_text = context['last_message'].get('content', '')
+        last_sender = context['last_message'].get('senderUsername', 'Other')
+    else:
+        # If no last message provided, use the most recent message from conversation
+        if context['recent_messages']:
+            last_msg = context['recent_messages'][-1]
+            last_message_text = last_msg.get('content', '')
+            last_sender = last_msg.get('senderUsername', 'Other')
+        else:
+            last_sender = "Other"
+    
+    prompt = f"""You are a helpful dating conversation assistant. Based on this conversation:
+
+{conversation_history}
+
+The other person just said: "{last_message_text}"
+
+Generate 3-5 short, natural reply suggestions (1-2 sentences each, max 50 words per suggestion) that would be appropriate responses. Make them:
+- Contextually relevant to what they're asking/talking about
+- Friendly and engaging
+- Appropriate for a dating app conversation
+- Natural and conversational (not robotic)
+- Short enough to be quick replies (concise but meaningful)
+
+Examples of good quick replies:
+- "That sounds great! I'd love to meet up for coffee ☕"
+- "I'm free this weekend! What did you have in mind?"
+- "Sure! I'm really into [topic] too. Tell me more about that!"
+
+Format as a simple list, one suggestion per line. Do not number them."""
+
+    return prompt
+
+
+def _parse_quick_reply_response(response_text):
+    """Parse Gemini's response into a list of quick reply suggestions"""
+    suggestions = []
+    
+    # Split by lines
+    lines = response_text.split('\n')
+    
+    import re
+    
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        
+        # Remove numbering (1., 2., etc.) or bullets (-, *, etc.) or quotes
+        line = re.sub(r'^\d+[\.\)]\s*', '', line)  # Remove "1. " or "1) "
+        line = re.sub(r'^[-*•]\s*', '', line)  # Remove "- " or "* " or "• "
+        line = re.sub(r'^["\']|["\']$', '', line)  # Remove quotes
+        line = line.strip()
+        
+        # Only add substantial suggestions (at least 10 chars, max 150 chars for quick replies)
+        if line and 10 <= len(line) <= 150:
+            suggestions.append(line)
+    
+    # If no good suggestions found, try splitting by sentence boundaries
+    if len(suggestions) < 3:
+        sentences = re.split(r'[.!?]\s+', response_text)
+        for sentence in sentences:
+            sentence = sentence.strip()
+            # Remove quotes and bullets
+            sentence = re.sub(r'^["\']|["\']$', '', sentence)
+            sentence = re.sub(r'^[-*•]\s*', '', sentence)
+            sentence = sentence.strip()
+            if sentence and 10 <= len(sentence) <= 150:
+                suggestions.append(sentence)
+    
+    return suggestions[:5]  # Return max 5 suggestions
+
+
+def _generate_fallback_quick_replies(messages, last_message, current_message):
+    """Generate rule-based quick reply suggestions as fallback"""
+    suggestions = []
+    
+    # Analyze last message content if available
+    last_message_text = ""
+    if last_message:
+        last_message_text = last_message.get('content', '').lower()
+    elif messages and len(messages) > 0:
+        last_message_text = messages[-1].get('content', '').lower()
+    
+    # Context-aware fallback suggestions
+    if 'meet' in last_message_text or 'coffee' in last_message_text or 'date' in last_message_text:
+        suggestions.extend([
+            "That sounds great! I'd love to meet up ☕",
+            "I'm free this weekend! What did you have in mind?",
+            "Sure! Where were you thinking?"
+        ])
+    elif 'how' in last_message_text and ('day' in last_message_text or 'going' in last_message_text):
+        suggestions.extend([
+            "Going great! How about yours? 😊",
+            "Pretty good! Just [activity]. What about you?",
+            "Doing well! Thanks for asking!"
+        ])
+    elif '?' in last_message_text:
+        suggestions.extend([
+            "That's a great question!",
+            "I'd love to tell you more about that!",
+            "Sure! Let me think..."
+        ])
+    elif 'love' in last_message_text or 'like' in last_message_text or 'enjoy' in last_message_text:
+        suggestions.extend([
+            "I love that too! Tell me more about it",
+            "That's awesome! I'm really into [topic] as well",
+            "Same here! We should talk more about that"
+        ])
+    else:
+        # Generic friendly replies based on conversation stage
+        message_count = len(messages)
+        if message_count < 5:
+            suggestions.extend([
+                "Hi! How's your day going? 😊",
+                "Hey! Nice to meet you!",
+                "That's interesting! Tell me more"
+            ])
+        elif message_count < 15:
+            suggestions.extend([
+                "That sounds great!",
+                "I'd love to hear more about that",
+                "Sure! That works for me"
+            ])
+        else:
+            suggestions.extend([
+                "Sounds good to me!",
+                "I'm up for that!",
+                "That would be fun!"
+            ])
+    
+    # Ensure we have at least 3 suggestions
+    while len(suggestions) < 3:
+        suggestions.append("That sounds good!")
+    
+    return suggestions[:5]
+
+
 @app.route('/api/health', methods=['GET'])
 def health_check():
     """Health check endpoint"""
     return jsonify({
         'status': 'healthy',
         'model': 'distilbert-base-uncased-finetuned-sst-2-english',
+        'gemini_available': gemini_available,
+        'gemini_model': GEMINI_MODEL if gemini_available else None,
         'timestamp': datetime.utcnow().isoformat()
     })
 

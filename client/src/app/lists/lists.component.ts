@@ -140,13 +140,13 @@ export class ListsComponent implements OnInit{
     this.closeProfile();
   }
 
-  removeLike(member: Member | null) {
-    if(!member || !member.userName) return;
+  removeLike(username: string) {
+    if(!username || !this.selectedMember) return;
 
-    if(confirm(`Are you sure you want to remove ${member.knownAs} from your likes?`)) {
-      this.memberService.removeLike(member.userName).subscribe({
+    if(confirm(`Are you sure you want to remove ${this.selectedMember.knownAs} from your likes?`)) {
+      this.memberService.removeLike(username).subscribe({
         next: () => {
-          this.toastr.success(`${member.knownAs} removed from likes`);
+          this.toastr.success(`${this.selectedMember?.knownAs} removed from likes`);
           this.hasLikedSelectedMember = false;
           // Reload current tab to reflect changes
           if(this.activeTab === 'mutual') {
@@ -164,13 +164,13 @@ export class ListsComponent implements OnInit{
     }
   }
 
-  blockUser(member: Member | null) {
-    if(!member || !member.userName) return;
+  blockUser(username: string) {
+    if(!username || !this.selectedMember) return;
 
-    if(confirm(`Are you sure you want to block ${member.knownAs}? This action cannot be undone.`)) {
-      this.memberService.blockUser(member.userName).subscribe({
+    if(confirm(`Are you sure you want to block ${this.selectedMember.knownAs}? This action cannot be undone.`)) {
+      this.memberService.blockUser(username).subscribe({
         next: () => {
-          this.toastr.success(`${member.knownAs} has been blocked`);
+          this.toastr.success(`${this.selectedMember?.knownAs} has been blocked`);
           // Reload current tab to reflect changes
           if(this.activeTab === 'mutual') {
             this.loadMutualMatches();
@@ -187,8 +187,8 @@ export class ListsComponent implements OnInit{
     }
   }
 
-  reportUser(member: Member | null) {
-    if(!member || !member.userName) return;
+  reportUser(username: string) {
+    if(!username || !this.selectedMember) return;
 
     const reportReasons = [
       'Inappropriate content',
@@ -200,7 +200,7 @@ export class ListsComponent implements OnInit{
     ];
 
     const reasonIndex = prompt(
-      `Please select a reason for reporting ${member.knownAs}:\n\n` +
+      `Please select a reason for reporting ${this.selectedMember.knownAs}:\n\n` +
       reportReasons.map((r, i) => `${i + 1}. ${r}`).join('\n') +
       '\n\nEnter the number (1-6):'
     );
@@ -208,9 +208,9 @@ export class ListsComponent implements OnInit{
     if(reasonIndex && parseInt(reasonIndex) >= 1 && parseInt(reasonIndex) <= 6) {
       const selectedReason = reportReasons[parseInt(reasonIndex) - 1];
       
-      this.memberService.reportUser(member.userName, selectedReason).subscribe({
+      this.memberService.reportUser(username, selectedReason).subscribe({
         next: () => {
-          this.toastr.info(`Thank you for reporting ${member.knownAs}. We'll review this profile.`);
+          this.toastr.info(`Thank you for reporting ${this.selectedMember?.knownAs}. We'll review this profile.`);
           this.closeProfile();
         },
         error: (err) => {
@@ -221,13 +221,13 @@ export class ListsComponent implements OnInit{
     }
   }
 
-  hideUser(member: Member | null) {
-    if(!member || !member.userName) return;
+  hideUser(username: string) {
+    if(!username || !this.selectedMember) return;
 
-    if(confirm(`Hide ${member.knownAs}'s profile from your matches?`)) {
-      this.memberService.hideUser(member.userName).subscribe({
+    if(confirm(`Hide ${this.selectedMember.knownAs}'s profile from your matches?`)) {
+      this.memberService.hideUser(username).subscribe({
         next: () => {
-          this.toastr.success(`${member.knownAs}'s profile has been hidden`);
+          this.toastr.success(`${this.selectedMember?.knownAs}'s profile has been hidden`);
           // Reload current tab to reflect changes
           if(this.activeTab === 'mutual') {
             this.loadMutualMatches();

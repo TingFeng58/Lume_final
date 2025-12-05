@@ -23,6 +23,12 @@
             </div>
         </div>
         <div class="header-actions">
+            <button class="btn-ai-toggle" 
+                    [class.active]="aiAssistEnabled"
+                    (click)="toggleAIAssist()"
+                    title="Toggle AI Conversation Assistant">
+                <i class="fas fa-brain me-2"></i>AI: {{ aiAssistEnabled ? 'On' : 'Off' }}
+            </button>
             <div class="dropdown" dropdown>
                 <button class="btn-icon" dropdownToggle title="More options" (click)="$event.stopPropagation()">
                     <i class="fas fa-ellipsis-h"></i>
@@ -84,7 +90,7 @@
             <button class="btn-icon" title="Emoji">
                 <i class="far fa-smile"></i>
             </button>
-            <form #messageForm="ngForm" (ngSubmit)="sendMessage()" class="input-wrapper">
+            <form #messageForm="ngForm" (ngSubmit)="sendMessage(); $event.preventDefault()" class="input-wrapper">
                 <input
                     name="messageContent"
                     required
@@ -92,7 +98,7 @@
                     type="text"
                     class="message-input"
                     placeholder="Type your message..."
-                    (keydown.enter)="sendMessage()"
+                    (input)="onMessageContentChange()"
                 >
                 <button 
                     [disabled]="!messageForm.valid"
@@ -103,6 +109,72 @@
                 </button>
             </form>
         </div>
+        
+        <!-- Sentiment Indicator -->
+        @if(currentSentiment && messageContent.trim() && !isAnalyzingSentiment) {
+            <div class="sentiment-indicator">
+                <i [class]="getSentimentIcon()"></i>
+                <span>{{ getSentimentLabel() }}</span>
+                @if(sentimentScore !== null) {
+                    <span class="sentiment-score">({{ sentimentScore }}/100)</span>
+                }
+            </div>
+        }
+        @if(isAnalyzingSentiment && messageContent.trim()) {
+            <div class="sentiment-indicator analyzing">
+                <i class="fas fa-spinner fa-spin"></i>
+                <span>Analyzing...</span>
+            </div>
+        }
+        
+        <!-- AI Conversation Tips -->
+        @if(aiAssistEnabled && showTipsBox) {
+            <div class="ai-conversation-tips">
+                <div class="tips-header">
+                    <i class="fas fa-robot me-2"></i>AI Conversation Tips
+                    <button class="btn-close-tips" (click)="hideTipsBox()" title="Close tips">&times;</button>
+                </div>
+                @if(isLoadingTips) {
+                    <div class="tips-loading">
+                        <i class="fas fa-spinner fa-spin"></i>
+                        <span>Generating tips...</span>
+                    </div>
+                } @else if(conversationTips && conversationTips.length > 0) {
+                    <div class="tips-content">
+                        @for(tip of conversationTips; track tip) {
+                            <div class="tip-item">{{ tip }}</div>
+                        }
+                    </div>
+                } @else {
+                    <div class="tips-empty">
+                        <p>No tips available at the moment.</p>
+                    </div>
+                }
+            </div>
+        }
+        
+        <!-- Quick Reply Suggestions -->
+        @if(aiAssistEnabled && showQuickReplies) {
+            <div class="quick-replies-container">
+                <div class="quick-replies-header">
+                    <i class="fas fa-lightbulb me-2"></i>Suggested replies
+                </div>
+                @if(isLoadingQuickReplies) {
+                    <div class="quick-replies-loading">
+                        <i class="fas fa-spinner fa-spin"></i>
+                        <span>Generating suggestions...</span>
+                    </div>
+                } @else if(quickReplies && quickReplies.length > 0) {
+                    <div class="quick-replies-buttons">
+                        @for(reply of quickReplies; track reply) {
+                            <button class="quick-reply-btn" (click)="insertQuickReply(reply)" type="button">
+                                {{ reply }}
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+        }
     </div>
 </div>
 
@@ -113,11 +185,6 @@
     <div class="profile-header">
         <div class="profile-title">User Profile</div>
         <div class="header-actions">
-            @if(selectedMember && hasLikedSelectedMember) {
-                <button class="btn-remove-like" (click)="removeLike()">
-                    <i class="fas fa-heart-broken me-2"></i>Remove Like
-                </button>
-            }
             <div class="dropdown" dropdown>
                 <button class="btn-icon-more" dropdownToggle (click)="$event.stopPropagation()">
                     <i class="fas fa-ellipsis-h"></i>
@@ -149,6 +216,36 @@
                     <i class="fas fa-map-marker-alt"></i> {{ selectedMember.city }}, {{ selectedMember.country }}
                 </span>
             </div>
+            @if(selectedMember.relationshipGoal) {
+                <div class="profile-section">
+                    <div class="profile-label">Relationship Goal</div>
+                    <div class="profile-text goal-text">{{ selectedMember.relationshipGoal }}</div>
+                </div>
+            }
+            @if(selectedMember.height) {
+                <div class="profile-section">
+                    <div class="profile-label">Height</div>
+                    <div class="profile-text">{{ selectedMember.height }}cm</div>
+                </div>
+            }
+            @if(selectedMember.jobTitle) {
+                <div class="profile-section">
+                    <div class="profile-label">Job</div>
+                    <div class="profile-text">{{ selectedMember.jobTitle }}{{ selectedMember.company ? ' at ' + selectedMember.company : '' }}</div>
+                </div>
+            }
+            @if(selectedMember.education) {
+                <div class="profile-section">
+                    <div class="profile-label">Education</div>
+                    <div class="profile-text">{{ selectedMember.education }}</div>
+                </div>
+            }
+            @if(selectedMember.school) {
+                <div class="profile-section">
+                    <div class="profile-label">School</div>
+                    <div class="profile-text">{{ selectedMember.school }}</div>
+                </div>
+            }
             <div class="profile-section">
                 <div class="profile-label">Bio</div>
                 <div class="profile-text">{{ selectedMember.introduction || 'No bio provided.' }}</div>
@@ -157,6 +254,16 @@
                 <div class="profile-label">About Me</div>
                 <div class="profile-text">{{ selectedMember.lookingFor || 'No description provided.' }}</div>
             </div>
+            @if(selectedMember.passions && selectedMember.passions.length > 0) {
+                <div class="profile-section">
+                    <div class="profile-label">Passions</div>
+                    <div class="chip-row">
+                        @for(passion of selectedMember.passions; track passion) {
+                            <span class="chip">{{ passion }}</span>
+                        }
+                    </div>
+                </div>
+            }
             <div class="profile-section">
                 <div class="profile-label">Interests</div>
                 <div class="chip-row">
@@ -169,9 +276,68 @@
                     }
                 </div>
             </div>
+            @if(selectedMember.languages && selectedMember.languages.length > 0) {
+                <div class="profile-section">
+                    <div class="profile-label">Languages</div>
+                    <div class="chip-row">
+                        @for(lang of selectedMember.languages; track lang) {
+                            <span class="chip">{{ lang }}</span>
+                        }
+                    </div>
+                </div>
+            }
+            @if(selectedMember.zodiac || selectedMember.personalityType || selectedMember.communicationStyle || selectedMember.loveStyle) {
+                <div class="profile-section">
+                    <div class="profile-label">Basics</div>
+                    <div class="profile-details-grid">
+                        @if(selectedMember.zodiac) {
+                            <div class="detail-item"><strong>Zodiac:</strong> {{ selectedMember.zodiac }}</div>
+                        }
+                        @if(selectedMember.personalityType) {
+                            <div class="detail-item"><strong>Personality:</strong> {{ selectedMember.personalityType }}</div>
+                        }
+                        @if(selectedMember.communicationStyle) {
+                            <div class="detail-item"><strong>Communication:</strong> {{ selectedMember.communicationStyle }}</div>
+                        }
+                        @if(selectedMember.loveStyle) {
+                            <div class="detail-item"><strong>Love Style:</strong> {{ selectedMember.loveStyle }}</div>
+                        }
+                    </div>
+                </div>
+            }
+            @if(selectedMember.pets || selectedMember.drinking || selectedMember.smoking || selectedMember.workout || selectedMember.dietaryPreference || selectedMember.sleepingHabits) {
+                <div class="profile-section">
+                    <div class="profile-label">Lifestyle</div>
+                    <div class="profile-details-grid">
+                        @if(selectedMember.pets) {
+                            <div class="detail-item"><strong>Pets:</strong> {{ selectedMember.pets }}</div>
+                        }
+                        @if(selectedMember.drinking) {
+                            <div class="detail-item"><strong>Drinking:</strong> {{ selectedMember.drinking }}</div>
+                        }
+                        @if(selectedMember.smoking) {
+                            <div class="detail-item"><strong>Smoking:</strong> {{ selectedMember.smoking }}</div>
+                        }
+                        @if(selectedMember.workout) {
+                            <div class="detail-item"><strong>Workout:</strong> {{ selectedMember.workout }}</div>
+                        }
+                        @if(selectedMember.dietaryPreference) {
+                            <div class="detail-item"><strong>Diet:</strong> {{ selectedMember.dietaryPreference }}</div>
+                        }
+                        @if(selectedMember.sleepingHabits) {
+                            <div class="detail-item"><strong>Sleeping:</strong> {{ selectedMember.sleepingHabits }}</div>
+                        }
+                    </div>
+                </div>
+            }
         </div>
     </div>
     <div class="profile-actions">
+        @if(selectedMember && hasLikedSelectedMember) {
+            <button class="btn-remove-like" (click)="removeLike()">
+                <i class="fas fa-heart-broken me-2"></i>Remove Like
+            </button>
+        }
         <button class="btn-ghost" (click)="closeProfileModal()">
             Close
         </button>

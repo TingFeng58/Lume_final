@@ -28,6 +28,12 @@
                         <!-- Expanded Profile Info -->
                         @if(profileExpanded) {
                             <div class="expanded-profile">
+                                @if(currentMember.relationshipGoal) {
+                                    <div class="profile-section">
+                                        <h4>Relationship Goal</h4>
+                                        <p class="goal-text">{{ currentMember.relationshipGoal }}</p>
+                                    </div>
+                                }
                                 <div class="profile-section">
                                     <h4>About</h4>
                                     <p>{{ currentMember.introduction || 'No introduction provided' }}</p>
@@ -36,12 +42,59 @@
                                     <h4>Looking For</h4>
                                     <p>{{ currentMember.lookingFor || 'Not specified' }}</p>
                                 </div>
+                                @if(currentMember.height) {
+                                    <div class="profile-section">
+                                        <h4>Height</h4>
+                                        <p>{{ currentMember.height }}cm</p>
+                                    </div>
+                                }
+                                @if(currentMember.jobTitle) {
+                                    <div class="profile-section">
+                                        <h4>Job</h4>
+                                        <p>{{ currentMember.jobTitle }}{{ currentMember.company ? ' at ' + currentMember.company : '' }}</p>
+                                    </div>
+                                }
+                                @if(currentMember.education) {
+                                    <div class="profile-section">
+                                        <h4>Education</h4>
+                                        <p>{{ currentMember.education }}</p>
+                                    </div>
+                                }
+                                @if(currentMember.passions && currentMember.passions.length > 0) {
+                                    <div class="profile-section">
+                                        <h4>Passions</h4>
+                                        <div class="interests-tags">
+                                            @for(passion of currentMember.passions; track passion) {
+                                                <span class="tag">{{ passion }}</span>
+                                            }
+                                        </div>
+                                    </div>
+                                }
                                 @if(currentMember.interests) {
                                     <div class="profile-section">
                                         <h4>Interests</h4>
                                         <div class="interests-tags">
                                             @for(interest of getInterestsArray(); track interest) {
                                                 <span class="tag">{{ interest }}</span>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                                @if(currentMember.drinking || currentMember.smoking || currentMember.workout || currentMember.pets) {
+                                    <div class="profile-section">
+                                        <h4>Lifestyle</h4>
+                                        <div class="lifestyle-details">
+                                            @if(currentMember.pets) {
+                                                <span class="lifestyle-item"><i class="fas fa-paw"></i> {{ currentMember.pets }}</span>
+                                            }
+                                            @if(currentMember.drinking) {
+                                                <span class="lifestyle-item"><i class="fas fa-wine-glass"></i> Drinking: {{ currentMember.drinking }}</span>
+                                            }
+                                            @if(currentMember.smoking) {
+                                                <span class="lifestyle-item"><i class="fas fa-smoking"></i> Smoking: {{ currentMember.smoking }}</span>
+                                            }
+                                            @if(currentMember.workout) {
+                                                <span class="lifestyle-item"><i class="fas fa-dumbbell"></i> Workout: {{ currentMember.workout }}</span>
                                             }
                                         </div>
                                     </div>

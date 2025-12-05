@@ -21,6 +21,33 @@ namespace API
         public List<Message> MessagesSent { get; set; }
         public List<Message> MessagesRecieved { get; set; }
         public ICollection<AppUserRole> UserRoles { get; set; }
+        
+        // New profile fields
+        public string RelationshipGoal { get; set; }
+        public int? Height { get; set; }
+        public string LanguagesJson { get; set; } // JSON array stored as string
+        public string Zodiac { get; set; }
+        public string Education { get; set; }
+        public string FamilyPlans { get; set; }
+        public string PersonalityType { get; set; }
+        public string CommunicationStyle { get; set; }
+        public string LoveStyle { get; set; }
+        public string Pets { get; set; }
+        public string Drinking { get; set; }
+        public string Smoking { get; set; }
+        public string Workout { get; set; }
+        public string DietaryPreference { get; set; }
+        public string SleepingHabits { get; set; }
+        public string JobTitle { get; set; }
+        public string Company { get; set; }
+        public string School { get; set; }
+        public string PassionsJson { get; set; } // JSON array stored as string
+        public string PromptsJson { get; set; } // JSON array stored as string
+        public string SpotifyAnthem { get; set; }
+        public string SpotifyArtistsJson { get; set; } // JSON array stored as string
+        public bool HideAge { get; set; }
+        public bool HideDistance { get; set; }
+        public bool EnableDiscovery { get; set; } = true;
     }
 }
 

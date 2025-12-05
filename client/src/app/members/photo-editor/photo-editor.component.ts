@@ -61,13 +61,88 @@ export class PhotoEditorComponent implements OnInit{
   }
 
   deletePhoto(photoId: number){
+    if(!this.member) return;
+    
+    // Prevent deleting if it's the only photo (minimum 1 photo required)
+    if(this.member.photos.length === 1) {
+      return;
+    }
+    
+    // Prevent deleting main photo if it's the only one
+    const photo = this.member.photos.find(p => p.id === photoId);
+    if(photo?.isMain && this.member.photos.length === 1) {
+      return;
+    }
+    
     this.memberService.deletePhoto(photoId).subscribe({
       next: () => {
         if(this.member){
           this.member.photos = this.member.photos.filter(x => x.id !== photoId);
+          // If deleted photo was main, set first remaining photo as main
+          if(photo?.isMain && this.member.photos.length > 0) {
+            this.setMainPhoto(this.member.photos[0]);
+          }
         }
       }
     })
+  }
+
+  getEmptySlots(): number[] {
+    if(!this.member) return Array(9).fill(0).map((_, i) => i);
+    const emptyCount = Math.max(0, 9 - (this.member.photos?.length || 0));
+    return Array(emptyCount).fill(0).map((_, i) => i);
+  }
+
+  onDragOver(event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    this.hasBaseDropZoneOver = true;
+  }
+
+  onDragLeave(event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    this.hasBaseDropZoneOver = false;
+  }
+
+  onDrop(event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    this.hasBaseDropZoneOver = false;
+    
+    if(event.dataTransfer?.files && this.uploader) {
+      const files = Array.from(event.dataTransfer.files);
+      files.forEach(file => {
+        if(file.type.startsWith('image/')) {
+          this.uploader?.addToQueue([file], this.uploader.options, undefined);
+        }
+      });
+    }
+  }
+
+  onFileSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    if(input.files && this.uploader) {
+      const files = Array.from(input.files);
+      // Limit to max 9 photos total
+      const currentPhotoCount = this.member?.photos?.length || 0;
+      const remainingSlots = 9 - currentPhotoCount;
+      const filesToAdd = files.slice(0, remainingSlots);
+      
+      filesToAdd.forEach(file => {
+        if(file.type.startsWith('image/')) {
+          this.uploader?.addToQueue([file], this.uploader.options, undefined);
+        }
+      });
+      
+      // Reset input
+      input.value = '';
+    }
+  }
+
+  editPhoto(photo: Photo) {
+    // TODO: Implement photo editing functionality
+    console.log('Edit photo:', photo);
   }
 
   initializeUploader(){
@@ -78,17 +153,41 @@ export class PhotoEditorComponent implements OnInit{
       allowedFileType: ['image'],
       removeAfterUpload: true,
       autoUpload: false,
-      maxFileSize: 10 * 1024 * 1024
+      maxFileSize: 10 * 1024 * 1024,
+      queueLimit: 9 // Maximum 9 photos
     });
 
     this.uploader.onAfterAddingFile = (file) => {
       file.withCredentials = false;
+      
+      // Check if adding this file would exceed max photos
+      const currentPhotoCount = this.member?.photos?.length || 0;
+      const queueLength = this.uploader!.queue.length;
+      
+      if(currentPhotoCount + queueLength > 9) {
+        // Remove files that exceed the limit
+        while(this.uploader!.queue.length > 0 && currentPhotoCount + this.uploader!.queue.length > 9) {
+          this.uploader!.queue.pop();
+        }
+        alert('Maximum 9 photos allowed. Only the first ' + (9 - currentPhotoCount) + ' photos will be uploaded.');
+        return;
+      }
     }
 
     this.uploader.onSuccessItem = (item, response, status, headers) => {
       if(response) {
         const photo = JSON.parse(response);
-        this.member?.photos.push(photo);
+        if(this.member) {
+          if(!this.member.photos) {
+            this.member.photos = [];
+          }
+          this.member.photos.push(photo);
+          
+          // If this is the first photo, set it as main
+          if(this.member.photos.length === 1) {
+            this.setMainPhoto(photo);
+          }
+        }
       }
     }
   }

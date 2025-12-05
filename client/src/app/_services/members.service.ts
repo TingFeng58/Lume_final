@@ -63,7 +63,9 @@ export class MembersService {
     params = params.append('maxAge', userParams.maxAge);
     params = params.append('gender', userParams.gender);
     params = params.append('orderBy', userParams.orderBy);
-    
+    if(userParams.goal) {
+      params = params.append('goal', userParams.goal);
+    }
 
     return getPaginatedResult<Member[]>(this.baseUrl + 'users', params, this.http).pipe(
       map(response => {
@@ -83,11 +85,18 @@ export class MembersService {
     return this.http.get<Member>(this.baseUrl + 'users/' + username);
   }
 
-  updateMember(member: Member){
+  updateMember(member: Partial<Member>){
     return this.http.put(this.baseUrl + 'users', member).pipe(
       map(() => {
-        const index = this.members.indexOf(member);
-        this.members[index] = {...this.members[index], ...member};
+        // Update local cache if member exists in members array
+        if(this.members && member.userName) {
+          const index = this.members.findIndex(m => m.userName === member.userName);
+          if(index > -1) {
+            this.members[index] = {...this.members[index], ...member};
+          }
+        }
+        // Clear cache to force refresh
+        this.memberCache.clear();
       })
     );
   }

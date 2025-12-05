@@ -7,6 +7,7 @@ export class UserParams{
     pageNumber = 1;
     pageSize = 5;
     orderBy = 'lastActive';
+    goal?: string; // Relationship goal filter: "long-term", "short-term", "friends"
 
     constructor(user: User){
         this.gender = user.gender === 'female' ? 'male' : 'female';

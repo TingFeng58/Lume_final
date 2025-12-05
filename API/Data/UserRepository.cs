@@ -53,6 +53,22 @@ namespace API.Data
 
             query = query.Where(u => u.DateOfBirth >= minDob && u.DateOfBirth <= maxDob);
 
+            // Filter by relationship goal if provided
+            if (!string.IsNullOrEmpty(userParams.Goal))
+            {
+                string relationshipGoal = userParams.Goal switch
+                {
+                    "long-term" => "Long-term partner",
+                    "short-term" => "Short-term fun",
+                    "friends" => "New friends",
+                    _ => userParams.Goal
+                };
+                query = query.Where(u => u.RelationshipGoal == relationshipGoal);
+            }
+
+            // Filter by EnableDiscovery if needed
+            query = query.Where(u => u.EnableDiscovery);
+
             query = userParams.OrderBy switch
             {
                 "created" => query.OrderByDescending(u => u.Created),

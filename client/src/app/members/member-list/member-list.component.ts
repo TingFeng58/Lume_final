@@ -5,7 +5,7 @@ import { Pagination } from '../../_models/pagination';
 import { UserParams } from '../../_models/userParams';
 import { User } from '../../_models/user';
 import { AccountService } from '../../_services/account.service';
-import { Router } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { CommonModule } from '@angular/common';
 import { trigger, state, style, transition, animate } from '@angular/animations';
@@ -53,6 +53,7 @@ export class MemberListComponent implements OnInit{
   private membersService: MembersService = inject(MembersService);
   private accountService: AccountService = inject(AccountService);
   private router: Router = inject(Router);
+  private route: ActivatedRoute = inject(ActivatedRoute);
   private toastr: ToastrService = inject(ToastrService);
 
   constructor(){
@@ -63,7 +64,15 @@ export class MemberListComponent implements OnInit{
   }
 
   ngOnInit(): void {
-    this.loadMembers();
+    // Read goal query parameter
+    this.route.queryParams.subscribe(params => {
+      if(params['goal']) {
+        this.userParams!.goal = params['goal'];
+      } else {
+        this.userParams!.goal = undefined;
+      }
+      this.loadMembers();
+    });
     this.loadLikedMembers();
   }
 

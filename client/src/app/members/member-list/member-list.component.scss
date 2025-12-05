@@ -163,6 +163,29 @@
   margin: 0;
 }
 
+.profile-section .goal-text {
+  color: var(--secondary-color);
+  font-weight: 600;
+}
+
+.lifestyle-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.lifestyle-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #6c757d;
+  font-size: 0.95rem;
+
+  i {
+    color: var(--secondary-color);
+  }
+}
+
 .interests-tags {
   display: flex;
   flex-wrap: wrap;
@@ -170,12 +193,13 @@
 }
 
 .tag {
-  background: #f8f9fa;
-  color: #495057;
+  background: rgba(79, 140, 255, 0.1);
+  color: var(--secondary-color);
   padding: 0.4rem 0.8rem;
   border-radius: 20px;
   font-size: 0.9rem;
-  border: 1px solid #e9ecef;
+  font-weight: 600;
+  border: 1px solid rgba(79, 140, 255, 0.2);
 }
 
 /* Action Buttons */

@@ -245,6 +245,28 @@
 .profile-text {
   color: #4b5563;
   line-height: 1.6;
+
+  &.goal-text {
+    color: var(--secondary-color);
+    font-weight: 600;
+  }
+}
+
+.profile-details-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.75rem;
+}
+
+.detail-item {
+  color: #4b5563;
+  font-size: 0.95rem;
+  line-height: 1.5;
+
+  strong {
+    color: var(--dark-color);
+    font-weight: 600;
+  }
 }
 
 .chip-row {

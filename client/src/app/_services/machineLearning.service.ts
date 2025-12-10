@@ -29,6 +29,14 @@ export interface QuickRepliesResponse {
   error?: string;
 }
 
+export interface ProfileTextEnhancementResponse {
+  enhanced: string;
+  source?: 'gemini' | 'fallback';
+  original?: string;
+  error?: string;
+  message?: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -174,5 +182,22 @@ export class MachineLearningService {
         "Sure! That works for me"
       ];
     }
+  }
+
+  enhanceProfileText(text: string): Observable<ProfileTextEnhancementResponse> {
+    return this.http.post<ProfileTextEnhancementResponse>(`${this.apiUrl}/ai/enhance-profile-text`, {
+      text: text
+    }).pipe(
+      catchError((error) => {
+        console.warn('Profile text enhancement failed (non-critical):', error);
+        // Return original text on error
+        return of({
+          enhanced: text,
+          source: 'fallback',
+          original: text,
+          error: error.message
+        } as ProfileTextEnhancementResponse);
+      })
+    );
   }
 }

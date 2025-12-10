@@ -18,45 +18,29 @@ namespace API.Helpers
                 // Map the Age property in MemberDto to be calculated from the DateOfBirth in AppUser using a CalculateAge() method
                 .ForMember(dest => dest.Age, 
                         opt => opt.MapFrom(src => src.DateOfBirth.CalculateAge()))
-                // Map JSON strings to Lists
+                // Map JSON strings to Lists - using helper methods to avoid expression tree issues with optional parameters
                 .ForMember(dest => dest.Languages,
-                        opt => opt.MapFrom(src => string.IsNullOrEmpty(src.LanguagesJson) 
-                            ? new List<string>() 
-                            : JsonSerializer.Deserialize<List<string>>(src.LanguagesJson) ?? new List<string>()))
+                        opt => opt.MapFrom(src => DeserializeJsonList<string>(src.LanguagesJson)))
                 .ForMember(dest => dest.Passions,
-                        opt => opt.MapFrom(src => string.IsNullOrEmpty(src.PassionsJson) 
-                            ? new List<string>() 
-                            : JsonSerializer.Deserialize<List<string>>(src.PassionsJson) ?? new List<string>()))
+                        opt => opt.MapFrom(src => DeserializeJsonList<string>(src.PassionsJson)))
                 .ForMember(dest => dest.Prompts,
-                        opt => opt.MapFrom(src => string.IsNullOrEmpty(src.PromptsJson) 
-                            ? new List<PromptDto>() 
-                            : JsonSerializer.Deserialize<List<PromptDto>>(src.PromptsJson) ?? new List<PromptDto>()))
+                        opt => opt.MapFrom(src => DeserializeJsonList<PromptDto>(src.PromptsJson)))
                 .ForMember(dest => dest.SpotifyArtists,
-                        opt => opt.MapFrom(src => string.IsNullOrEmpty(src.SpotifyArtistsJson) 
-                            ? new List<string>() 
-                            : JsonSerializer.Deserialize<List<string>>(src.SpotifyArtistsJson) ?? new List<string>()));
+                        opt => opt.MapFrom(src => DeserializeJsonList<string>(src.SpotifyArtistsJson)));
 
             // Create a simple mapping between the Photo class and the PhotoDto class, where all matching properties will be mapped automatically
             CreateMap<Photo, PhotoDto>();
             
             CreateMap<MemberUpdateDto, AppUser>()
-                // Map Lists to JSON strings
+                // Map Lists to JSON strings - using helper methods to avoid expression tree issues with optional parameters
                 .ForMember(dest => dest.LanguagesJson,
-                        opt => opt.MapFrom(src => src.Languages != null && src.Languages.Count > 0
-                            ? JsonSerializer.Serialize(src.Languages)
-                            : null))
+                        opt => opt.MapFrom(src => SerializeJsonList(src.Languages)))
                 .ForMember(dest => dest.PassionsJson,
-                        opt => opt.MapFrom(src => src.Passions != null && src.Passions.Count > 0
-                            ? JsonSerializer.Serialize(src.Passions)
-                            : null))
+                        opt => opt.MapFrom(src => SerializeJsonList(src.Passions)))
                 .ForMember(dest => dest.PromptsJson,
-                        opt => opt.MapFrom(src => src.Prompts != null && src.Prompts.Count > 0
-                            ? JsonSerializer.Serialize(src.Prompts)
-                            : null))
+                        opt => opt.MapFrom(src => SerializeJsonList(src.Prompts)))
                 .ForMember(dest => dest.SpotifyArtistsJson,
-                        opt => opt.MapFrom(src => src.SpotifyArtists != null && src.SpotifyArtists.Count > 0
-                            ? JsonSerializer.Serialize(src.SpotifyArtists)
-                            : null))
+                        opt => opt.MapFrom(src => SerializeJsonList(src.SpotifyArtists)))
                 // Ignore properties that shouldn't be updated from DTO
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
                 .ForMember(dest => dest.UserName, opt => opt.Ignore())
@@ -82,5 +66,39 @@ namespace API.Helpers
                 DateTime.SpecifyKind(d.Value, DateTimeKind.Utc) : null);
         }
 
+        // Helper methods to avoid expression tree issues with JsonSerializer optional parameters
+        // These methods explicitly specify all parameters to avoid optional argument issues in expression trees
+        private static List<T> DeserializeJsonList<T>(string json)
+        {
+            if (string.IsNullOrEmpty(json))
+                return new List<T>();
+            
+            try
+            {
+                var options = new JsonSerializerOptions();
+                var result = JsonSerializer.Deserialize<List<T>>(json, options);
+                return result ?? new List<T>();
+            }
+            catch
+            {
+                return new List<T>();
+            }
+        }
+
+        private static string SerializeJsonList<T>(List<T> list)
+        {
+            if (list == null || list.Count == 0)
+                return null;
+            
+            try
+            {
+                var options = new JsonSerializerOptions();
+                return JsonSerializer.Serialize(list, options);
+            }
+            catch
+            {
+                return null;
+            }
+        }
     }
 }

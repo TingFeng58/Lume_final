@@ -29,6 +29,12 @@ namespace API.Data.Migrations
                     b.Property<string>("City")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("CommunicationStyle")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Company")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("TEXT");
@@ -42,6 +48,15 @@ namespace API.Data.Migrations
                     b.Property<DateOnly>("DateOfBirth")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("DietaryPreference")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Drinking")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Education")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("TEXT");
@@ -49,8 +64,23 @@ namespace API.Data.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("EnableDiscovery")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("FamilyPlans")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Gender")
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("Height")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("HideAge")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("HideDistance")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Interests")
                         .HasColumnType("TEXT");
@@ -58,7 +88,13 @@ namespace API.Data.Migrations
                     b.Property<string>("Introduction")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("JobTitle")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("KnownAs")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LanguagesJson")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("LastActive")
@@ -73,6 +109,9 @@ namespace API.Data.Migrations
                     b.Property<string>("LookingFor")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("LoveStyle")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("NormalizedEmail")
                         .HasMaxLength(256)
                         .HasColumnType("TEXT");
@@ -81,7 +120,16 @@ namespace API.Data.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PassionsJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("PasswordHash")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PersonalityType")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Pets")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("PhoneNumber")
@@ -90,7 +138,28 @@ namespace API.Data.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("PromptsJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RelationshipGoal")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("School")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("SecurityStamp")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SleepingHabits")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Smoking")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SpotifyAnthem")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SpotifyArtistsJson")
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("TwoFactorEnabled")
@@ -98,6 +167,12 @@ namespace API.Data.Migrations
 
                     b.Property<string>("UserName")
                         .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Workout")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Zodiac")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");

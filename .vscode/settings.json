@@ -1,23 +1,12 @@
-{
-  "python.defaultInterpreterPath": "C:\\Users\\T.Feng\\anaconda3\\python.exe",
+﻿{
+  "python.defaultInterpreterPath": "${workspaceFolder}/AI/venv/Scripts/python.exe",
+  "python.terminal.activateEnvironment": true,
   "python.analysis.extraPaths": [
-    "${workspaceFolder}/AI"
+    "${workspaceFolder}/AI/venv/Lib/site-packages"
   ],
   "python.analysis.autoImportCompletions": true,
   "python.analysis.typeCheckingMode": "basic",
-  "python.languageServer": "Pylance",
-  "python.analysis.diagnosticMode": "workspace",
-  "python.analysis.ignore": [],
   "[python]": {
-    "editor.defaultFormatter": "ms-python.python",
-    "editor.formatOnSave": true,
-    "editor.codeActionsOnSave": {
-      "source.organizeImports": "explicit"
-    }
-  },
-  "files.associations": {
-    "*.py": "python"
-  },
-  "python.terminal.activateEnvironment": true,
-  "python.terminal.activateEnvInCurrentTerminal": true
+    "editor.defaultFormatter": "ms-python.python"
+  }
 }

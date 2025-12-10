@@ -1,20 +1,137 @@
-<div class="row">
-    <table class="table">
-        <thead>
-            <tr>
-                <th style="width: 30%">Username</th>
-                <th style="width: 40%">Active Roles</th>
-                <th style="width: 30%"></th>
-            </tr>
-        </thead>
-        <tbody>
-            @for(user of users; track user){
+<div class="user-management-container">
+  <div class="admin-header">
+    <h2>User Management</h2>
+    <p class="text-muted">Manage user accounts, roles, and permissions.</p>
+  </div>
+
+  <!-- Filters -->
+  <div class="admin-card mb-4">
+    <div class="card-body">
+      <div class="filters-row">
+        <div class="filter-group">
+          <label class="form-label">Role</label>
+          <select class="form-select" [(ngModel)]="roleFilter" (change)="applyFilters()">
+            <option value="">All Roles</option>
+            <option value="Member">Member</option>
+            <option value="Moderator">Moderator</option>
+            <option value="Admin">Admin</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label class="form-label">Status</label>
+          <select class="form-select" [(ngModel)]="statusFilter" (change)="applyFilters()">
+            <option value="">All Status</option>
+            <option value="Active">Active</option>
+            <option value="Suspended">Suspended</option>
+            <option value="Banned">Banned</option>
+          </select>
+        </div>
+        <div class="filter-group search-group">
+          <label class="form-label">Search</label>
+          <input type="text" class="form-control" placeholder="Search users..." 
+            [(ngModel)]="searchTerm" (keyup.enter)="applyFilters()">
+        </div>
+        <div class="filter-group button-group">
+          <label class="form-label">&nbsp;</label>
+          <button class="btn btn-primary w-100" (click)="applyFilters()">
+            <i class="fas fa-search"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Users Table -->
+  <div class="admin-card">
+    <div class="card-header">
+      <h5><i class="fas fa-users me-2"></i>Users</h5>
+      <span class="badge bg-info">{{ filteredUsers.length }} users</span>
+    </div>
+    <div class="card-body">
+      @if(loading) {
+        <div class="text-center p-4">
+          <i class="fas fa-spinner fa-spin fa-2x"></i>
+        </div>
+      } @else {
+        <div class="table-responsive">
+          <table class="table table-hover">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Verified</th>
+                <th>Status</th>
+                <th>Joined</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for(user of filteredUsers; track user.id) {
                 <tr>
-                    <td>{{ user.username }}</td>
-                    <td>{{ user.roles }}</td>
-                    <td><button (click)="openRolesModal(user)" class="btn btn-info">Edit Roles</button></td>
+                  <td>
+                    <div class="user-info">
+                      <img [src]="user.photoUrl || '/assets/user.png'" alt="User" class="user-avatar" 
+                        onerror="this.src='/assets/user.png'">
+                      <div>
+                        <h6>{{ user.knownAs || user.username }}</h6>
+                        <small class="text-muted">ID: #{{ user.id }}</small>
+                      </div>
+                    </div>
+                  </td>
+                  <td>{{ user.email }}</td>
+                  <td>
+                    @for(role of user.roles; track role) {
+                      <span class="badge bg-primary me-1">{{ role }}</span>
+                    }
+                  </td>
+                  <td>
+                    <span class="badge" [ngClass]="user.isVerified ? 'bg-success' : 'bg-secondary'">
+                      {{ user.isVerified ? 'Verified' : 'Not Verified' }}
+                    </span>
+                  </td>
+                  <td>
+                    <span class="badge" [ngClass]="getStatusBadgeClass(user.status)">
+                      {{ user.status }}
+                    </span>
+                  </td>
+                  <td>{{ user.created | date:'shortDate' }}</td>
+                  <td>
+                    <div class="btn-group">
+                      <button class="btn btn-sm btn-outline-primary" (click)="openRolesModal(user)">
+                        Edit
+                      </button>
+                      <button class="btn btn-sm" 
+                        [ngClass]="user.isVerified ? 'btn-outline-warning' : 'btn-outline-success'"
+                        (click)="toggleVerification(user)">
+                        {{ user.isVerified ? 'Unverify' : 'Verify' }}
+                      </button>
+                      @if(user.status === 'Active') {
+                        <button class="btn btn-sm btn-outline-warning" (click)="suspendUser(user)">
+                          Suspend
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger" (click)="banUser(user)">
+                          Ban
+                        </button>
+                      }
+                      @if(user.status === 'Suspended' || user.status === 'Banned') {
+                        <button class="btn btn-sm btn-outline-success" (click)="activateUser(user)">
+                          Activate
+                        </button>
+                      }
+                    </div>
+                  </td>
                 </tr>
-            }
-        </tbody>
-    </table>
+              }
+              @if(filteredUsers.length === 0) {
+                <tr>
+                  <td colspan="7" class="text-center text-muted p-4">No users found</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  </div>
 </div>

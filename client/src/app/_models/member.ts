@@ -43,4 +43,9 @@ export interface Member {
     hideAge?: boolean
     hideDistance?: boolean
     enableDiscovery?: boolean
+    discoveryPreference?: string
+    email?: string
+    emailConfirmed?: boolean
+    googleId?: string
+    googleEmail?: string
   }

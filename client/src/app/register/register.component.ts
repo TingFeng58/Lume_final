@@ -53,7 +53,14 @@ export class RegisterComponent implements OnInit {
     const dob = this.getDateOnly(this.registerForm.get('dateOfBirth')?.value);
     this.registerForm.patchValue({dateOfBirth: dob});
     this.accountService.register(this.registerForm.value).subscribe({
-      next: _ => this.router.navigateByUrl('/members') ,
+      next: (user) => {
+        // Redirect based on user role
+        if (user?.roles?.includes('Admin') || user?.roles?.includes('Moderator')) {
+          this.router.navigateByUrl('/admin');
+        } else {
+          this.router.navigateByUrl('/members');
+        }
+      },
       error: error => this.validationErrors = error
     })
   }

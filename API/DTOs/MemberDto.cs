@@ -43,5 +43,10 @@ namespace API.DTOs
         public bool HideAge { get; set; }
         public bool HideDistance { get; set; }
         public bool EnableDiscovery { get; set; } = true;
+        public string DiscoveryPreference { get; set; } = "balanced";
+        public string Email { get; set; }
+        public bool EmailConfirmed { get; set; }
+        public string GoogleId { get; set; }
+        public string GoogleEmail { get; set; }
     }
 }

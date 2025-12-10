@@ -1,0 +1,105 @@
+<div class="dashboard-container">
+    <div class="admin-header">
+        <h2>Admin Dashboard</h2>
+        <p class="text-muted">Welcome back, Admin. Here's what's happening today.</p>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon bg-primary">
+                <i class="fas fa-users"></i>
+            </div>
+            <div class="stat-content">
+                <h3>{{ stats?.totalUsers || 0 | number }}</h3>
+                <p>Total Users</p>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon bg-warning">
+                <i class="fas fa-clock"></i>
+            </div>
+            <div class="stat-content">
+                <h3>{{ stats?.pendingPhotos || 0 }}</h3>
+                <p>Pending Photos</p>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon bg-success">
+                <i class="fas fa-heart"></i>
+            </div>
+            <div class="stat-content">
+                <h3>{{ stats?.newMatches || 0 }}</h3>
+                <p>New Matches</p>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon bg-danger">
+                <i class="fas fa-flag"></i>
+            </div>
+            <div class="stat-content">
+                <h3>{{ stats?.pendingReports || 0 }}</h3>
+                <p>Pending Reports</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Activity and Quick Actions -->
+    <div class="dashboard-content">
+        <div class="activity-section">
+            <div class="admin-card">
+                <div class="card-header">
+                    <h5><i class="fas fa-clock me-2"></i>Recent Activity</h5>
+                </div>
+                <div class="card-body">
+                    @if(loading) {
+                        <div class="text-center py-4">
+                            <i class="fas fa-spinner fa-spin fa-2x"></i>
+                        </div>
+                    } @else if(activities.length === 0) {
+                        <p class="text-muted text-center py-4">No recent activity</p>
+                    } @else {
+                        @for(activity of activities; track activity.id) {
+                            <div class="activity-item">
+                                <div class="activity-icon" [ngClass]="getActivityColor(activity.activityType)">
+                                    <i [ngClass]="getActivityIconClass(activity.icon)"></i>
+                                </div>
+                                <div class="activity-content">
+                                    <h6>{{ activity.description }}</h6>
+                                    <small class="text-muted">{{ activity.created | timeago }}</small>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="quick-actions-section">
+            <div class="admin-card">
+                <div class="card-header">
+                    <h5><i class="fas fa-chart-pie me-2"></i>Quick Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="quick-actions">
+                        <button class="btn btn-primary w-100 mb-2" routerLink="/admin" [queryParams]="{tab: 'photos'}">
+                            <i class="fas fa-images me-2"></i>Review Photos
+                        </button>
+                        <button class="btn btn-warning w-100 mb-2" routerLink="/admin" [queryParams]="{tab: 'users'}">
+                            <i class="fas fa-users me-2"></i>Manage Users
+                        </button>
+                        <button class="btn btn-info w-100 mb-2" routerLink="/admin" [queryParams]="{tab: 'reports'}">
+                            <i class="fas fa-flag me-2"></i>View Reports
+                        </button>
+                        <button class="btn btn-success w-100">
+                            <i class="fas fa-download me-2"></i>Export Data
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

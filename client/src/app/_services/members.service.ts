@@ -153,4 +153,12 @@ export class MembersService {
   hideUser(username: string){
     return this.http.post(this.baseUrl + 'users/hide/' + username, {});
   }
+
+  updateSmartPhotos(enabled: boolean){
+    return this.http.put(this.baseUrl + 'users/smart-photos', enabled);
+  }
+
+  analyzePhotos(){
+    return this.http.post(this.baseUrl + 'users/analyze-photos', {});
+  }
 }

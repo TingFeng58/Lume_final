@@ -34,5 +34,7 @@ namespace API.DTOs
         public bool HideAge { get; set; }
         public bool HideDistance { get; set; }
         public bool EnableDiscovery { get; set; } = true;
+        public string DiscoveryPreference { get; set; } = "balanced";
+        public bool SmartPhotosEnabled { get; set; } = false;
     }
 }

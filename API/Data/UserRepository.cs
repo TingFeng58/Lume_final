@@ -69,11 +69,21 @@ namespace API.Data
             // Filter by EnableDiscovery if needed
             query = query.Where(u => u.EnableDiscovery);
 
-            query = userParams.OrderBy switch
+            // Apply discovery preference sorting
+            if (!string.IsNullOrEmpty(userParams.DiscoveryPreference) && userParams.DiscoveryPreference == "recent")
             {
-                "created" => query.OrderByDescending(u => u.Created),
-                _ => query.OrderByDescending(u => u.LastActive),
-            };   
+                // Recently Active: prioritize by LastActive timestamp
+                query = query.OrderByDescending(u => u.LastActive);
+            }
+            else
+            {
+                // Balanced Recommendations: use default algorithm (OrderBy)
+                query = userParams.OrderBy switch
+                {
+                    "created" => query.OrderByDescending(u => u.Created),
+                    _ => query.OrderByDescending(u => u.LastActive),
+                };
+            }   
 
             return await PagedList<MemberDto>.CreateAsync(
                 query.AsNoTracking().ProjectTo<MemberDto>(_mapper.ConfigurationProvider), 

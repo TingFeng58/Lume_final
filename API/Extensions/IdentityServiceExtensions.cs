@@ -21,8 +21,22 @@ namespace API.Extensions
                 .AddEntityFrameworkStores<DataContext>();
 
             // Add JWT Bearer authentication to the service collection
-            services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-            .AddJwtBearer(options => 
+            var authBuilder = services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme);
+            
+            // Only add Google authentication if credentials are configured
+            var googleClientId = config["GoogleOAuth:ClientId"];
+            var googleClientSecret = config["GoogleOAuth:ClientSecret"];
+            
+            if (!string.IsNullOrEmpty(googleClientId) && !string.IsNullOrEmpty(googleClientSecret))
+            {
+                authBuilder.AddGoogle(options =>
+                {
+                    options.ClientId = googleClientId;
+                    options.ClientSecret = googleClientSecret;
+                });
+            }
+            
+            authBuilder.AddJwtBearer(options => 
             {
                 // Configure JWT Bearer token validation parameters
                 options.TokenValidationParameters = new TokenValidationParameters

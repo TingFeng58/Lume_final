@@ -1,18 +1,27 @@
 .match-card {
   position: relative;
   width: 100%;
+  max-width: 420px; // Optimized desktop width for better visibility
   border-radius: 20px;
   overflow: hidden;
   cursor: pointer;
   background: #fff;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   transition: all 0.3s ease;
-  aspect-ratio: 2 / 3; // Portrait orientation like Tinder
-  margin-bottom: 1.5rem;
+  aspect-ratio: 9 / 16; // Tall portrait format (9:16 ratio)
+  margin: 0 auto 1.5rem; // Center the card
+  box-sizing: border-box;
+  max-height: calc(100vh - 180px); // Allow card to reach near bottom buttons
 
   &:hover {
     transform: translateY(-8px);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  }
+
+  // Fallback for browsers that don't support aspect-ratio
+  @supports not (aspect-ratio: 9 / 16) {
+    height: 0;
+    padding-top: 177.78%; // 16/9 * 100%
   }
 }
 
@@ -144,11 +153,148 @@
   letter-spacing: 0.5px;
 }
 
-// Responsive adjustments
+.photo-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(255, 255, 255, 0.9);
+  border: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+  opacity: 0;
+  transition: all 0.2s ease;
+  color: var(--dark-color);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  
+  &:hover {
+    background: white;
+    opacity: 1;
+    transform: translateY(-50%) scale(1.1);
+  }
+  
+  i {
+    font-size: 1rem;
+  }
+}
+
+.match-card:hover .photo-nav-btn {
+  opacity: 0.8;
+}
+
+.photo-nav-prev {
+  left: 1rem;
+}
+
+.photo-nav-next {
+  right: 1rem;
+}
+
+.photo-indicators {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.5rem;
+  z-index: 5;
+  padding: 0.5rem;
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: 20px;
+  backdrop-filter: blur(10px);
+}
+
+.photo-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  padding: 0;
+  
+  &.active {
+    background: white;
+    width: 24px;
+    border-radius: 4px;
+  }
+  
+  &:hover {
+    background: rgba(255, 255, 255, 0.8);
+  }
+}
+
+.card-lifestyle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.lifestyle-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 0.25rem 0.5rem;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  color: white;
+  
+  i {
+    font-size: 0.75rem;
+  }
+}
+
+.card-passions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.passion-badge {
+  background: rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(10px);
+  padding: 0.25rem 0.75rem;
+  border-radius: 15px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: white;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+// Desktop: 9:16 aspect ratio
+@media (min-width: 769px) {
+  .match-card {
+    max-width: 420px; // Optimized desktop width
+    aspect-ratio: 9 / 16; // Tall portrait format (9:16 ratio)
+    max-height: calc(100vh - 180px); // Allow card to reach near bottom buttons
+    
+    @supports not (aspect-ratio: 9 / 16) {
+      padding-top: 177.78%; // 16/9 * 100%
+    }
+  }
+}
+
+// Responsive adjustments for mobile
 @media (max-width: 768px) {
   .match-card {
-    aspect-ratio: 3 / 4;
+    max-width: 100%; // Full width on mobile
+    aspect-ratio: 9 / 16; // Switch to taller format on mobile
     border-radius: 15px;
+    max-height: 80vh; // Smaller max height on mobile
+    margin-bottom: 1rem;
+    
+    @supports not (aspect-ratio: 9 / 16) {
+      padding-top: 177.78%; // 16/9 * 100%
+    }
   }
 
   .card-name {
@@ -157,5 +303,36 @@
 
   .card-location {
     font-size: 0.85rem;
+  }
+
+  .card-overlay {
+    padding: 1rem 1rem 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .match-card {
+    max-height: 75vh;
+    border-radius: 12px;
+    aspect-ratio: 9 / 16; // Maintain taller format on small screens
+    
+    @supports not (aspect-ratio: 9 / 16) {
+      padding-top: 177.78%; // 16/9 * 100%
+    }
+  }
+
+  .card-name {
+    font-size: 1.1rem;
+  }
+
+  .card-detail {
+    font-size: 0.8rem;
+  }
+}
+
+/* Ensure card fits on very tall desktop screens */
+@media (min-height: 900px) and (min-width: 769px) {
+  .match-card {
+    max-height: 700px; // Cap at reasonable height for desktop
   }
 }

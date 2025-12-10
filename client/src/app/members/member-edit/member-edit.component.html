@@ -24,16 +24,34 @@
                         <div class="form-control-toggle">
                             <label>Smart Photos</label>
                             <div class="toggle-switch">
-                                <input type="checkbox" id="smartPhotos" [(ngModel)]="smartPhotos" name="smartPhotos">
+                                <input type="checkbox" id="smartPhotos" [(ngModel)]="smartPhotos" name="smartPhotos" (change)="updateSmartPhotos()">
                                 <label for="smartPhotos" class="toggle-label"></label>
                             </div>
                         </div>
                         <p class="form-note">Smart Photos continuously tests all of your profile photos and picks the best one to show first.</p>
+                        @if(smartPhotos && member && member.photos && member.photos.length >= 2) {
+                            <button type="button" class="btn-analyze-photos" (click)="analyzePhotos()" [disabled]="isAnalyzing">
+                                @if(isAnalyzing) {
+                                    <i class="fas fa-spinner fa-spin"></i> Analyzing...
+                                } @else {
+                                    <i class="fas fa-magic"></i> Analyze Photos Now
+                                }
+                            </button>
+                        }
                     </div>
 
                     <!-- About -->
                     <div class="form-section">
-                        <h5 class="section-title">ABOUT {{member.knownAs ? member.knownAs.toUpperCase() : ''}}</h5>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                            <h5 class="section-title">ABOUT {{member.knownAs ? member.knownAs.toUpperCase() : ''}}</h5>
+                            <button type="button" class="btn-enhance-ai" (click)="enhanceText()" [disabled]="isEnhancing || !member.introduction">
+                                @if(isEnhancing) {
+                                    <i class="fas fa-spinner fa-spin"></i> Enhancing...
+                                } @else {
+                                    <i class="fas fa-magic"></i> Enhance with AI
+                                }
+                            </button>
+                        </div>
                         <textarea 
                             class="form-textarea" 
                             name="introduction"
@@ -42,6 +60,11 @@
                             rows="6"
                             placeholder="Tell us about yourself..."></textarea>
                         <div class="char-count">{{(member.introduction ? member.introduction.length : 0)}}/500</div>
+                        @if(originalText && member.introduction !== originalText) {
+                            <button type="button" class="btn-revert" (click)="revertText()">
+                                <i class="fas fa-undo"></i> Revert to original
+                            </button>
+                        }
                         <p class="form-note">Do not include social media handles or other contact information in your profile.</p>
                     </div>
 

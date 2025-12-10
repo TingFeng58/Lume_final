@@ -1,6 +1,7 @@
 import { Component, HostListener, inject, OnInit, ViewChild } from '@angular/core';
 import { AccountService } from '../../_services/account.service';
 import { MembersService } from '../../_services/members.service';
+import { MachineLearningService } from '../../_services/machineLearning.service';
 import { Member } from '../../_models/member';
 import { User } from '../../_models/user';
 import { take } from 'rxjs';
@@ -58,6 +59,9 @@ export class MemberEditComponent implements OnInit{
   keyboardShortcuts = false;
   smartPhotos = false;
   askMeAbout = '';
+  isEnhancing = false;
+  originalText = '';
+  isAnalyzing = false;
   
   // Constants for dropdowns
   RELATIONSHIP_GOALS = RELATIONSHIP_GOALS;
@@ -85,6 +89,7 @@ export class MemberEditComponent implements OnInit{
   
   private accountService: AccountService = inject(AccountService);
   private membersService: MembersService = inject(MembersService);
+  private machineLearningService: MachineLearningService = inject(MachineLearningService);
   private toastr: ToastrService = inject(ToastrService);
   private router: Router = inject(Router);
   
@@ -114,8 +119,83 @@ export class MemberEditComponent implements OnInit{
         if(!this.member.spotifyArtists) this.member.spotifyArtists = [];
         // Initialize enableDiscovery if undefined
         if(this.member.enableDiscovery === undefined) this.member.enableDiscovery = true;
+        // Store original text for revert functionality
+        this.originalText = this.member.introduction || '';
       }
     })
+  }
+
+  enhanceText() {
+    if (!this.member || !this.member.introduction || this.member.introduction.trim() === '') {
+      this.toastr.warning('Please enter some text to enhance');
+      return;
+    }
+
+    this.isEnhancing = true;
+    // Store original text if not already stored
+    if (!this.originalText) {
+      this.originalText = this.member.introduction;
+    }
+
+    this.machineLearningService.enhanceProfileText(this.member.introduction).subscribe({
+      next: (response) => {
+        this.isEnhancing = false;
+        if (response.enhanced) {
+          this.member!.introduction = response.enhanced;
+          this.toastr.success('Text enhanced successfully!', 'AI Enhancement', {
+            timeOut: 3000
+          });
+        } else {
+          this.toastr.warning('Could not enhance text. Please try again.');
+        }
+      },
+      error: (error) => {
+        this.isEnhancing = false;
+        this.toastr.error('Failed to enhance text. Please try again.');
+        console.error('Enhancement error:', error);
+      }
+    });
+  }
+
+  revertText() {
+    if (this.originalText && this.member) {
+      this.member.introduction = this.originalText;
+      this.toastr.info('Text reverted to original');
+    }
+  }
+
+  updateSmartPhotos() {
+    this.membersService.updateSmartPhotos(this.smartPhotos).subscribe({
+      next: () => {
+        this.toastr.success('Smart Photos setting updated');
+      },
+      error: (error) => {
+        this.toastr.error('Failed to update Smart Photos setting');
+        // Revert toggle on error
+        this.smartPhotos = !this.smartPhotos;
+        console.error('Smart Photos update error:', error);
+      }
+    });
+  }
+
+  analyzePhotos() {
+    if (!this.member || !this.member.photos || this.member.photos.length < 2) {
+      this.toastr.warning('You need at least 2 photos to analyze');
+      return;
+    }
+
+    this.isAnalyzing = true;
+    this.membersService.analyzePhotos().subscribe({
+      next: (response: any) => {
+        this.isAnalyzing = false;
+        this.toastr.info(response.message || 'Photo analysis completed. Feature coming soon!');
+      },
+      error: (error) => {
+        this.isAnalyzing = false;
+        this.toastr.error('Failed to analyze photos. Please try again.');
+        console.error('Photo analysis error:', error);
+      }
+    });
   }
 
   updateMember(){
@@ -152,7 +232,8 @@ export class MemberEditComponent implements OnInit{
       spotifyArtists: this.member.spotifyArtists || [],
       hideAge: this.member.hideAge || false,
       hideDistance: this.member.hideDistance || false,
-      enableDiscovery: this.member.enableDiscovery !== undefined ? this.member.enableDiscovery : true
+      enableDiscovery: this.member.enableDiscovery !== undefined ? this.member.enableDiscovery : true,
+      smartPhotosEnabled: this.smartPhotos
     };
     
     this.membersService.updateMember(updateData as any).subscribe({

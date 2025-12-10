@@ -2,53 +2,77 @@
 
 .discover-content {
   height: 100vh;
+  max-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2rem 2rem 2rem 0;
+  padding: 0.5rem 0; /* No horizontal padding to remove side white space */
   overflow: hidden;
   background: var(--light-color);
   position: relative;
+  box-sizing: border-box;
 }
 
 /* Swipe Area */
 .swipe-area {
-  width: 100%;
-  max-width: 380px;
+  width: 350px; /* Fixed width matching screenshot */
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2rem;
+  justify-content: space-between; /* Space between card and buttons */
+  gap: 0.25rem; /* Minimal gap between card and buttons */
   height: 100%;
-  padding: 2rem 1rem;
-  overflow: visible;
+  max-height: 100vh;
+  padding: 0.5rem 0 0; /* No horizontal padding to remove side white space */
+  overflow: hidden; /* Prevent overflow */
   position: relative;
-  margin-top: 2rem;
-  margin-bottom: 2rem;
+  box-sizing: border-box;
+  min-height: 0; /* Allow flex children to shrink */
+  margin: 0 auto; /* Center the swipe area */
 }
 
 /* Swipe Card */
 .swipe-card {
-  width: 100%;
-  max-width: 360px;
+  width: 350px; /* Fixed width matching screenshot - cropped to image size */
+  max-width: 350px; /* Fixed width */
+  max-height: calc(100vh - 120px); /* Extended height to reach near buttons */
   background: white;
   border-radius: var(--border-radius);
   overflow: hidden;
   box-shadow: var(--shadow);
   position: relative;
   transition: transform 0.3s ease;
-  flex-shrink: 0;
-  margin-top: 1rem;
-  margin-bottom: 1rem;
+  flex-shrink: 0; /* Prevent shrinking */
+  flex-grow: 0; /* Prevent growing */
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  margin: 0; /* Remove margin to eliminate side white space */
 }
 
 .card-image-container {
   position: relative;
-  width: 100%;
-  padding-top: 125%; /* 4:5 aspect ratio */
+  width: 350px; /* Fixed width matching card - cropped to image size */
+  aspect-ratio: 9 / 16; /* Tall portrait format (9:16 ratio) */
   overflow: hidden;
   background: #f0f0f0;
+  flex-shrink: 0; /* Prevent shrinking */
+  flex-grow: 0; /* Prevent growing */
+  max-height: calc(100vh - 120px); /* Extended height to reach near buttons */
+  max-width: 350px; /* Fixed width matching card */
+  margin: 0; /* Remove margin to eliminate side white space */
+  box-sizing: border-box;
+  
+  /* Fallback for browsers that don't support aspect-ratio */
+  @supports not (aspect-ratio: 9 / 16) {
+    height: 0;
+    padding-top: 177.78%; /* 16/9 * 100% */
+  }
+  
+  /* Ensure aspect ratio is maintained but respects max-height */
+  @media (max-height: 800px) {
+    max-height: calc(100vh - 120px);
+  }
 }
 
 .card-image {
@@ -58,6 +82,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  max-height: 100%;
 }
 
 .card-overlay {
@@ -67,12 +92,12 @@
   right: 0;
   background: linear-gradient(transparent 0%, rgba(0, 0, 0, 0.2) 30%, rgba(0, 0, 0, 0.6) 70%, rgba(0, 0, 0, 0.9) 100%);
   color: white;
-  padding: 1.5rem 1.5rem 1.5rem;
+  padding: 1.5rem 4rem 1.5rem 1.5rem; /* Extra right padding for view profile button */
   z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  min-height: 140px;
+  min-height: 160px;
   justify-content: flex-end;
 }
 
@@ -132,6 +157,246 @@
   font-size: 0.95rem;
   color: rgba(255, 255, 255, 0.95);
   font-weight: 500;
+}
+
+.card-detail {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.9);
+  font-weight: 400;
+  margin-top: 0.25rem;
+  
+  i {
+    font-size: 0.85rem;
+    opacity: 0.9;
+  }
+}
+
+.photo-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(255, 255, 255, 0.9);
+  border: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+  opacity: 0;
+  transition: all 0.2s ease;
+  color: var(--dark-color);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  
+  &:hover {
+    background: white;
+    opacity: 1;
+    transform: translateY(-50%) scale(1.1);
+  }
+  
+  i {
+    font-size: 1rem;
+  }
+}
+
+.swipe-card:hover .photo-nav-btn {
+  opacity: 0.8;
+}
+
+.photo-nav-prev {
+  left: 1rem;
+}
+
+.photo-nav-next {
+  right: 1rem;
+}
+
+.photo-indicators {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.5rem;
+  z-index: 5;
+  padding: 0.5rem;
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: 20px;
+  backdrop-filter: blur(10px);
+}
+
+.photo-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  padding: 0;
+  
+  &.active {
+    background: white;
+    width: 24px;
+    border-radius: 4px;
+  }
+  
+  &:hover {
+    background: rgba(255, 255, 255, 0.8);
+  }
+}
+
+.card-lifestyle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.lifestyle-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 0.25rem 0.5rem;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  color: white;
+  
+  i {
+    font-size: 0.75rem;
+  }
+}
+
+.card-passions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.passion-badge {
+  background: rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(10px);
+  padding: 0.25rem 0.75rem;
+  border-radius: 15px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: white;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+/* Section Label for card overlay */
+.section-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.8);
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  
+  i {
+    font-size: 0.9rem;
+  }
+}
+
+/* Single detail display */
+.card-detail-single {
+  font-size: 1rem;
+  color: white;
+  font-weight: 500;
+}
+
+/* Bubble container for multi-option display */
+.bubble-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+}
+
+.bubble-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(8px);
+  padding: 0.35rem 0.75rem;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: white;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  transition: all 0.2s ease;
+  
+  i {
+    font-size: 0.7rem;
+    opacity: 0.9;
+  }
+  
+  &.muted {
+    opacity: 0.6;
+    font-style: italic;
+  }
+}
+
+/* View Profile Button - bottom right of card overlay */
+.view-profile-btn {
+  position: absolute;
+  bottom: 1.25rem;
+  right: 1rem;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(10px);
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  z-index: 10;
+  
+  i {
+    font-size: 1.1rem;
+    transition: transform 0.3s ease;
+  }
+  
+  &:hover {
+    background: rgba(255, 255, 255, 0.35);
+    border-color: rgba(255, 255, 255, 0.6);
+    transform: scale(1.1);
+    
+    i {
+      transform: translateY(-2px);
+    }
+  }
+  
+  &:active {
+    transform: scale(0.95);
+  }
+}
+
+/* Keyboard shortcut styling in tips */
+kbd {
+  display: inline-block;
+  padding: 0.15rem 0.4rem;
+  font-size: 0.75rem;
+  font-family: 'SF Mono', Monaco, 'Courier New', monospace;
+  background: rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 
@@ -207,27 +472,35 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 1.5rem;
+  gap: 1rem;
   flex-wrap: wrap;
   width: 100%;
-  padding: 0 1rem;
+  max-width: 100%;
+  padding: 0.5rem 0.5rem 0.5rem; /* Minimal padding */
   flex-shrink: 0;
   position: relative;
   z-index: 10;
+  box-sizing: border-box;
+  margin-top: auto; /* Push to bottom */
+  margin-bottom: 0.5rem; /* Small margin from bottom */
 }
 
 .action-btn {
-  width: 60px;
-  height: 60px;
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  min-height: 56px;
   border-radius: 50%;
   border: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.5rem;
+  font-size: 1.4rem;
   cursor: pointer;
   transition: all 0.3s;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .action-btn:hover {
@@ -275,21 +548,145 @@
 /* Responsive Design */
 @media (max-width: 768px) {
   .discover-content {
-    padding: 1rem;
+    padding: 0.5rem;
+    height: 100vh;
+    max-height: 100vh;
+  }
+
+  .swipe-area {
+    max-width: 96vw;
+    padding: 0.5rem;
+    gap: 0.75rem;
   }
 
   .swipe-card {
     max-width: 100%;
+    max-height: calc(90vh - 120px); /* More space for buttons on mobile */
+  }
+
+  .card-image-container {
+    max-width: 100%; /* Full width on mobile */
+    max-height: calc(90vh - 120px);
+    aspect-ratio: 9 / 16; /* Maintain tall format on mobile */
+    
+    @supports not (aspect-ratio: 9 / 16) {
+      padding-top: 177.78%; /* 16/9 * 100% */
+    }
   }
 
   .action-buttons {
-    gap: 0.5rem;
+    gap: 0.75rem;
+    padding: 0.5rem 0.25rem;
   }
 
   .action-btn {
     width: 50px;
     height: 50px;
+    min-width: 50px;
+    min-height: 50px;
     font-size: 1.2rem;
+  }
+
+  .card-overlay {
+    padding: 1rem;
+    min-height: 120px;
+  }
+
+  .card-name {
+    font-size: 1.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .discover-content {
+    padding: 0.25rem;
+  }
+
+  .swipe-area {
+    max-width: 98vw;
+    gap: 0.5rem;
+  }
+
+  .swipe-card {
+    max-height: calc(85vh - 100px);
+  }
+
+  .card-image-container {
+    max-width: 100%; /* Full width on small mobile */
+    max-height: calc(85vh - 100px);
+    aspect-ratio: 9 / 16; /* Maintain tall format on small screens */
+    
+    @supports not (aspect-ratio: 9 / 16) {
+      padding-top: 177.78%; /* 16/9 * 100% */
+    }
+  }
+
+  .action-buttons {
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+  }
+
+  .action-btn {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+    font-size: 1.1rem;
+  }
+}
+
+/* Desktop: Optimize for typical desktop viewport */
+@media (min-width: 769px) {
+  .swipe-area {
+    width: 350px; /* Fixed width matching screenshot */
+    padding: 0.5rem 0 0; /* No horizontal padding to remove side white space */
+    gap: 0.25rem; /* Minimal gap */
+  }
+
+  .swipe-card {
+    width: 350px; /* Fixed width matching screenshot - cropped to image size */
+    max-width: 350px; /* Fixed width */
+    max-height: calc(100vh - 120px); /* Extended height to reach near buttons */
+    margin: 0; /* Remove margin to eliminate side white space */
+  }
+
+  .card-image-container {
+    width: 350px; /* Fixed width matching card - cropped to image size */
+    max-width: 350px; /* Fixed width */
+    aspect-ratio: 9 / 16; /* Tall portrait format (9:16 ratio) */
+    max-height: calc(100vh - 120px); /* Extended height to reach near buttons */
+    margin: 0; /* Remove margin to eliminate side white space */
+    
+    @supports not (aspect-ratio: 9 / 16) {
+      padding-top: 177.78%; /* 16/9 * 100% */
+    }
+  }
+
+  .action-buttons {
+    padding: 0.5rem 0.5rem 0.5rem; /* Minimal padding */
+    margin-bottom: 0.5rem; /* Small margin from bottom */
+  }
+}
+
+/* Ensure card doesn't overflow on very tall screens */
+@media (min-height: 900px) and (min-width: 769px) {
+  .swipe-card {
+    max-height: calc(100vh - 120px); /* Extended height to reach near buttons */
+  }
+
+  .card-image-container {
+    max-height: calc(100vh - 120px); /* Extended height to reach near buttons */
+  }
+}
+
+/* Large desktop screens */
+@media (min-width: 1200px) {
+  .swipe-area {
+    max-width: 450px; /* Slightly wider container for larger screens */
+  }
+
+  .swipe-card {
+    max-width: 400px; /* Keep card size consistent */
   }
 }
 

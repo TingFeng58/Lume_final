@@ -10,11 +10,12 @@ import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { BsDropdownModule } from 'ngx-bootstrap/dropdown';
+import { ProfilePreviewComponent } from '../shared/profile-preview/profile-preview.component';
 
 @Component({
   selector: 'app-lists',
   standalone: true,
-  imports: [CommonModule, FormsModule, MemberCardComponent, ButtonsModule, PaginationModule, BsDropdownModule],
+  imports: [CommonModule, FormsModule, MemberCardComponent, ButtonsModule, PaginationModule, BsDropdownModule, ProfilePreviewComponent],
   templateUrl: './lists.component.html',
   styleUrl: './lists.component.scss'
 })
@@ -138,6 +139,26 @@ export class ListsComponent implements OnInit{
     if(!member || !member.userName) return;
     this.router.navigate(['/members', member.userName], { queryParams: { tab: 'Messages' } });
     this.closeProfile();
+  }
+
+  onSendMessage(member: Member) {
+    this.goToChat(member);
+  }
+
+  onRemoveLike(username: string) {
+    this.removeLike(username);
+  }
+
+  onBlockUser(username: string) {
+    this.blockUser(username);
+  }
+
+  onReportUser(username: string) {
+    this.reportUser(username);
+  }
+
+  onHideUser(username: string) {
+    this.hideUser(username);
   }
 
   removeLike(username: string) {

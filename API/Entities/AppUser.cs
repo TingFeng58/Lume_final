@@ -21,6 +21,9 @@ namespace API
         public List<Message> MessagesSent { get; set; }
         public List<Message> MessagesRecieved { get; set; }
         public ICollection<AppUserRole> UserRoles { get; set; }
+        public List<Report> ReportsMade { get; set; } = new();
+        public List<Report> ReportsReceived { get; set; } = new();
+        public List<Report> ReportsResolved { get; set; } = new();
         
         // New profile fields
         public string RelationshipGoal { get; set; }
@@ -48,6 +51,27 @@ namespace API
         public bool HideAge { get; set; }
         public bool HideDistance { get; set; }
         public bool EnableDiscovery { get; set; } = true;
+        
+        // Google authentication fields
+        public string GoogleId { get; set; }
+        public string GoogleEmail { get; set; }
+        
+        // Discovery preference: "balanced" or "recent"
+        public string DiscoveryPreference { get; set; } = "balanced";
+        
+        // Smart Photos: automatically test and select best photo
+        public bool SmartPhotosEnabled { get; set; } = false;
+        
+        // Admin management fields
+        public bool IsVerified { get; set; } = false;
+        public UserStatus Status { get; set; } = UserStatus.Active;
+    }
+
+    public enum UserStatus
+    {
+        Active,
+        Suspended,
+        Banned
     }
 }
 

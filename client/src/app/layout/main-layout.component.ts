@@ -1,26 +1,30 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, AfterViewInit, inject } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
-import { Router, RouterLink, RouterLinkActive, NavigationEnd } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, NavigationEnd, ActivatedRoute } from '@angular/router';
 import { AccountService } from '../_services/account.service';
 import { MembersService } from '../_services/members.service';
 import { MessageService } from '../_services/message.service';
+import { EmailService } from '../_services/email.service';
+import { GoogleAuthService, GoogleUser } from '../_services/google-auth.service';
 import { User } from '../_models/user';
 import { Member } from '../_models/member';
 import { Message } from '../_models/message';
-import { filter } from 'rxjs/operators';
+import { filter, take } from 'rxjs/operators';
 import { RouterOutlet } from '@angular/router';
 import { BsDropdownModule } from 'ngx-bootstrap/dropdown';
 import { TimeagoPipe } from '../_pipes/timeago.pipe';
 import { FormsModule } from '@angular/forms';
+import { ToastrService } from 'ngx-toastr';
+import { HasRoleDirective } from '../_directives/has-role.directive';
 
 @Component({
   selector: 'app-main-layout',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, BsDropdownModule, TimeagoPipe, DatePipe, FormsModule],
+  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, BsDropdownModule, TimeagoPipe, DatePipe, FormsModule, HasRoleDirective],
   templateUrl: './main-layout.component.html',
   styleUrl: './main-layout.component.scss'
 })
-export class MainLayoutComponent implements OnInit {
+export class MainLayoutComponent implements OnInit, AfterViewInit {
   currentUser: User | null = null;
   likesCount = 0;
   selectedGoal: string | null = null;
@@ -33,11 +37,24 @@ export class MainLayoutComponent implements OnInit {
   hasBio = false;
   keyboardShortcuts = false;
   previousRoute = '/members'; // Store previous route to navigate back
+  
+  // Settings properties
+  enableDiscoverySettings = true;
+  discoveryPreference: 'balanced' | 'recent' = 'balanced';
+  member: Member | null = null;
+  emailVerified = false;
+  googleConnected = false;
+  googleEmail: string | null = null;
+  userEmail: string | null = null;
 
   private accountService: AccountService = inject(AccountService);
   private membersService: MembersService = inject(MembersService);
   private messageService: MessageService = inject(MessageService);
+  private emailService: EmailService = inject(EmailService);
+  private googleAuthService: GoogleAuthService = inject(GoogleAuthService);
   private router: Router = inject(Router);
+  private route: ActivatedRoute = inject(ActivatedRoute);
+  private toastr: ToastrService = inject(ToastrService);
 
   constructor() {
     this.accountService.currentUser$.subscribe(user => {
@@ -61,6 +78,11 @@ export class MainLayoutComponent implements OnInit {
       const previousRoute = this.currentRoute;
       this.currentRoute = event.url;
       this.isSettingsPage = this.currentRoute.includes('/member/edit');
+      
+      // Hide goal section when navigating away from members page
+      if (!this.isActiveRoute('/members')) {
+        this.showGoalSection = false;
+      }
       
       // Store previous route when navigating away from settings
       if (previousRoute.includes('/member/edit') && !this.isSettingsPage) {
@@ -87,6 +109,246 @@ export class MainLayoutComponent implements OnInit {
     if (this.currentUser && !this.isSettingsPage) {
       this.loadLikesCount();
       this.loadRecentContent();
+    }
+    
+    // Load settings data when on settings page
+    if (this.isSettingsPage && this.currentUser) {
+      this.loadSettingsData();
+      // Initialize Google Sign-In after a short delay to ensure DOM is ready
+      setTimeout(() => {
+        this.initializeGoogleSignIn();
+      }, 500);
+    }
+  }
+  
+  ngAfterViewInit() {
+    // Initialize Google Sign-In button after view is initialized
+    if (this.isSettingsPage && this.currentUser && !this.googleConnected) {
+      setTimeout(() => {
+        this.initializeGoogleSignInButton();
+      }, 1000);
+    }
+  }
+  
+  initializeGoogleSignIn() {
+    // Wait for Google script to load, then initialize
+    this.googleAuthService.isGoogleLoaded().pipe(take(1)).subscribe(loaded => {
+      if (loaded && typeof window !== 'undefined' && (window as any).google) {
+        // Get Google Client ID from backend
+        this.googleAuthService.getGoogleClientId().subscribe({
+          next: (response: any) => {
+            const clientId = response.clientId;
+            if (clientId) {
+              this.googleAuthService.initializeGoogleSignIn(clientId, (response: any) => {
+                this.handleGoogleSignIn(response);
+              });
+            }
+          },
+          error: () => {
+            console.warn('Failed to get Google Client ID from backend');
+          }
+        });
+      }
+    });
+  }
+  
+  initializeGoogleSignInButton() {
+    if (this.googleConnected) return;
+    
+    this.googleAuthService.isGoogleLoaded().pipe(take(1)).subscribe(loaded => {
+      if (loaded && typeof window !== 'undefined' && (window as any).google) {
+        const buttonElement = document.getElementById('google-signin-button');
+        if (buttonElement) {
+          // Get client ID from backend
+          this.googleAuthService.getGoogleClientId().subscribe({
+            next: (response: any) => {
+              const clientId = response.clientId;
+              if (clientId) {
+                this.googleAuthService.initializeGoogleSignIn(clientId, (response: any) => {
+                  this.handleGoogleSignIn(response);
+                });
+                
+                this.googleAuthService.renderButton('google-signin-button', {
+                  type: 'standard',
+                  theme: 'outline',
+                  size: 'large',
+                  text: 'signin_with',
+                  width: 200
+                });
+              } else {
+                // Show manual link button if client ID not configured
+                buttonElement.innerHTML = '<button class="btn btn-sm btn-primary" style="padding: 0.5rem 1rem;" onclick="alert(\'Google Client ID not configured. Please configure it in appsettings.Development.json\')">Link Google Account</button>';
+              }
+            },
+            error: () => {
+              if (buttonElement) {
+                buttonElement.innerHTML = '<button class="btn btn-sm btn-primary" style="padding: 0.5rem 1rem;">Link Google Account</button>';
+              }
+            }
+          });
+        }
+      }
+    });
+  }
+  
+  handleGoogleSignIn(response: any) {
+    if (!response.credential) {
+      this.toastr.error('Google sign-in failed');
+      return;
+    }
+
+    // Decode the JWT token to get user info
+    try {
+      const payload = JSON.parse(atob(response.credential.split('.')[1]));
+      const googleUser: GoogleUser = {
+        googleId: payload.sub,
+        email: payload.email,
+        name: payload.name,
+        imageUrl: payload.picture
+      };
+
+      if (this.currentUser) {
+        // Link Google account to existing account
+        this.googleAuthService.linkGoogleAccount(googleUser).subscribe({
+          next: () => {
+            this.toastr.success('Google account linked successfully');
+            this.loadConnectedAccounts();
+          },
+          error: (error) => {
+            this.toastr.error(error.error?.message || 'Failed to link Google account');
+          }
+        });
+      } else {
+        // Login with Google (shouldn't happen in settings page, but handle it)
+        this.googleAuthService.googleLogin(googleUser).subscribe({
+          next: (userDto: any) => {
+            this.accountService.setCurrentUser(userDto);
+            this.toastr.success('Logged in with Google');
+            this.router.navigateByUrl('/members');
+          },
+          error: (error) => {
+            this.toastr.error(error.error?.message || 'Failed to login with Google');
+          }
+        });
+      }
+    } catch (error) {
+      this.toastr.error('Failed to process Google sign-in');
+      console.error('Google sign-in error:', error);
+    }
+  }
+  
+  loadSettingsData() {
+    if (!this.currentUser) return;
+    
+    // Load member profile to get settings
+    this.membersService.getMember(this.currentUser.username).pipe(take(1)).subscribe({
+      next: (member: Member) => {
+        this.member = member;
+        this.enableDiscoverySettings = member.enableDiscovery ?? true;
+        this.discoveryPreference = (member.discoveryPreference as 'balanced' | 'recent') || 'balanced';
+        this.loadConnectedAccounts();
+      },
+      error: () => {
+        console.error('Failed to load member data');
+      }
+    });
+  }
+  
+  loadConnectedAccounts() {
+    // Load connected accounts info from API
+    this.googleAuthService.getConnectedAccounts().subscribe({
+      next: (accounts: any) => {
+        this.userEmail = accounts.email || null;
+        this.emailVerified = accounts.emailConfirmed || false;
+        this.googleConnected = accounts.hasGoogle || false;
+        this.googleEmail = accounts.googleEmail || null;
+      },
+      error: () => {
+        // Fallback to member data if API call fails
+        if (this.member) {
+          this.userEmail = this.member.email || null;
+          this.emailVerified = this.member.emailConfirmed || false;
+          this.googleConnected = !!this.member.googleId;
+          this.googleEmail = this.member.googleEmail || null;
+        }
+      }
+    });
+  }
+  
+  sendVerificationEmail() {
+    this.emailService.sendVerificationEmail().subscribe({
+      next: () => {
+        this.toastr.success('Verification email sent! Please check your inbox.');
+      },
+      error: (error) => {
+        this.toastr.error(error.error?.message || 'Failed to send verification email');
+      }
+    });
+  }
+  
+  updateDiscoveryPreference() {
+    if (!this.member) return;
+    
+    const updateData = {
+      ...this.member,
+      discoveryPreference: this.discoveryPreference
+    };
+    
+    this.membersService.updateMember(updateData).subscribe({
+      next: () => {
+        this.toastr.success('Discovery preference updated');
+        if (this.member) {
+          this.member.discoveryPreference = this.discoveryPreference;
+        }
+      },
+      error: (error) => {
+        this.toastr.error('Failed to update discovery preference');
+        // Revert UI change
+        this.discoveryPreference = this.member?.discoveryPreference as 'balanced' | 'recent' || 'balanced';
+      }
+    });
+  }
+  
+  updateEnableDiscovery() {
+    if (!this.member) return;
+    
+    const updateData = {
+      ...this.member,
+      enableDiscovery: this.enableDiscoverySettings
+    };
+    
+    this.membersService.updateMember(updateData).subscribe({
+      next: () => {
+        this.toastr.success('Discovery settings updated');
+        if (this.member) {
+          this.member.enableDiscovery = this.enableDiscoverySettings;
+        }
+      },
+      error: (error) => {
+        this.toastr.error('Failed to update discovery settings');
+        // Revert UI change
+        this.enableDiscoverySettings = this.member?.enableDiscovery ?? true;
+      }
+    });
+  }
+  
+  linkGoogleAccount() {
+    if (typeof window === 'undefined' || !(window as any).google) {
+      this.toastr.warning('Google Sign-In is loading. Please wait a moment and try again.');
+      return;
+    }
+
+    // Trigger Google Sign-In prompt
+    try {
+      (window as any).google.accounts.id.prompt((notification: any) => {
+        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+          // User dismissed the prompt, try rendering button instead
+          this.toastr.info('Please use the Google Sign-In button below');
+        }
+      });
+    } catch (error) {
+      this.toastr.error('Failed to initialize Google Sign-In');
+      console.error('Google Sign-In error:', error);
     }
   }
 
@@ -151,12 +413,17 @@ export class MainLayoutComponent implements OnInit {
   }
 
   handleCompassClick() {
-    // Always navigate to discover page first
+    // Navigate to discover page if not already there
     if (!this.isActiveRoute('/members')) {
       this.navigateToDiscover();
+      // Show goal section after navigation
+      setTimeout(() => {
+        this.showGoalSection = true;
+      }, 100);
+    } else {
+      // Toggle goal section if already on members page
+      this.showGoalSection = !this.showGoalSection;
     }
-    // Toggle goal section
-    this.toggleGoalSection();
   }
 
   toggleGoalSection() {
@@ -301,6 +568,14 @@ export class MainLayoutComponent implements OnInit {
       return this.currentRoute === '/members' || this.currentRoute.startsWith('/members?');
     }
     return this.currentRoute === route || this.currentRoute.startsWith(route + '/');
+  }
+
+  isAdmin(): boolean {
+    return this.currentUser?.roles?.includes('Admin') || this.currentUser?.roles?.includes('Moderator') || false;
+  }
+
+  navigateToAdmin() {
+    this.router.navigateByUrl('/admin');
   }
 }
 

@@ -3,9 +3,31 @@
                 @if(currentMember) {
                     <div class="swipe-card" [@cardAnimation]="cardState">
                         <div class="card-image-container">
-                            <img [src]="currentMember.photoUrl || './assets/user.png'" 
+                            <img [src]="getCurrentPhotoUrl()" 
                                  [alt]="currentMember.knownAs" 
                                  class="card-image">
+                            
+                            <!-- Photo Navigation Arrows -->
+                            @if(getTotalPhotos() > 1) {
+                                <button class="photo-nav-btn photo-nav-prev" (click)="prevPhoto($event)" (mousedown)="$event.stopPropagation()">
+                                    <i class="fas fa-chevron-left"></i>
+                                </button>
+                                <button class="photo-nav-btn photo-nav-next" (click)="nextPhoto($event)" (mousedown)="$event.stopPropagation()">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
+                                
+                                <!-- Photo Indicators -->
+                                <div class="photo-indicators" (mousedown)="$event.stopPropagation()">
+                                    @for(photo of currentMember.photos; track $index) {
+                                        <button 
+                                            class="photo-indicator" 
+                                            [class.active]="$index === currentPhotoIndex"
+                                            (click)="goToPhoto($index, $event)">
+                                        </button>
+                                    }
+                                </div>
+                            }
+                            
                             <div class="card-overlay">
                                 <div class="status-indicator">
                                     <span class="status-dot"></span>
@@ -13,20 +35,109 @@
                                 </div>
                                 <div class="card-info">
                                     <h2 class="card-name">{{ currentMember.knownAs.toUpperCase() }}, {{ currentMember.age }}</h2>
-                                    <div class="card-location">
-                                        <i class="fas fa-map-marker-alt"></i>
-                                        <span>Lives in {{ getLocationText() }}</span>
-                                    </div>
-                                    <div class="card-nearby">
-                                        <i class="fas fa-paper-plane"></i>
-                                        <span>Nearby</span>
-                                    </div>
+                                    
+                                    @if(getDetailsForPhoto(); as details) {
+                                        <!-- Photo 0: Location -->
+                                        @if(details.section === 'location') {
+                                            <div class="section-label"><i class="fas fa-map-marker-alt"></i> Location</div>
+                                            <div class="card-location">
+                                                <span>{{ details.distance || 'Location not specified' }}</span>
+                                            </div>
+                                        }
+                                        
+                                        <!-- Photo 1: Relationship Goal -->
+                                        @if(details.section === 'goal') {
+                                            <div class="section-label"><i class="fas fa-heart"></i> Looking for</div>
+                                            <div class="card-detail-single">
+                                                <span>{{ details.relationshipGoal || 'Not specified' }}</span>
+                                            </div>
+                                        }
+                                        
+                                        <!-- Photo 2: Interests/Passions (bubble display) -->
+                                        @if(details.section === 'interests') {
+                                            <div class="section-label"><i class="fas fa-star"></i> Interests</div>
+                                            @if(details.passions && details.passions.length > 0) {
+                                                <div class="bubble-container">
+                                                    @for(passion of details.passions; track passion) {
+                                                        <span class="bubble-tag">{{ passion }}</span>
+                                                    }
+                                                </div>
+                                            } @else {
+                                                <div class="card-detail-single">No interests listed</div>
+                                            }
+                                        }
+                                        
+                                        <!-- Photo 3: Basics (bubble display) -->
+                                        @if(details.section === 'basics') {
+                                            <div class="section-label"><i class="fas fa-user"></i> Basics &amp; Lifestyle</div>
+                                            <div class="bubble-container">
+                                                @if(details.languages && details.languages.length > 0) {
+                                                    <span class="bubble-tag"><i class="fas fa-globe"></i> {{ details.languages[0] }}</span>
+                                                }
+                                                @if(details.zodiac) {
+                                                    <span class="bubble-tag"><i class="fas fa-star"></i> {{ details.zodiac }}</span>
+                                                }
+                                                @if(details.education) {
+                                                    <span class="bubble-tag"><i class="fas fa-graduation-cap"></i> {{ details.education }}</span>
+                                                }
+                                                @if(!details.languages?.length && !details.zodiac && !details.education) {
+                                                    <span class="bubble-tag muted">No basics info</span>
+                                                }
+                                            </div>
+                                        }
+                                        
+                                        <!-- Photo 4: Lifestyle (bubble display) -->
+                                        @if(details.section === 'lifestyle') {
+                                            <div class="section-label"><i class="fas fa-heart"></i> Lifestyle</div>
+                                            <div class="bubble-container">
+                                                @if(details.drinking) {
+                                                    <span class="bubble-tag"><i class="fas fa-wine-glass"></i> {{ details.drinking }}</span>
+                                                }
+                                                @if(details.smoking) {
+                                                    <span class="bubble-tag"><i class="fas fa-smoking"></i> {{ details.smoking }}</span>
+                                                }
+                                                @if(details.workout) {
+                                                    <span class="bubble-tag"><i class="fas fa-dumbbell"></i> {{ details.workout }}</span>
+                                                }
+                                                @if(details.pets) {
+                                                    <span class="bubble-tag"><i class="fas fa-paw"></i> {{ details.pets }}</span>
+                                                }
+                                                @if(!details.drinking && !details.smoking && !details.workout && !details.pets) {
+                                                    <span class="bubble-tag muted">No lifestyle info</span>
+                                                }
+                                            </div>
+                                        }
+                                        
+                                        <!-- Photo 5+: More Info -->
+                                        @if(details.section === 'more') {
+                                            <div class="section-label"><i class="fas fa-info-circle"></i> More Info</div>
+                                            <div class="bubble-container">
+                                                @if(details.height) {
+                                                    <span class="bubble-tag"><i class="fas fa-ruler-vertical"></i> {{ details.height }}</span>
+                                                }
+                                                @if(details.jobTitle) {
+                                                    <span class="bubble-tag"><i class="fas fa-briefcase"></i> {{ details.jobTitle }}</span>
+                                                }
+                                                @if(details.personalityType) {
+                                                    <span class="bubble-tag"><i class="fas fa-brain"></i> {{ details.personalityType }}</span>
+                                                }
+                                                @if(!details.height && !details.jobTitle && !details.personalityType) {
+                                                    <span class="bubble-tag muted">Show more info</span>
+                                                }
+                                            </div>
+                                        }
+                                    }
                                 </div>
+                                
+                                <!-- View Profile Button (bottom right) -->
+                                <button class="view-profile-btn" (click)="openProfileModal()" title="View Profile">
+                                    <i class="fas fa-chevron-up"></i>
+                                </button>
                             </div>
                         </div>
 
                         <!-- Expanded Profile Info -->
-                        @if(profileExpanded) {
+                        @if (profileExpanded) {
                             <div class="expanded-profile">
                                 @if(currentMember.relationshipGoal) {
                                     <div class="profile-section">
@@ -116,13 +227,13 @@
                 <!-- Action Buttons -->
                 @if(currentMember) {
                     <div class="action-buttons">
-                        <button class="action-btn btn-refresh" (click)="undoSwipe()" title="Undo">
+                        <button class="action-btn btn-refresh" (click)="undoSwipe()" title="Undo (Ctrl+Z)">
                             <i class="fas fa-redo"></i>
                         </button>
-                        <button class="action-btn btn-nope" (click)="swipeLeft()" title="Nope">
+                        <button class="action-btn btn-nope" (click)="swipeLeft()" title="Pass (← Left Arrow)">
                             <i class="fas fa-times"></i>
                         </button>
-                        <button class="action-btn btn-like" (click)="swipeRight()" title="Like">
+                        <button class="action-btn btn-like" (click)="swipeRight()" title="Like (→ Right Arrow)">
                             <i class="fas fa-heart"></i>
                         </button>
                         <button class="action-btn btn-message" (click)="sendMessage()" title="Send Message">
@@ -144,16 +255,16 @@
                 </h4>
                 <div class="tips-list">
                     <div class="tip-item">
-                        <i class="fas fa-hand-pointer tip-icon"></i>
-                        <p>Swipe right to like someone</p>
+                        <i class="fas fa-heart tip-icon text-success"></i>
+                        <p>Press <kbd>→</kbd> or click ❤️ to like</p>
                     </div>
                     <div class="tip-item">
-                        <i class="fas fa-times tip-icon"></i>
-                        <p>Swipe left to pass</p>
+                        <i class="fas fa-times tip-icon text-danger"></i>
+                        <p>Press <kbd>←</kbd> or click ✕ to pass</p>
                     </div>
                     <div class="tip-item">
-                        <i class="fas fa-redo tip-icon"></i>
-                        <p>Click undo to go back</p>
+                        <i class="fas fa-chevron-up tip-icon"></i>
+                        <p>Click <i class="fas fa-chevron-up"></i> to view full profile</p>
                     </div>
                     <div class="tip-item">
                         <i class="fas fa-paper-plane tip-icon"></i>
@@ -163,4 +274,17 @@
             </div>
         </div>
     }
+
+    <!-- Profile Preview Modal -->
+    <app-profile-preview
+        [member]="selectedMember"
+        [showModal]="showProfileModal"
+        [hasLiked]="hasLikedSelectedMember"
+        (closeModal)="closeProfileModal()"
+        (sendMessage)="onSendMessage($event)"
+        (removeLike)="onRemoveLike($event)"
+        (blockUser)="onBlockUser($event)"
+        (reportUser)="onReportUser($event)"
+        (hideUser)="onHideUser($event)">
+    </app-profile-preview>
 </div>

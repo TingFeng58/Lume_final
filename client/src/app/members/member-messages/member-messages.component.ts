@@ -23,11 +23,12 @@ import { Message } from '../../_models/message';
 import { Router } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { BsDropdownModule } from 'ngx-bootstrap/dropdown';
+import { ProfilePreviewComponent } from '../../shared/profile-preview/profile-preview.component';
 
 @Component({
   selector: 'app-member-messages',
   standalone: true,
-  imports: [TimeagoPipe, FormsModule, CommonModule, AsyncPipe, BsDropdownModule],
+  imports: [TimeagoPipe, FormsModule, CommonModule, AsyncPipe, BsDropdownModule, ProfilePreviewComponent],
   templateUrl: './member-messages.component.html',
   styleUrl: './member-messages.component.scss',
 })
@@ -157,7 +158,7 @@ export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDest
   }
 
   ngOnInit(): void {
-    // Setup loaders with request cancellation
+    // Setup loaders with request cancellation (lazy initialization)
     this.setupConversationTipsLoader();
     this.setupQuickRepliesLoader();
     
@@ -169,41 +170,43 @@ export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDest
     }
     
     if(this.username && this.currentUser) {
-      // Stop any existing connection first
+      // Load member info immediately (non-blocking)
+      this.loadMemberInfo();
+      
+      // Stop any existing connection first, then create new one
       this.messageService.stopHubConnection();
       
-      // Initialize SignalR connection
-      setTimeout(() => {
+      // Initialize SignalR connection with minimal delay
+      // Using requestAnimationFrame for better performance than setTimeout
+      requestAnimationFrame(() => {
         try {
           this.messageService.createHubConnection(this.currentUser!, this.username!);
         } catch (error) {
           console.error('Error creating hub connection:', error);
         }
-      }, 300);
+      });
       
-      this.loadMemberInfo();
-      
-      // Load message thread
+      // Load message thread immediately (parallel with SignalR)
       this.messageService.getMessageThread(this.username).pipe(
+        timeout(5000), // 5 second timeout
+        catchError(err => {
+          if(err.status !== 404) {
+            console.warn('Error loading message thread:', err);
+          }
+          return of([]);
+        }),
         takeUntil(this.destroy$)
       ).subscribe({
         next: messages => {
-          if(messages) {
-            this.messages = messages;
-          }
-        },
-        error: (err) => {
-          // Don't show error toast for 404s - might be new conversation
-          if(err.status !== 404) {
-            console.error('Error loading message thread:', err);
-          }
-          this.messages = [];
+          this.messages = messages || [];
         }
       });
     }
     
     // Subscribe to real-time message updates
-    this.messageService.messsageThread$.subscribe({
+    this.messageService.messsageThread$.pipe(
+      takeUntil(this.destroy$)
+    ).subscribe({
       next: messages => {
         if(messages) {
           const previousMessageCount = this.messages.length;
@@ -214,35 +217,27 @@ export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDest
             messages.length > 0 && 
             !this.isMessageFromCurrentUser(messages[messages.length - 1]);
           
-          // Reload AI tips if AI assist is enabled
-          if (this.aiAssistEnabled && this.showTipsBox) {
+          // Reload AI tips if AI assist is enabled (debounced)
+          if (this.aiAssistEnabled && this.showTipsBox && newMessageReceived) {
             this.loadConversationTips();
           }
           
           // Load quick replies if AI assist is enabled and new message received
           if (this.aiAssistEnabled && newMessageReceived) {
-            setTimeout(() => {
-              this.loadQuickReplies();
-            }, 500);
-          } else if (this.aiAssistEnabled && messages.length > 0) {
-            // Also trigger quick replies load when messages update (debounced)
             this.triggerQuickRepliesLoad();
           }
         }
       }
     });
     
-    // Call sentiment analysis asynchronously and non-blocking
-    // Don't await or block on this - it's optional
-    setTimeout(() => {
-      this.getSentiment();
-    }, 1000);
-
-    // Load quick replies if AI assist is enabled and messages exist
-    if (this.aiAssistEnabled && this.messages && this.messages.length > 0) {
-      setTimeout(() => {
-        this.loadQuickReplies();
-      }, 1500);
+    // Defer non-critical operations to improve initial load time
+    // Sentiment analysis is optional and should not block initial render
+    if (typeof requestIdleCallback !== 'undefined') {
+      requestIdleCallback(() => {
+        this.getSentiment();
+      }, { timeout: 3000 });
+    } else {
+      setTimeout(() => this.getSentiment(), 2000);
     }
   }
 
@@ -271,15 +266,18 @@ export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDest
 
   loadMemberInfo() {
     if(this.username) {
-      this.membersService.getMember(this.username).subscribe({
+      this.membersService.getMember(this.username).pipe(
+        timeout(3000), // 3 second timeout for member info
+        catchError(err => {
+          console.warn('Error loading member info (non-critical):', err);
+          return of(null);
+        }),
+        takeUntil(this.destroy$)
+      ).subscribe({
         next: member => {
           if(member) {
             this.otherMember = member;
           }
-        },
-        error: (err) => {
-          console.error('Error loading member info:', err);
-          // Don't prevent chat from working if member info fails to load
         }
       });
     }
@@ -805,6 +803,27 @@ export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDest
     this.showProfileModal = false;
     this.selectedMember = null;
     this.hasLikedSelectedMember = false;
+  }
+
+  onSendMessage(member: Member) {
+    // Already in chat, just close modal
+    this.closeProfileModal();
+  }
+
+  onRemoveLike(username: string) {
+    this.removeLike();
+  }
+
+  onBlockUser(username: string) {
+    this.blockUser();
+  }
+
+  onReportUser(username: string) {
+    this.reportUser();
+  }
+
+  onHideUser(username: string) {
+    this.hideUser();
   }
 
   checkIfLiked(username: string) {

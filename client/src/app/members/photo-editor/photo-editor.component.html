@@ -17,7 +17,7 @@
                             MAIN
                         </button>
                     }
-                    <button class="btn-delete" (click)="deletePhoto(photo.id)" [disabled]="photo.isMain && member.photos.length === 1">
+                    <button class="btn-delete" (click)="deletePhoto(photo.id)" [disabled]="member.photos.length <= 1">
                         <i class="fas fa-trash"></i>
                     </button>
                 </div>

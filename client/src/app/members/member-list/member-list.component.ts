@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, HostListener, OnDestroy } from '@angular/core';
 import { Member } from '../../_models/member';
 import { MembersService } from '../../_services/members.service';
 import { Pagination } from '../../_models/pagination';
@@ -9,11 +9,12 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { CommonModule } from '@angular/common';
 import { trigger, state, style, transition, animate } from '@angular/animations';
+import { ProfilePreviewComponent } from '../../shared/profile-preview/profile-preview.component';
 
 @Component({
   selector: 'app-member-list',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, ProfilePreviewComponent],
   templateUrl: './member-list.component.html',
   styleUrl: './member-list.component.scss',
   animations: [
@@ -36,11 +37,12 @@ import { trigger, state, style, transition, animate } from '@angular/animations'
     ])
   ]
 })
-export class MemberListComponent implements OnInit{
+export class MemberListComponent implements OnInit, OnDestroy {
 
   members: Member[] = [];
   currentMember: Member | undefined;
   currentIndex = 0;
+  currentPhotoIndex = 0; // Track current photo index for swipe card
   pagination: Pagination | undefined;
   userParams: UserParams | undefined;
   currentUser: User | null = null;
@@ -49,6 +51,44 @@ export class MemberListComponent implements OnInit{
   swipedMembers: Member[] = [];
   showTips = true;
   likedMembers: Set<string> = new Set(); // Track liked members
+  showProfileModal = false;
+  selectedMember: Member | null = null;
+  hasLikedSelectedMember = false;
+
+  // Keyboard navigation handler
+  @HostListener('document:keydown', ['$event'])
+  handleKeyboardEvent(event: KeyboardEvent) {
+    // Don't trigger if modal is open or user is typing
+    if (this.showProfileModal) return;
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+    
+    switch (event.key) {
+      case 'ArrowRight':
+        event.preventDefault();
+        this.swipeRight();
+        break;
+      case 'ArrowLeft':
+        event.preventDefault();
+        this.swipeLeft();
+        break;
+      case 'ArrowUp':
+        event.preventDefault();
+        this.openProfileModal();
+        break;
+      case 'ArrowDown':
+        event.preventDefault();
+        if (this.profileExpanded) {
+          this.profileExpanded = false;
+        }
+        break;
+      case 'z':
+        if (event.ctrlKey || event.metaKey) {
+          event.preventDefault();
+          this.undoSwipe();
+        }
+        break;
+    }
+  }
 
   private membersService: MembersService = inject(MembersService);
   private accountService: AccountService = inject(AccountService);
@@ -160,6 +200,7 @@ export class MemberListComponent implements OnInit{
 
   nextMember(){
     this.currentIndex++;
+    this.currentPhotoIndex = 0; // Reset photo index when moving to next member
     if(this.currentIndex < this.members.length){
       this.currentMember = this.members[this.currentIndex];
       this.cardState = 'normal';
@@ -201,9 +242,91 @@ export class MemberListComponent implements OnInit{
     this.nextMember();
   }
 
-  nextPhoto(){
-    // Cycle through photos if available
-    // This would require photo management logic
+  getCurrentPhotoUrl(): string {
+    if (!this.currentMember) return './assets/user.png';
+    
+    // If member has multiple photos, return current photo
+    if (this.currentMember.photos && this.currentMember.photos.length > 0) {
+      const photo = this.currentMember.photos[this.currentPhotoIndex] || this.currentMember.photos[0];
+      return photo.url || './assets/user.png';
+    }
+    
+    // Fallback to main photoUrl
+    return this.currentMember.photoUrl || './assets/user.png';
+  }
+
+  getTotalPhotos(): number {
+    if (!this.currentMember || !this.currentMember.photos) return 1;
+    return Math.max(1, this.currentMember.photos.length);
+  }
+
+  nextPhoto(event?: Event) {
+    if (event) event.stopPropagation();
+    const totalPhotos = this.getTotalPhotos();
+    if (totalPhotos > 1) {
+      this.currentPhotoIndex = (this.currentPhotoIndex + 1) % totalPhotos;
+    }
+  }
+
+  prevPhoto(event?: Event) {
+    if (event) event.stopPropagation();
+    const totalPhotos = this.getTotalPhotos();
+    if (totalPhotos > 1) {
+      this.currentPhotoIndex = (this.currentPhotoIndex - 1 + totalPhotos) % totalPhotos;
+    }
+  }
+
+  goToPhoto(index: number, event?: Event) {
+    if (event) event.stopPropagation();
+    this.currentPhotoIndex = index;
+  }
+
+  // Get details to display based on photo index - one field/section per photo
+  getDetailsForPhoto(): any {
+    if (!this.currentMember) return null;
+    
+    const photoIndex = this.currentPhotoIndex;
+    const details: any = { section: null };
+    
+    // Photo 0: Location only
+    if (photoIndex === 0) {
+      details.section = 'location';
+      details.distance = this.getLocationText();
+    }
+    // Photo 1: Relationship Goal
+    else if (photoIndex === 1) {
+      details.section = 'goal';
+      details.relationshipGoal = this.currentMember.relationshipGoal || null;
+    }
+    // Photo 2: Interests/Passions (bubble display with all options)
+    else if (photoIndex === 2) {
+      details.section = 'interests';
+      details.passions = this.currentMember.passions || [];
+    }
+    // Photo 3: Basics (languages, zodiac, education - bubble display)
+    else if (photoIndex === 3) {
+      details.section = 'basics';
+      details.languages = this.currentMember.languages || [];
+      details.zodiac = this.currentMember.zodiac || null;
+      details.education = this.currentMember.education || null;
+    }
+    // Photo 4: Lifestyle (drinking, smoking, workout, pets - bubble display)
+    else if (photoIndex === 4) {
+      details.section = 'lifestyle';
+      details.drinking = this.currentMember.drinking || null;
+      details.smoking = this.currentMember.smoking || null;
+      details.workout = this.currentMember.workout || null;
+      details.pets = this.currentMember.pets || null;
+    }
+    // Photo 5+: More info (height, job, personality)
+    else {
+      details.section = 'more';
+      details.height = this.currentMember.height ? `${this.currentMember.height}cm` : null;
+      details.jobTitle = this.currentMember.jobTitle || null;
+      details.personalityType = this.currentMember.personalityType || null;
+    }
+    
+    return details;
   }
 
   getLocationText(): string {
@@ -230,5 +353,122 @@ export class MemberListComponent implements OnInit{
 
   dismissTips(){
     this.showTips = false;
+  }
+
+  ngOnDestroy(): void {
+    // Cleanup if needed
+  }
+
+  openProfileModal() {
+    if (this.currentMember) {
+      this.selectedMember = this.currentMember;
+      this.showProfileModal = true;
+      this.checkLikeStatus(this.currentMember);
+    }
+  }
+
+  closeProfileModal() {
+    this.showProfileModal = false;
+    this.selectedMember = null;
+    this.hasLikedSelectedMember = false;
+  }
+
+  checkLikeStatus(member: Member) {
+    if (!member || !member.userName) {
+      this.hasLikedSelectedMember = false;
+      return;
+    }
+    this.hasLikedSelectedMember = this.likedMembers.has(member.userName);
+  }
+
+  onSendMessage(member: Member) {
+    if (!this.hasLikedMember(member.userName)) {
+      this.toastr.warning('Please like this person first before sending a message', 'Like Required');
+      return;
+    }
+    this.router.navigate(['/members', member.userName], { queryParams: { tab: 'Messages' } });
+    this.closeProfileModal();
+  }
+
+  onRemoveLike(username: string) {
+    if (!username || !this.selectedMember) return;
+    if (confirm(`Are you sure you want to remove ${this.selectedMember.knownAs} from your likes?`)) {
+      this.membersService.removeLike(username).subscribe({
+        next: () => {
+          this.toastr.success(`${this.selectedMember?.knownAs} removed from likes`);
+          this.likedMembers.delete(username);
+          this.hasLikedSelectedMember = false;
+          this.closeProfileModal();
+        },
+        error: (err) => {
+          const errorMessage = err.error?.message || 'Failed to remove like';
+          this.toastr.error(errorMessage);
+        }
+      });
+    }
+  }
+
+  onBlockUser(username: string) {
+    if (!username || !this.selectedMember) return;
+    if (confirm(`Are you sure you want to block ${this.selectedMember.knownAs}? This action cannot be undone.`)) {
+      this.membersService.blockUser(username).subscribe({
+        next: () => {
+          this.toastr.success(`${this.selectedMember?.knownAs} has been blocked`);
+          this.closeProfileModal();
+          this.nextMember();
+        },
+        error: (err) => {
+          const errorMessage = err.error?.message || 'Failed to block user';
+          this.toastr.error(errorMessage);
+        }
+      });
+    }
+  }
+
+  onReportUser(username: string) {
+    if (!username || !this.selectedMember) return;
+    const reportReasons = [
+      'Inappropriate content',
+      'Fake profile',
+      'Harassment',
+      'Spam',
+      'Underage',
+      'Other'
+    ];
+    const reasonIndex = prompt(
+      `Please select a reason for reporting ${this.selectedMember.knownAs}:\n\n` +
+      reportReasons.map((r, i) => `${i + 1}. ${r}`).join('\n') +
+      '\n\nEnter the number (1-6):'
+    );
+    if (reasonIndex && parseInt(reasonIndex) >= 1 && parseInt(reasonIndex) <= 6) {
+      const selectedReason = reportReasons[parseInt(reasonIndex) - 1];
+      this.membersService.reportUser(username, selectedReason).subscribe({
+        next: () => {
+          this.toastr.info(`Thank you for reporting ${this.selectedMember?.knownAs}. We'll review this profile.`);
+          this.closeProfileModal();
+        },
+        error: (err) => {
+          const errorMessage = err.error?.message || 'Failed to report user';
+          this.toastr.error(errorMessage);
+        }
+      });
+    }
+  }
+
+  onHideUser(username: string) {
+    if (!username || !this.selectedMember) return;
+    if (confirm(`Hide ${this.selectedMember.knownAs}'s profile from your matches?`)) {
+      this.membersService.hideUser(username).subscribe({
+        next: () => {
+          this.toastr.success(`${this.selectedMember?.knownAs}'s profile has been hidden`);
+          this.closeProfileModal();
+          this.nextMember();
+        },
+        error: (err) => {
+          const errorMessage = err.error?.message || 'Failed to hide user';
+          this.toastr.error(errorMessage);
+        }
+      });
+    }
   }
 }

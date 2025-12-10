@@ -2,7 +2,13 @@
 
 ## Environment Variables
 
-Create a `.env` file in the `AI/` directory with the following content:
+⚠️ **IMPORTANT SECURITY WARNING:**
+- **NEVER commit your API key to version control**
+- If your API key is leaked (e.g., committed to GitHub), Google will permanently disable it
+- Always use a `.env` file (which is in `.gitignore`) to store your API key
+- If you see "API key was reported as leaked" error, you MUST create a new key - the old one cannot be re-enabled
+
+Create a `.env` file in the `AI/` directory (copy from `.env.example`):
 
 ```
 GEMINI_API_KEY=your_actual_gemini_api_key_here

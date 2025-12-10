@@ -1,0 +1,156 @@
+<div class="settings-container">
+  <div class="admin-header">
+    <h2>Admin Settings</h2>
+    <p class="text-muted">Configure admin panel settings.</p>
+  </div>
+
+  @if(loading) {
+    <div class="text-center p-4">
+      <i class="fas fa-spinner fa-spin fa-2x"></i>
+    </div>
+  } @else {
+    <div class="admin-card">
+      <div class="card-body">
+        <form (ngSubmit)="saveSettings()">
+          <div class="settings-grid">
+            <!-- General Settings -->
+            <div class="settings-section">
+              <h5>General Settings</h5>
+              
+              <!-- AI Moderation Settings -->
+              <div class="ai-settings">
+                <h6><i class="fas fa-robot me-2"></i>AI-Assisted Moderation</h6>
+                <div class="mb-3">
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="aiModeration" 
+                      [(ngModel)]="settings.aiModerationEnabled" 
+                      name="aiModerationEnabled"
+                      (change)="onAiModerationChange()">
+                    <label class="form-check-label" for="aiModeration">
+                      Enable AI-assisted photo moderation
+                    </label>
+                  </div>
+                  <small class="text-muted">AI will pre-screen photos and flag potential issues for human review</small>
+                </div>
+                <div class="mb-3">
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="aiAutoApprove" 
+                      [(ngModel)]="settings.aiAutoApproveEnabled"
+                      name="aiAutoApproveEnabled"
+                      [disabled]="!settings.aiModerationEnabled"
+                      (change)="onAiAutoApproveChange()">
+                    <label class="form-check-label" for="aiAutoApprove">
+                      Auto-approve photos with high AI confidence
+                    </label>
+                  </div>
+                  <small class="text-muted">Photos with >95% AI confidence will be automatically approved</small>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">AI confidence threshold (%)</label>
+                  <input type="range" class="form-range" id="aiThreshold" 
+                    min="70" max="99" 
+                    [(ngModel)]="settings.aiConfidenceThreshold"
+                    name="aiConfidenceThreshold">
+                  <div class="d-flex justify-content-between">
+                    <small>70%</small>
+                    <small>{{ settings.aiConfidenceThreshold }}%</small>
+                    <small>99%</small>
+                  </div>
+                </div>
+              </div>
+              
+              <div class="mb-3">
+                <label class="form-label">Photo review time limit (hours)</label>
+                <input type="number" class="form-control" 
+                  [(ngModel)]="settings.photoReviewTimeLimitHours"
+                  name="photoReviewTimeLimitHours"
+                  min="1" max="72">
+                <small class="text-muted">Maximum time for manual review of flagged photos</small>
+              </div>
+              
+              <div class="mb-3">
+                <label class="form-label">Batch processing size</label>
+                <select class="form-select" 
+                  [(ngModel)]="settings.batchProcessingSize"
+                  name="batchProcessingSize">
+                  <option [value]="10">10 photos per batch</option>
+                  <option [value]="25">25 photos per batch</option>
+                  <option [value]="50">50 photos per batch</option>
+                  <option [value]="100">100 photos per batch</option>
+                </select>
+                <small class="text-muted">Number of photos processed together by AI</small>
+              </div>
+            </div>
+
+            <!-- Notification & System Settings -->
+            <div class="settings-section">
+              <h5>Notification Settings</h5>
+              <div class="mb-3">
+                <label class="form-label">Email notifications</label>
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="emailNotif" 
+                    [(ngModel)]="settings.emailNotificationsEnabled"
+                    name="emailNotificationsEnabled">
+                  <label class="form-check-label" for="emailNotif">
+                    Send email notifications for new reports
+                  </label>
+                </div>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Dashboard notifications</label>
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="dashboardNotif" 
+                    [(ngModel)]="settings.dashboardNotificationsEnabled"
+                    name="dashboardNotificationsEnabled">
+                  <label class="form-check-label" for="dashboardNotif">
+                    Show notifications on dashboard
+                  </label>
+                </div>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">AI moderation alerts</label>
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="aiAlerts" 
+                    [(ngModel)]="settings.aiAlertsEnabled"
+                    name="aiAlertsEnabled">
+                  <label class="form-check-label" for="aiAlerts">
+                    Notify when AI detects suspicious content
+                  </label>
+                </div>
+              </div>
+              
+              <h5 class="mt-4">System Settings</h5>
+              <div class="mb-3">
+                <label class="form-label">Data retention period (days)</label>
+                <input type="number" class="form-control" 
+                  [(ngModel)]="settings.dataRetentionDays"
+                  name="dataRetentionDays"
+                  min="30" max="365">
+                <small class="text-muted">How long to keep user data and reports</small>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Backup frequency</label>
+                <select class="form-select" 
+                  [(ngModel)]="settings.backupFrequency"
+                  name="backupFrequency">
+                  <option value="Daily">Daily</option>
+                  <option value="Weekly">Weekly</option>
+                  <option value="Monthly">Monthly</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="text-end mt-4">
+            <button type="submit" class="btn btn-primary" [disabled]="saving">
+              @if(saving) {
+                <i class="fas fa-spinner fa-spin me-2"></i>Saving...
+              } @else {
+                <i class="fas fa-save me-2"></i>Save Settings
+              }
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>

@@ -8,5 +8,6 @@ namespace API.Helpers
         public int MaxAge { get; set; } = 100;
         public string OrderBy { get; set; } = "lastActive";
         public string Goal { get; set; } // Relationship goal filter: "long-term", "short-term", "friends"
+        public string DiscoveryPreference { get; set; } // "balanced" or "recent"
     }
 }

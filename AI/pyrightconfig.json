@@ -4,12 +4,25 @@
   ],
   "exclude": [
     "**/__pycache__",
-    "**/node_modules"
+    "**/node_modules",
+    "venv"
   ],
   "reportMissingImports": "warning",
   "reportMissingModuleSource": "warning",
-  "pythonVersion": "3.10",
+  "pythonVersion": "3.12",
   "pythonPlatform": "Windows",
-  "typeCheckingMode": "basic"
+  "typeCheckingMode": "basic",
+  "venvPath": ".",
+  "venv": "venv",
+  "executionEnvironments": [
+    {
+      "root": ".",
+      "pythonVersion": "3.12",
+      "pythonPlatform": "Windows",
+      "extraPaths": [
+        "venv/Lib/site-packages"
+      ]
+    }
+  ]
 }
 

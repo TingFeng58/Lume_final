@@ -8,6 +8,7 @@ public interface IUnitOfWork
     IMessageRepository MessageRepository {get;}
     LikesRepository LikesRepository {get;}
     IPhotoRepository PhotoRepository {get;}
+    IReportRepository ReportRepository {get;}
     Task<bool> Complete();
     bool HasChanges();
 }

@@ -22,7 +22,7 @@ export class AppComponent implements OnInit{
     // Set current user synchronously before routing to prevent flickering
     this.setCurrentUser();
     
-    // Redirect to login if not authenticated, or members if authenticated
+    // Redirect to login if not authenticated, or appropriate page based on role
     if (isPlatformBrowser(this.platformId)) {
       const userString = localStorage.getItem("user");
       const url = this.router.url;
@@ -32,7 +32,13 @@ export class AppComponent implements OnInit{
         if (!userString) {
           this.router.navigateByUrl('/login');
         } else {
-          this.router.navigateByUrl('/members');
+          const user = JSON.parse(userString);
+          // Redirect admins to admin dashboard, regular users to members
+          if (user.roles && (user.roles.includes('Admin') || user.roles.includes('Moderator'))) {
+            this.router.navigateByUrl('/admin');
+          } else {
+            this.router.navigateByUrl('/members');
+          }
         }
       }
     }

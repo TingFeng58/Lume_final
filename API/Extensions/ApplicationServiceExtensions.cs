@@ -41,6 +41,9 @@ namespace API.Extensions
 
             services.AddScoped<IUnitOfWork, UnitOfWork>();
 
+            // Add email service
+            services.AddScoped<IEmailService, EmailService>();
+
             // Return the service collection to allow for method chaining
             return services;
         }

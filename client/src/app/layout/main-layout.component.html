@@ -18,12 +18,53 @@
                            title="Discover"
                            (click)="handleCompassClick()"
                            [class.active-icon]="showGoalSection || isActiveRoute('/members')"></i>
+                        <i class="fas fa-shield-alt icon-white" 
+                           title="Admin Panel"
+                           *appHasRole="['Admin', 'Moderator']"
+                           (click)="navigateToAdmin()"
+                           [class.active-icon]="isActiveRoute('/admin')"
+                           style="margin-left: 0.75rem; cursor: pointer;"></i>
                     </div>
                 </div>
 
 
-                <!-- Navigation Tabs - Side by Side - Hide on settings page -->
-                @if(!isSettingsPage) {
+                <!-- Goal-Driven Dating Section - Toggle via compass icon - Show only on members page -->
+                @if(!isSettingsPage && showGoalSection && isActiveRoute('/members')) {
+                    <div class="sidebar-content goal-section-container">
+                        <div class="goal-section">
+                            <h5 class="goal-title">GOAL-DRIVEN DATING</h5>
+                            <p class="goal-subtitle">Find people with similar relationship goals</p>
+                            <div class="goal-buttons">
+                                <button class="goal-btn goal-purple" 
+                                        [class.active]="selectedGoal === 'long-term'"
+                                        (click)="filterByGoal('long-term')">
+                                    <i class="fas fa-heart"></i>
+                                    <span>Long-term partner</span>
+                                </button>
+                                <button class="goal-btn goal-orange" 
+                                        [class.active]="selectedGoal === 'short-term'"
+                                        (click)="filterByGoal('short-term')">
+                                    <span>Short-term fun</span>
+                                </button>
+                                <button class="goal-btn goal-pink" 
+                                        [class.active]="selectedGoal === 'friends'"
+                                        (click)="filterByGoal('friends')">
+                                    <i class="fas fa-users"></i>
+                                    <span>New friends</span>
+                                </button>
+                                <button class="goal-btn goal-orange-verified" 
+                                        [class.active]="selectedGoal === 'verified'"
+                                        (click)="filterByGoal('verified')">
+                                    <i class="fas fa-check-circle"></i>
+                                    <span>Photo Verified</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <!-- Navigation Tabs and Recent Content - Hide on settings page and when goal section is shown on members page -->
+                @if(!isSettingsPage && !(isActiveRoute('/members') && showGoalSection)) {
                     <div class="sidebar-tabs-horizontal">
                         <button class="tab-btn" 
                                 [class.active]="activeTab === 'matches'"
@@ -38,41 +79,6 @@
                             <span>Messages</span>
                         </button>
                     </div>
-
-                    <!-- Goal-Driven Dating Section - Toggle via compass icon -->
-                    @if(showGoalSection) {
-                        <div class="sidebar-content goal-section-container">
-                            <div class="goal-section">
-                                <h5 class="goal-title">GOAL-DRIVEN DATING</h5>
-                                <p class="goal-subtitle">Find people with similar relationship goals</p>
-                                <div class="goal-buttons">
-                                    <button class="goal-btn goal-purple" 
-                                            [class.active]="selectedGoal === 'long-term'"
-                                            (click)="filterByGoal('long-term')">
-                                        <i class="fas fa-heart"></i>
-                                        <span>Long-term partner</span>
-                                    </button>
-                                    <button class="goal-btn goal-orange" 
-                                            [class.active]="selectedGoal === 'short-term'"
-                                            (click)="filterByGoal('short-term')">
-                                        <span>Short-term fun</span>
-                                    </button>
-                                    <button class="goal-btn goal-pink" 
-                                            [class.active]="selectedGoal === 'friends'"
-                                            (click)="filterByGoal('friends')">
-                                        <i class="fas fa-users"></i>
-                                        <span>New friends</span>
-                                    </button>
-                                    <button class="goal-btn goal-orange-verified" 
-                                            [class.active]="selectedGoal === 'verified'"
-                                            (click)="filterByGoal('verified')">
-                                        <i class="fas fa-check-circle"></i>
-                                        <span>Photo Verified</span>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    }
 
                     <!-- Recent Content - Show based on active tab -->
                     <div class="sidebar-content recent-content">
@@ -145,11 +151,36 @@
                         <div class="settings-section">
                             <h6 class="settings-title">ACCOUNT SETTINGS</h6>
                             <ul class="settings-list">
-                                <li><a href="#" class="settings-item"><span>Email</span> <span class="settings-value">Not set</span></a></li>
-                                <li><a href="#" class="settings-item"><span>Phone Number</span> <span class="settings-value">Not set</span></a></li>
-                                <li><a href="#" class="settings-item"><span>Connected Accounts</span> <i class="fas fa-chevron-right"></i></a></li>
+                                <li class="settings-item" style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 0;">
+                                    <span>Email</span>
+                                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                        <span class="settings-value">{{ userEmail || 'Not set' }}</span>
+                                        @if(userEmail && !emailVerified) {
+                                            <button class="btn btn-sm btn-primary" (click)="sendVerificationEmail()" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;">Verify</button>
+                                        }
+                                        @if(emailVerified) {
+                                            <i class="fas fa-check-circle" style="color: green;"></i>
+                                        }
+                                    </div>
+                                </li>
+                                <li class="settings-item" style="display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem 0;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                                        <span>Connected Accounts</span>
+                                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                            @if(googleConnected) {
+                                                <span class="settings-value" style="font-size: 0.875rem;">Google: {{ googleEmail }}</span>
+                                                <i class="fas fa-check-circle" style="color: green;"></i>
+                                            }
+                                        </div>
+                                    </div>
+                                    @if(!googleConnected) {
+                                        <div style="display: flex; justify-content: flex-end;">
+                                            <div id="google-signin-button"></div>
+                                        </div>
+                                    }
+                                </li>
                             </ul>
-                            <p class="settings-note">Verified Phone Number and Email help secure your account.</p>
+                            <p class="settings-note">Verified Email helps secure your account.</p>
                         </div>
 
                         <!-- Control Who You See -->
@@ -157,12 +188,16 @@
                             <h6 class="settings-title">CONTROL WHO YOU SEE</h6>
                             <div class="radio-group">
                                 <label class="radio-option">
-                                    <input type="radio" name="whoSee" value="balanced" checked>
+                                    <input type="radio" name="whoSee" value="balanced" 
+                                           [checked]="discoveryPreference === 'balanced'"
+                                           (change)="discoveryPreference = 'balanced'; updateDiscoveryPreference()">
                                     <span>Balanced Recommendations</span>
                                     <small>See the most relevant people to you (default)</small>
                                 </label>
                                 <label class="radio-option">
-                                    <input type="radio" name="whoSee" value="recent">
+                                    <input type="radio" name="whoSee" value="recent"
+                                           [checked]="discoveryPreference === 'recent'"
+                                           (change)="discoveryPreference = 'recent'; updateDiscoveryPreference()">
                                     <span>Recently Active</span>
                                     <small>See the most recently active people first</small>
                                 </label>
@@ -175,7 +210,9 @@
                             <div class="settings-control">
                                 <label>Enable Discovery</label>
                                 <div class="toggle-switch">
-                                    <input type="checkbox" id="enableDiscoverySettings" checked>
+                                    <input type="checkbox" id="enableDiscoverySettings" 
+                                           [(ngModel)]="enableDiscoverySettings"
+                                           (change)="updateEnableDiscovery()">
                                     <label for="enableDiscoverySettings" class="toggle-label"></label>
                                 </div>
                                 <p class="settings-note">When turned off, your profile will be hidden from the card stack and Discovery will be disabled. People you have already Liked may still see and match with you.</p>
@@ -194,12 +231,6 @@
                             <h6 class="settings-title">WEB PROFILE</h6>
                             <a href="#" class="settings-item"><span>Username</span> <span class="settings-value">Claim Yours</span> <i class="fas fa-chevron-right"></i></a>
                             <p class="settings-note">Create a username. Share your username. Have people all over the world match with you right on Tinder.</p>
-                        </div>
-
-                        <!-- Read Receipts -->
-                        <div class="settings-section">
-                            <h6 class="settings-title">READ RECEIPTS</h6>
-                            <a href="#" class="settings-item"><span>Manage Read Receipts</span> <i class="fas fa-chevron-right"></i></a>
                         </div>
 
                         <!-- Activity Status -->

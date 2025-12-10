@@ -31,6 +31,8 @@ if GEMINI_API_KEY and GEMINI_API_KEY != 'your_gemini_api_key_here':
         genai.configure(api_key=GEMINI_API_KEY)
         # Try to initialize the model
         model_to_try = GEMINI_MODEL
+        api_key_issue_detected = False
+        
         try:
             gemini_model = genai.GenerativeModel(model_to_try)
             # Test the model with a simple call to verify it works
@@ -38,29 +40,91 @@ if GEMINI_API_KEY and GEMINI_API_KEY != 'your_gemini_api_key_here':
             gemini_available = True
             print(f"✓ Gemini AI initialized successfully with model: {model_to_try}")
         except Exception as test_error:
-            print(f"Warning: Model {model_to_try} test failed: {test_error}")
-            # Try fallback models (newer versions first)
-            fallback_models = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-pro-latest']
-            gemini_model = None
-            gemini_available = False
-            for fallback_model in fallback_models:
-                if fallback_model == model_to_try:
-                    continue  # Skip the one we already tried
-                try:
-                    print(f"Trying fallback model: {fallback_model}")
-                    test_model = genai.GenerativeModel(fallback_model)
-                    test_response = test_model.generate_content("Hello")
-                    gemini_model = test_model
-                    gemini_available = True
-                    print(f"✓ Gemini AI initialized with fallback model: {fallback_model}")
-                    break
-                except Exception as fallback_error:
-                    print(f"Fallback model {fallback_model} also failed: {fallback_error}")
-                    continue
-            if not gemini_available:
-                print("Warning: All Gemini models failed. AI features will use fallback.")
+            error_str = str(test_error)
+            # Check if this is an API key issue (leaked, expired, invalid, etc.)
+            # Check for 400 (expired/invalid) or 403 (leaked/forbidden) errors related to API keys
+            is_api_key_error = (
+                ('400' in error_str or '403' in error_str or '401' in error_str) and 
+                ('API key' in error_str or 'expired' in error_str.lower() or 'leaked' in error_str.lower() or 'invalid' in error_str.lower() or 'unauthorized' in error_str.lower())
+            )
+            
+            if is_api_key_error:
+                api_key_issue_detected = True
+                print(f"❌ ERROR: API key issue detected: {test_error}")
+                
+                if 'expired' in error_str.lower():
+                    print("\n⚠️  Your Gemini API key has expired or is invalid.")
+                    print("   Please update your .env file with a valid API key.")
+                elif 'leaked' in error_str.lower():
+                    print("\n⚠️  Your Gemini API key has been reported as leaked.")
+                    print("   This means the key has been disabled by Google for security reasons.")
+                    print("   You must create a NEW API key (the old one cannot be re-enabled).")
+                else:
+                    print("\n⚠️  Your Gemini API key is invalid or has an issue.")
+                    print("   Please verify your API key is correct and active.")
+                
+                print("\n📝 To fix this:")
+                print("   1. Go to https://makersuite.google.com/app/apikey")
+                print("   2. Create or verify your API key")
+                print("   3. Update your .env file in the AI/ directory with the key:")
+                print("      GEMINI_API_KEY=your_api_key_here")
+                print("   4. Restart the Flask application")
+                print("\n   ⚠️  IMPORTANT: Never commit API keys to version control!")
+                print("   The application will continue without AI features until a valid key is provided.")
+            else:
+                print(f"Warning: Model {model_to_try} test failed: {test_error}")
+            
+            # Only try fallback models if it's not an API key issue
+            if not api_key_issue_detected:
+                # Try fallback models (newer versions first)
+                fallback_models = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-pro-latest']
+                gemini_model = None
+                gemini_available = False
+                for fallback_model in fallback_models:
+                    if fallback_model == model_to_try:
+                        continue  # Skip the one we already tried
+                    try:
+                        print(f"Trying fallback model: {fallback_model}")
+                        test_model = genai.GenerativeModel(fallback_model)
+                        test_response = test_model.generate_content("Hello")
+                        gemini_model = test_model
+                        gemini_available = True
+                        print(f"✓ Gemini AI initialized with fallback model: {fallback_model}")
+                        break
+                    except Exception as fallback_error:
+                        fallback_error_str = str(fallback_error)
+                        # Check if fallback also has API key issue (400, 403, or 401)
+                        is_fallback_api_key_error = (
+                            ('400' in fallback_error_str or '403' in fallback_error_str or '401' in fallback_error_str) and 
+                            ('API key' in fallback_error_str or 'expired' in fallback_error_str.lower() or 'leaked' in fallback_error_str.lower() or 'invalid' in fallback_error_str.lower() or 'unauthorized' in fallback_error_str.lower())
+                        )
+                        if is_fallback_api_key_error:
+                            api_key_issue_detected = True
+                            print(f"❌ Fallback model {fallback_model} also failed: {fallback_error}")
+                            print("   All models will fail with the same API key issue. Stopping fallback attempts.")
+                            break
+                        print(f"Fallback model {fallback_model} also failed: {fallback_error}")
+                        continue
+                
+                if not gemini_available and not api_key_issue_detected:
+                    print("Warning: All Gemini models failed. AI features will use fallback.")
+            else:
+                gemini_model = None
+                gemini_available = False
+                
     except Exception as e:
-        print(f"Warning: Failed to configure Gemini AI: {e}")
+        error_str = str(e)
+        is_config_api_key_error = (
+            ('400' in error_str or '403' in error_str or '401' in error_str) and 
+            ('API key' in error_str or 'expired' in error_str.lower() or 'leaked' in error_str.lower() or 'invalid' in error_str.lower() or 'unauthorized' in error_str.lower())
+        )
+        if is_config_api_key_error:
+            print(f"❌ ERROR: API key issue detected: {e}")
+            print("\n⚠️  Your Gemini API key has an issue (expired, leaked, or invalid).")
+            print("   Please create or verify your API key at https://makersuite.google.com/app/apikey")
+            print("   and update your .env file. Never commit API keys to version control!")
+        else:
+            print(f"Warning: Failed to configure Gemini AI: {e}")
         gemini_available = False
         gemini_model = None
 else:
@@ -642,6 +706,102 @@ def _parse_quick_reply_response(response_text):
                 suggestions.append(sentence)
     
     return suggestions[:5]  # Return max 5 suggestions
+
+
+@app.route('/api/ai/enhance-profile-text', methods=['POST'])
+def enhance_profile_text():
+    """
+    Enhance user's profile introduction text using Gemini AI
+    Makes the text more engaging, fixes grammar, and improves tone
+    """
+    global gemini_available, gemini_model
+    
+    try:
+        data = request.get_json()
+        
+        if not data:
+            return jsonify({'error': 'No JSON data provided'}), 400
+        
+        original_text = data.get('text', '')
+        
+        if not original_text or not original_text.strip():
+            return jsonify({
+                'error': 'No text provided',
+                'enhanced': ''
+            }), 400
+        
+        # If Gemini is not available, return original text
+        if not gemini_available or not gemini_model:
+            return jsonify({
+                'enhanced': original_text,
+                'source': 'fallback',
+                'message': 'AI enhancement unavailable, returning original text'
+            })
+        
+        # Create prompt for Gemini
+        prompt = f"""You are a helpful dating profile writing assistant. Enhance this dating profile introduction text to make it more engaging, authentic, and appealing while maintaining the user's original voice and meaning.
+
+Original text: "{original_text}"
+
+Please enhance this text by:
+1. Improving grammar and spelling
+2. Making it more engaging and interesting
+3. Maintaining authenticity and the user's voice
+4. Keeping it concise (under 500 characters)
+5. Making it more positive and appealing
+
+Return ONLY the enhanced text, without any explanations or additional commentary. Do not add quotes around the response."""
+
+        try:
+            # Generate enhanced text using Gemini
+            response = gemini_model.generate_content(prompt)
+            
+            # Check if response has text
+            if not response or not hasattr(response, 'text') or not response.text:
+                raise Exception("Empty response from Gemini")
+            
+            # Get enhanced text
+            enhanced_text = response.text.strip()
+            
+            # Remove quotes if Gemini added them
+            if enhanced_text.startswith('"') and enhanced_text.endswith('"'):
+                enhanced_text = enhanced_text[1:-1]
+            if enhanced_text.startswith("'") and enhanced_text.endswith("'"):
+                enhanced_text = enhanced_text[1:-1]
+            
+            # Ensure it doesn't exceed 500 characters
+            if len(enhanced_text) > 500:
+                enhanced_text = enhanced_text[:500].rsplit(' ', 1)[0] + '...'
+            
+            return jsonify({
+                'enhanced': enhanced_text,
+                'source': 'gemini',
+                'original': original_text
+            })
+            
+        except Exception as e:
+            error_msg = str(e)
+            print(f"Gemini API error: {error_msg}")
+            
+            # Check if it's a model not found error
+            if '404' in error_msg or 'not found' in error_msg.lower() or 'not supported' in error_msg.lower():
+                print(f"Model {GEMINI_MODEL} is not available. Disabling Gemini and using fallback.")
+                gemini_available = False
+                gemini_model = None
+            
+            # Fallback to original text
+            return jsonify({
+                'enhanced': original_text,
+                'source': 'fallback',
+                'error': error_msg
+            })
+        
+    except Exception as e:
+        return jsonify({
+            'error': 'Internal server error',
+            'details': str(e),
+            'enhanced': data.get('text', '') if 'data' in locals() else ''
+        }), 500
 
 
 def _generate_fallback_quick_replies(messages, last_message, current_message):

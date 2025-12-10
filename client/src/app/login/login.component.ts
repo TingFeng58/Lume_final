@@ -23,18 +23,27 @@ export class LoginComponent implements OnInit {
   private toastr: ToastrService = inject(ToastrService);
 
   ngOnInit(): void {
-    // If user is already logged in, redirect to members
+    // If user is already logged in, redirect based on role
     this.accountService.currentUser$.pipe(take(1)).subscribe(user => {
       if (user) {
-        this.router.navigateByUrl('/members');
+        if (user.roles?.includes('Admin') || user.roles?.includes('Moderator')) {
+          this.router.navigateByUrl('/admin');
+        } else {
+          this.router.navigateByUrl('/members');
+        }
       }
     });
   }
 
   login() {
     this.accountService.login(this.model).subscribe({
-      next: () => {
-        this.router.navigateByUrl('/members');
+      next: (user) => {
+        // Redirect based on user role
+        if (user?.roles?.includes('Admin') || user?.roles?.includes('Moderator')) {
+          this.router.navigateByUrl('/admin');
+        } else {
+          this.router.navigateByUrl('/members');
+        }
         this.model = {};
       },
       error: error => {

@@ -1,15 +1,3 @@
-<h2 style="margin-top: 150px">Admin Panel</h2>
-<div class="tab-panel">
-    <tabset class="member-tabset">
-        <tab heading="User management" *appHasRole="['Admin']">
-            <div class="container">
-                <app-user-management></app-user-management>
-            </div>
-        </tab>
-        <tab heading="Photo management" *appHasRole="['Admin', 'Moderator']">
-            <div class="container">
-                <app-photo-management></app-photo-management>
-            </div>
-        </tab>
-    </tabset>
+<div class="admin-panel-content">
+  <app-dashboard></app-dashboard>
 </div>

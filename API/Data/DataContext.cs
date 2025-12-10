@@ -17,7 +17,8 @@ public class DataContext : IdentityDbContext<AppUser, AppRole, int,
     public DbSet<Message> Messages { get; set; }
     public DbSet<Group> Groups { get; set; }
     public DbSet<Connection> Connections { get; set; }
-    public DbSet<Photo> Photos { get; set; }
+        public DbSet<Photo> Photos { get; set; }
+        public DbSet<Report> Reports { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -62,5 +63,23 @@ public class DataContext : IdentityDbContext<AppUser, AppRole, int,
         
         builder.Entity<Photo>()
             .HasQueryFilter(p => p.IsApproved);
+
+        builder.Entity<Report>()
+            .HasOne(r => r.Reporter)
+            .WithMany(u => u.ReportsMade)
+            .HasForeignKey(r => r.ReporterId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<Report>()
+            .HasOne(r => r.ReportedUser)
+            .WithMany(u => u.ReportsReceived)
+            .HasForeignKey(r => r.ReportedUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<Report>()
+            .HasOne(r => r.ResolvedBy)
+            .WithMany(u => u.ReportsResolved)
+            .HasForeignKey(r => r.ResolvedById)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

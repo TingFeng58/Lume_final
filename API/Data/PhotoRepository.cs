@@ -16,11 +16,15 @@ public class PhotoRepository(DataContext context) : IPhotoRepository
         return await context.Photos
                 .IgnoreQueryFilters()
                 .Where(p => p.IsApproved == false)
+                .Include(p => p.AppUser)
+                .ThenInclude(u => u.Photos)
                 .Select(u => new PhotoForApprovalDto
                 {
                     Id = u.Id,
                     Username = u.AppUser.UserName,
+                    UserId = u.AppUserId,
                     Url = u.Url,
+                    UserPhotoUrl = u.AppUser.Photos.Where(p => p.IsMain && p.IsApproved).Select(p => p.Url).FirstOrDefault(),
                     IsApproved = u.IsApproved
                 }).ToListAsync();
     }

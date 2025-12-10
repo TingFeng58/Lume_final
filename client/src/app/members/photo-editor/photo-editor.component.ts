@@ -64,25 +64,26 @@ export class PhotoEditorComponent implements OnInit{
     if(!this.member) return;
     
     // Prevent deleting if it's the only photo (minimum 1 photo required)
-    if(this.member.photos.length === 1) {
+    if(this.member.photos.length <= 1) {
       return;
     }
     
-    // Prevent deleting main photo if it's the only one
     const photo = this.member.photos.find(p => p.id === photoId);
-    if(photo?.isMain && this.member.photos.length === 1) {
-      return;
-    }
+    if(!photo) return;
     
     this.memberService.deletePhoto(photoId).subscribe({
       next: () => {
         if(this.member){
+          const wasMain = photo.isMain;
           this.member.photos = this.member.photos.filter(x => x.id !== photoId);
           // If deleted photo was main, set first remaining photo as main
-          if(photo?.isMain && this.member.photos.length > 0) {
+          if(wasMain && this.member.photos.length > 0) {
             this.setMainPhoto(this.member.photos[0]);
           }
         }
+      },
+      error: (error) => {
+        console.error('Error deleting photo:', error);
       }
     })
   }
@@ -176,19 +177,54 @@ export class PhotoEditorComponent implements OnInit{
 
     this.uploader.onSuccessItem = (item, response, status, headers) => {
       if(response) {
-        const photo = JSON.parse(response);
-        if(this.member) {
-          if(!this.member.photos) {
-            this.member.photos = [];
+        try {
+          // Check if response is valid JSON before parsing
+          let photo;
+          if (typeof response === 'string') {
+            // Check if response starts with error text
+            if (response.trim().startsWith('Failed to') || response.trim().startsWith('Error')) {
+              console.error('Upload error:', response);
+              return;
+            }
+            photo = JSON.parse(response);
+          } else {
+            photo = response;
           }
-          this.member.photos.push(photo);
           
-          // If this is the first photo, set it as main
-          if(this.member.photos.length === 1) {
-            this.setMainPhoto(photo);
+          if(this.member) {
+            if(!this.member.photos) {
+              this.member.photos = [];
+            }
+            this.member.photos.push(photo);
+            
+            // If this is the first photo, set it as main
+            if(this.member.photos.length === 1) {
+              this.setMainPhoto(photo);
+            }
           }
+        } catch (error) {
+          console.error('Error parsing photo upload response:', error);
+          console.error('Response:', response);
         }
       }
+    }
+
+    this.uploader.onErrorItem = (item, response, status, headers) => {
+      console.error('Photo upload error:', response);
+      // Try to parse error message if it's JSON
+      let errorMessage = 'Failed to upload photo';
+      try {
+        if (typeof response === 'string') {
+          const errorObj = JSON.parse(response);
+          errorMessage = errorObj.message || errorObj.error || errorMessage;
+        }
+      } catch (e) {
+        // If not JSON, use the response as-is or default message
+        if (typeof response === 'string' && response.trim()) {
+          errorMessage = response;
+        }
+      }
+      console.error('Upload error:', errorMessage);
     }
   }
 }

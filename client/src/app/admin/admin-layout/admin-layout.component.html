@@ -1,0 +1,87 @@
+<div class="admin-layout-container">
+  <!-- Top Navigation Bar -->
+  <nav class="admin-navbar navbar navbar-expand-lg navbar-dark fixed-top">
+    <div class="container">
+      <a class="navbar-brand" href="#">
+        <i class="fas fa-dove me-2"></i>Lumé Admin
+      </a>
+      <div class="navbar-nav ms-auto">
+        <div class="dropdown" [class.show]="showDropdown">
+          <a class="nav-link dropdown-toggle" href="#" role="button" (click)="toggleDropdown($event)">
+            <i class="fas fa-user-shield me-1"></i>{{ currentUser?.username || 'Admin' }}
+          </a>
+          <ul class="dropdown-menu dropdown-menu-end" [class.show]="showDropdown">
+            <li><a class="dropdown-item" (click)="logout()" style="cursor: pointer;">
+              <i class="fas fa-sign-out-alt me-2"></i>Logout
+            </a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content with Sidebar -->
+  <div class="container-fluid admin-main-content">
+    <div class="row">
+      <!-- Sidebar -->
+      <div class="col-lg-3">
+        <div class="admin-sidebar">
+          <div class="sidebar-header">
+            <h5><i class="fas fa-tachometer-alt me-2"></i>Admin Panel</h5>
+          </div>
+          <ul class="nav flex-column">
+            <li class="nav-item">
+              <a class="nav-link" 
+                 [class.active]="isActiveRoute('/admin') && currentRoute === '/admin'"
+                 routerLink="/admin" 
+                 routerLinkActive="active"
+                 [routerLinkActiveOptions]="{exact: true}">
+                <i class="fas fa-chart-line me-2"></i>Dashboard
+              </a>
+            </li>
+            <li class="nav-item" *appHasRole="['Admin']">
+              <a class="nav-link" 
+                 [class.active]="isActiveRoute('/admin/users')"
+                 routerLink="/admin/users" 
+                 routerLinkActive="active">
+                <i class="fas fa-users me-2"></i>User Management
+              </a>
+            </li>
+            <li class="nav-item" *appHasRole="['Admin', 'Moderator']">
+              <a class="nav-link" 
+                 [class.active]="isActiveRoute('/admin/photos')"
+                 routerLink="/admin/photos" 
+                 routerLinkActive="active">
+                <i class="fas fa-images me-2"></i>Photo Moderation
+              </a>
+            </li>
+            <li class="nav-item" *appHasRole="['Admin']">
+              <a class="nav-link" 
+                 [class.active]="isActiveRoute('/admin/reports')"
+                 routerLink="/admin/reports" 
+                 routerLinkActive="active">
+                <i class="fas fa-flag me-2"></i>Reports
+              </a>
+            </li>
+            <li class="nav-item" *appHasRole="['Admin']">
+              <a class="nav-link" 
+                 [class.active]="isActiveRoute('/admin/settings')"
+                 routerLink="/admin/settings" 
+                 routerLinkActive="active">
+                <i class="fas fa-cog me-2"></i>Settings
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Main Content Area -->
+      <div class="col-lg-9">
+        <div class="admin-content">
+          <router-outlet></router-outlet>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+

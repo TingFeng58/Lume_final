@@ -48,4 +48,5 @@ export interface Member {
     emailConfirmed?: boolean
     googleId?: string
     googleEmail?: string
+    isVerified?: boolean
   }

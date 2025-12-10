@@ -26,7 +26,10 @@ namespace API.Helpers
                 .ForMember(dest => dest.Prompts,
                         opt => opt.MapFrom(src => DeserializeJsonList<PromptDto>(src.PromptsJson)))
                 .ForMember(dest => dest.SpotifyArtists,
-                        opt => opt.MapFrom(src => DeserializeJsonList<string>(src.SpotifyArtistsJson)));
+                        opt => opt.MapFrom(src => DeserializeJsonList<string>(src.SpotifyArtistsJson)))
+                // Explicitly map IsVerified to ensure it's included
+                .ForMember(dest => dest.IsVerified,
+                        opt => opt.MapFrom(src => src.IsVerified));
 
             // Create a simple mapping between the Photo class and the PhotoDto class, where all matching properties will be mapped automatically
             CreateMap<Photo, PhotoDto>();

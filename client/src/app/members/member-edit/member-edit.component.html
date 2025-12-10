@@ -349,7 +349,12 @@
                     <div class="preview-card">
                         <img [src]="member.photoUrl || './assets/user.png'" [alt]="member.knownAs" class="preview-photo">
                         <div class="preview-info">
-                            <h3 class="preview-name">{{member.knownAs}}{{member.age ? ', ' + member.age : ''}}</h3>
+                            <h3 class="preview-name">
+                                {{member.knownAs}}{{member.age ? ', ' + member.age : ''}}
+                                @if(member.isVerified === true) {
+                                    <i class="fas fa-check-circle preview-verified-badge" title="Verified User"></i>
+                                }
+                            </h3>
                             @if(member.city) {
                                 <p class="preview-location"><i class="fas fa-map-marker-alt"></i> {{member.city}}{{member.country ? ', ' + member.country : ''}}</p>
                             }

@@ -13,7 +13,9 @@ export class CustomRouteReuseStrategy implements RouteReuseStrategy{
         return null;
     }
     shouldReuseRoute(future: ActivatedRouteSnapshot, curr: ActivatedRouteSnapshot): boolean {
-        return false;
+        // Reuse the route if the route config is the same (only query params changed)
+        // This prevents component re-initialization when just filtering
+        return future.routeConfig === curr.routeConfig;
     }
     
 }

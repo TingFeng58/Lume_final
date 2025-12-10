@@ -28,9 +28,12 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
   currentUser: User | null = null;
   likesCount = 0;
   selectedGoal: string | null = null;
+  selectedInterests: string[] = [];
   currentRoute = '';
   showGoalSection = false;
   activeTab: 'matches' | 'messages' = 'matches';
+  private isFiltering = false; // Flag to track filter operations
+  private savedScrollPosition = 0; // Saved scroll position during filtering
   recentMatches: Member[] = [];
   recentMessages: Message[] = [];
   isSettingsPage = false;
@@ -118,6 +121,51 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       setTimeout(() => {
         this.initializeGoogleSignIn();
       }, 500);
+    }
+
+    // Read goal from query params on init and when they change
+    this.route.queryParams.subscribe(params => {
+      if (params['goal']) {
+        this.selectedGoal = params['goal'];
+        // Keep the filter section visible when a goal filter is active
+        if (this.isActiveRoute('/members')) {
+          this.showGoalSection = true;
+        }
+      } else {
+        this.selectedGoal = null;
+      }
+      
+      if (params['interests']) {
+        this.selectedInterests = params['interests'].split(',').filter((i: string) => i.trim() !== '');
+        // Keep the filter section visible when interest filters are active
+        if (this.isActiveRoute('/members')) {
+          this.showGoalSection = true;
+        }
+      }
+      
+      // Clear interests when goal is selected (mutually exclusive)
+      if (this.selectedGoal) {
+        this.selectedInterests = [];
+      }
+    });
+
+    // Prevent scroll reset during filtering operations
+    const sidebarElement = document.querySelector('.sidebar-column');
+    if (sidebarElement) {
+      let lastScrollTop = sidebarElement.scrollTop;
+      sidebarElement.addEventListener('scroll', () => {
+        // If we're filtering and scroll position changed unexpectedly, restore it
+        if (this.isFiltering && this.savedScrollPosition > 0) {
+          const currentScroll = sidebarElement.scrollTop;
+          // If scroll jumped to top or very different position, restore
+          if (Math.abs(currentScroll - this.savedScrollPosition) > 100) {
+            setTimeout(() => {
+              sidebarElement.scrollTop = this.savedScrollPosition;
+            }, 0);
+          }
+        }
+        lastScrollTop = sidebarElement.scrollTop;
+      });
     }
   }
   
@@ -398,10 +446,119 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
     });
   }
 
-  filterByGoal(goal: string) {
+  filterByGoal(goal: string, event?: Event) {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    
+    // Set filtering flag and save scroll position
+    this.isFiltering = true;
+    const sidebarElement = document.querySelector('.sidebar-column') as HTMLElement;
+    this.savedScrollPosition = sidebarElement ? sidebarElement.scrollTop : 0;
+    
     this.selectedGoal = this.selectedGoal === goal ? null : goal;
     // Navigate to discover page with goal filter
-    this.router.navigate(['/members'], { queryParams: { goal: this.selectedGoal } });
+    this.updateMembersQueryParams();
+    
+    // Restore scroll position aggressively
+    this.restoreScrollPosition();
+  }
+
+  filterByInterest(interest: string, event?: Event) {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    // Disable interest filtering when a goal is selected
+    if (this.selectedGoal) {
+      return;
+    }
+    
+    // Set filtering flag and save scroll position
+    this.isFiltering = true;
+    const sidebarElement = document.querySelector('.sidebar-column') as HTMLElement;
+    this.savedScrollPosition = sidebarElement ? sidebarElement.scrollTop : 0;
+    
+    const index = this.selectedInterests.indexOf(interest);
+    if (index > -1) {
+      this.selectedInterests.splice(index, 1);
+    } else {
+      this.selectedInterests.push(interest);
+    }
+    this.updateMembersQueryParams();
+    
+    // Restore scroll position aggressively
+    this.restoreScrollPosition();
+  }
+
+  private restoreScrollPosition() {
+    const sidebarElement = document.querySelector('.sidebar-column') as HTMLElement;
+    if (!sidebarElement || this.savedScrollPosition === 0) {
+      this.isFiltering = false;
+      return;
+    }
+
+    // Multiple restoration attempts to ensure it sticks
+    const restore = () => {
+      if (sidebarElement && this.isFiltering) {
+        sidebarElement.scrollTop = this.savedScrollPosition;
+      }
+    };
+
+    // Immediate restore
+    setTimeout(restore, 0);
+    
+    // Restore after navigation
+    setTimeout(restore, 50);
+    
+    // Restore after all async operations
+    setTimeout(() => {
+      restore();
+      this.isFiltering = false;
+    }, 300);
+    
+    // Final safety restore
+    setTimeout(() => {
+      if (sidebarElement) {
+        sidebarElement.scrollTop = this.savedScrollPosition;
+      }
+    }, 500);
+  }
+
+  isInterestSelected(interest: string): boolean {
+    return this.selectedInterests.includes(interest);
+  }
+
+  private updateMembersQueryParams() {
+    const queryParams: any = {};
+    if (this.selectedGoal) {
+      queryParams.goal = this.selectedGoal;
+      // Clear interests when goal is selected (mutually exclusive)
+      this.selectedInterests = [];
+    } else if (this.selectedInterests.length > 0) {
+      // Only include interests if no goal is selected
+      queryParams.interests = this.selectedInterests.join(',');
+    }
+    
+    // Check if we're already on the members route
+    const isOnMembersRoute = this.router.url.startsWith('/members');
+    
+    // If already on members route, use replaceUrl to avoid adding to history
+    // This helps prevent scroll reset
+    if (isOnMembersRoute) {
+      // Use navigateByUrl with replaceUrl to update query params without full navigation
+      const url = this.router.createUrlTree(['/members'], { queryParams });
+      this.router.navigateByUrl(url, { 
+        replaceUrl: true
+      });
+    } else {
+      // Navigate with query params
+      this.router.navigate(['/members'], { 
+        queryParams,
+        queryParamsHandling: 'merge'
+      });
+    }
   }
 
   navigateToMatches() {
@@ -422,7 +579,18 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       }, 100);
     } else {
       // Toggle goal section if already on members page
+      const wasShowing = this.showGoalSection;
       this.showGoalSection = !this.showGoalSection;
+      
+      // If closing the filter section, scroll sidebar to top to show matches/messages
+      if (wasShowing && !this.showGoalSection) {
+        setTimeout(() => {
+          const sidebarElement = document.querySelector('.sidebar-column') as HTMLElement;
+          if (sidebarElement) {
+            sidebarElement.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        }, 100);
+      }
     }
   }
 
@@ -578,4 +746,5 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
     this.router.navigateByUrl('/admin');
   }
 }
+
 

@@ -80,6 +80,15 @@ export class MemberListComponent implements OnInit, OnDestroy {
         if (this.profileExpanded) {
           this.profileExpanded = false;
         }
+        if (this.showProfileModal) {
+          this.closeProfileModal();
+        }
+        break;
+      case ' ':
+        event.preventDefault();
+        if (this.currentMember && this.getTotalPhotos() > 1) {
+          this.nextPhoto();
+        }
         break;
       case 'z':
         if (event.ctrlKey || event.metaKey) {
@@ -104,12 +113,17 @@ export class MemberListComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    // Read goal query parameter
+    // Read goal and interests query parameters
     this.route.queryParams.subscribe(params => {
       if(params['goal']) {
         this.userParams!.goal = params['goal'];
       } else {
         this.userParams!.goal = undefined;
+      }
+      if(params['interests']) {
+        this.userParams!.interests = params['interests'].split(',').filter((i: string) => i.trim() !== '');
+      } else {
+        this.userParams!.interests = undefined;
       }
       this.loadMembers();
     });
@@ -153,6 +167,13 @@ export class MemberListComponent implements OnInit, OnDestroy {
               this.currentMember = undefined;
             }
           }
+        },
+        error: (err) => {
+          console.error('Error loading members:', err);
+          // Don't show error toast here - let error interceptor handle it
+          // But ensure currentMember is cleared on error
+          this.currentMember = undefined;
+          this.members = [];
         }
       })
     }

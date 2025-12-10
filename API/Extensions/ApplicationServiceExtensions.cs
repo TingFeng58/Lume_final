@@ -44,6 +44,9 @@ namespace API.Extensions
             // Add email service
             services.AddScoped<IEmailService, EmailService>();
 
+            // Add matchmaking service for K-Means clustering
+            services.AddScoped<IMatchmakingService, MatchmakingService>();
+
             // Return the service collection to allow for method chaining
             return services;
         }

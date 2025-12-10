@@ -34,13 +34,18 @@
                                     <span class="status-text">Recently Active</span>
                                 </div>
                                 <div class="card-info">
-                                    <h2 class="card-name">{{ currentMember.knownAs.toUpperCase() }}, {{ currentMember.age }}</h2>
+                                    <h2 class="card-name">
+                                        {{ currentMember.knownAs.toUpperCase() }}, {{ currentMember.age }}
+                                        @if(currentMember.isVerified === true) {
+                                            <i class="fas fa-check-circle verified-badge" title="Verified User"></i>
+                                        }
+                                    </h2>
                                     
                                     @if(getDetailsForPhoto(); as details) {
                                         <!-- Photo 0: Location -->
                                         @if(details.section === 'location') {
-                                            <div class="section-label"><i class="fas fa-map-marker-alt"></i> Location</div>
                                             <div class="card-location">
+                                                <i class="fas fa-map-marker-alt"></i>
                                                 <span>{{ details.distance || 'Location not specified' }}</span>
                                             </div>
                                         }
@@ -263,12 +268,24 @@
                         <p>Press <kbd>←</kbd> or click ✕ to pass</p>
                     </div>
                     <div class="tip-item">
+                        <i class="fas fa-redo tip-icon"></i>
+                        <p>Press <kbd>Ctrl+Z</kbd> or click ↻ to undo last swipe</p>
+                    </div>
+                    <div class="tip-item">
                         <i class="fas fa-chevron-up tip-icon"></i>
-                        <p>Click <i class="fas fa-chevron-up"></i> to view full profile</p>
+                        <p>Press <kbd>↑</kbd> or click <i class="fas fa-chevron-up"></i> to view full profile</p>
+                    </div>
+                    <div class="tip-item">
+                        <i class="fas fa-chevron-down tip-icon"></i>
+                        <p>Press <kbd>↓</kbd> to close profile</p>
                     </div>
                     <div class="tip-item">
                         <i class="fas fa-paper-plane tip-icon"></i>
                         <p>Send a message to start chatting</p>
+                    </div>
+                    <div class="tip-item">
+                        <i class="fas fa-image tip-icon"></i>
+                        <p>Press <kbd>Spacebar</kbd> to view next photo</p>
                     </div>
                 </div>
             </div>

@@ -770,6 +770,15 @@
   font-weight: 700;
   color: var(--dark-color);
   margin-bottom: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.preview-verified-badge {
+  color: #4f8cff;
+  font-size: 1.2rem;
+  flex-shrink: 0;
 }
 
 .preview-location {

@@ -103,9 +103,22 @@ export class ListsComponent implements OnInit{
   }
 
   openProfile(member: Member) {
-    this.selectedMember = member;
-    this.showProfileModal = true;
-    this.checkLikeStatus(member);
+    if (!member || !member.userName) return;
+    
+    // Fetch full member details
+    this.memberService.getMember(member.userName).subscribe({
+      next: (fullMember) => {
+        if (fullMember) {
+          this.selectedMember = fullMember;
+          this.showProfileModal = true;
+          this.checkLikeStatus(fullMember);
+        }
+      },
+      error: (err) => {
+        console.error('Error loading member for profile:', err);
+        this.toastr.error('Failed to load profile');
+      }
+    });
   }
 
   checkLikeStatus(member: Member) {

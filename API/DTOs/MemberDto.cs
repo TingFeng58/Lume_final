@@ -48,5 +48,6 @@ namespace API.DTOs
         public bool EmailConfirmed { get; set; }
         public string GoogleId { get; set; }
         public string GoogleEmail { get; set; }
+        public bool IsVerified { get; set; }
     }
 }

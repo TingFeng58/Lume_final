@@ -37,28 +37,102 @@
                             <div class="goal-buttons">
                                 <button class="goal-btn goal-purple" 
                                         [class.active]="selectedGoal === 'long-term'"
-                                        (click)="filterByGoal('long-term')">
+                                        [class.disabled]="selectedGoal !== null && selectedGoal !== 'long-term'"
+                                        [disabled]="selectedGoal !== null && selectedGoal !== 'long-term'"
+                                        (click)="filterByGoal('long-term', $event)">
                                     <i class="fas fa-heart"></i>
                                     <span>Long-term partner</span>
                                 </button>
                                 <button class="goal-btn goal-orange" 
                                         [class.active]="selectedGoal === 'short-term'"
-                                        (click)="filterByGoal('short-term')">
+                                        [class.disabled]="selectedGoal !== null && selectedGoal !== 'short-term'"
+                                        [disabled]="selectedGoal !== null && selectedGoal !== 'short-term'"
+                                        (click)="filterByGoal('short-term', $event)">
                                     <span>Short-term fun</span>
                                 </button>
                                 <button class="goal-btn goal-pink" 
                                         [class.active]="selectedGoal === 'friends'"
-                                        (click)="filterByGoal('friends')">
+                                        [class.disabled]="selectedGoal !== null && selectedGoal !== 'friends'"
+                                        [disabled]="selectedGoal !== null && selectedGoal !== 'friends'"
+                                        (click)="filterByGoal('friends', $event)">
                                     <i class="fas fa-users"></i>
                                     <span>New friends</span>
                                 </button>
                                 <button class="goal-btn goal-orange-verified" 
                                         [class.active]="selectedGoal === 'verified'"
-                                        (click)="filterByGoal('verified')">
+                                        [class.disabled]="selectedGoal !== null && selectedGoal !== 'verified'"
+                                        [disabled]="selectedGoal !== null && selectedGoal !== 'verified'"
+                                        (click)="filterByGoal('verified', $event)">
                                     <i class="fas fa-check-circle"></i>
                                     <span>Photo Verified</span>
                                 </button>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Shared Interests or Hobbies Section - Show below goal-driven dating section -->
+                    <div class="sidebar-content interests-section-container">
+                        <div class="interests-section">
+                            <h5 class="interests-title">SHARED INTERESTS OR HOBBIES</h5>
+                            <p class="interests-subtitle">Find people with similar interests</p>
+                                <div class="interests-buttons">
+                                    <button class="interest-btn interest-travel" 
+                                            [class.active]="isInterestSelected('Travel')"
+                                            [class.disabled]="selectedGoal !== null"
+                                            [disabled]="selectedGoal !== null"
+                                            (click)="filterByInterest('Travel', $event)">
+                                        <i class="fas fa-plane"></i>
+                                        <span>Travel</span>
+                                    </button>
+                                    <button class="interest-btn interest-sporty" 
+                                            [class.active]="isInterestSelected('Sporty')"
+                                            [class.disabled]="selectedGoal !== null"
+                                            [disabled]="selectedGoal !== null"
+                                            (click)="filterByInterest('Sporty', $event)">
+                                        <i class="fas fa-running"></i>
+                                        <span>Sporty</span>
+                                    </button>
+                                    <button class="interest-btn interest-date-night" 
+                                            [class.active]="isInterestSelected('Date Night')"
+                                            [class.disabled]="selectedGoal !== null"
+                                            [disabled]="selectedGoal !== null"
+                                            (click)="filterByInterest('Date Night', $event)">
+                                        <i class="fas fa-moon"></i>
+                                        <span>Date Night</span>
+                                    </button>
+                                    <button class="interest-btn interest-foodies" 
+                                            [class.active]="isInterestSelected('Foodies')"
+                                            [class.disabled]="selectedGoal !== null"
+                                            [disabled]="selectedGoal !== null"
+                                            (click)="filterByInterest('Foodies', $event)">
+                                        <i class="fas fa-utensils"></i>
+                                        <span>Foodies</span>
+                                    </button>
+                                    <button class="interest-btn interest-music" 
+                                            [class.active]="isInterestSelected('Music Lovers')"
+                                            [class.disabled]="selectedGoal !== null"
+                                            [disabled]="selectedGoal !== null"
+                                            (click)="filterByInterest('Music Lovers', $event)">
+                                        <i class="fas fa-music"></i>
+                                        <span>Music Lovers</span>
+                                    </button>
+                                    <button class="interest-btn interest-gamers" 
+                                            [class.active]="isInterestSelected('Gamers')"
+                                            [class.disabled]="selectedGoal !== null"
+                                            [disabled]="selectedGoal !== null"
+                                            (click)="filterByInterest('Gamers', $event)">
+                                        <i class="fas fa-gamepad"></i>
+                                        <span>Gamers</span>
+                                    </button>
+                                    <button class="interest-btn interest-pet" 
+                                            [class.active]="isInterestSelected('Pet Lover')"
+                                            [class.disabled]="selectedGoal !== null"
+                                            [disabled]="selectedGoal !== null"
+                                            (click)="filterByInterest('Pet Lover', $event)">
+                                        <i class="fas fa-paw"></i>
+                                        <span>Pet Lover</span>
+                                    </button>
+                                </div>
                         </div>
                     </div>
                 }
@@ -113,8 +187,9 @@
                                         <p class="recent-empty">No recent matches</p>
                                     }
                                 </div>
-                            </div>
-                        }
+                    </div>
+                }
+
 
                         @if(activeTab === 'messages') {
                             <div class="recent-messages">

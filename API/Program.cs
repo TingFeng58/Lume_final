@@ -2,6 +2,7 @@ using API;
 using API.Data;
 using API.Entities;
 using API.Extensions;
+using API.Interfaces;
 using API.Middleware;
 using API.SignalR;
 using Microsoft.AspNetCore.Identity;
@@ -122,6 +123,45 @@ try
     
     await context.Database.ExecuteSqlRawAsync("DELETE FROM [Connections]");
     await Seed.SeedUsers(userManager, roleManager);
+    
+    // Initialize matchmaking model
+    try
+    {
+        var matchmakingService = services.GetRequiredService<IMatchmakingService>();
+        var matchmakingLogger = services.GetRequiredService<ILogger<Program>>();
+        
+        // Try to load existing model
+        var modelPath = Path.Combine(Directory.GetCurrentDirectory(), "Models", "matchmaking-model.zip");
+        var modelLoaded = await matchmakingService.LoadModelAsync(modelPath);
+        
+        if (!modelLoaded)
+        {
+            matchmakingLogger.LogInformation("No existing model found. Training new model...");
+            // Train model if we have enough users (at least 10)
+            var userCount = await context.Users
+                .Where(u => u.EnableDiscovery && u.Status == UserStatus.Active)
+                .CountAsync();
+            
+            if (userCount >= 10)
+            {
+                await matchmakingService.TrainModelAsync();
+                matchmakingLogger.LogInformation("Matchmaking model trained successfully.");
+            }
+            else
+            {
+                matchmakingLogger.LogInformation($"Not enough users for training ({userCount}). Need at least 10 users.");
+            }
+        }
+        else
+        {
+            matchmakingLogger.LogInformation("Matchmaking model loaded successfully.");
+        }
+    }
+    catch (Exception ex)
+    {
+        var matchmakingLogger = services.GetRequiredService<ILogger<Program>>();
+        matchmakingLogger.LogWarning(ex, "Error initializing matchmaking model. Continuing without ML-based matching.");
+    }
 }
 catch (Exception ex)
 {

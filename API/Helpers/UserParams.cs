@@ -9,5 +9,6 @@ namespace API.Helpers
         public string OrderBy { get; set; } = "lastActive";
         public string Goal { get; set; } // Relationship goal filter: "long-term", "short-term", "friends"
         public string DiscoveryPreference { get; set; } // "balanced" or "recent"
+        public List<string> Interests { get; set; } = new List<string>(); // Shared interests or hobbies filter
     }
 }

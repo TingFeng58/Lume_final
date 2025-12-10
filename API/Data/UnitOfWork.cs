@@ -7,14 +7,16 @@ namespace API.Data
     {
         private readonly DataContext _context;
         private readonly IMapper _mapper;
+        private readonly IMatchmakingService _matchmakingService;
 
-        public UnitOfWork(DataContext context, IMapper mapper)
+        public UnitOfWork(DataContext context, IMapper mapper, IMatchmakingService matchmakingService = null)
         {
             _context = context;
             _mapper = mapper;
+            _matchmakingService = matchmakingService;
         }
 
-        public IUserRepository UserRepository => new UserRepository(_context, _mapper);
+        public IUserRepository UserRepository => new UserRepository(_context, _mapper, _matchmakingService);
 
         public IMessageRepository MessageRepository => new MessageRepository(_context, _mapper);
 

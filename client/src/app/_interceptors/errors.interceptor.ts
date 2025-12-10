@@ -72,10 +72,17 @@ export const errorsInterceptor: HttpInterceptorFn = (req, next) => {
             router.navigateByUrl('/server-error', navigationExtras);
             break;
           default:
-            // For any other errors, check if it's a SignalR, chat-related, or sentiment analysis error
+            // For any other errors, check if it's a SignalR, chat-related, sentiment analysis, or member loading error
             const isChatError = req.url.includes('/message') || req.url.includes('/hub');
             const isSentimentError = req.url.includes('/sentiment/') || req.url.includes('/api/sentiment/');
-            if (!isChatError && !isSentimentError) {
+            const isMemberLoadError = req.url.includes('/users') && req.method === 'GET';
+            
+            if (isMemberLoadError) {
+              // Handle member loading errors more gracefully - log but don't show toast
+              // Component will handle empty state
+              console.error('Error loading members:', error);
+              // Don't show toast - let component handle empty state gracefully
+            } else if (!isChatError && !isSentimentError) {
               // Only show generic error for non-chat and non-sentiment errors
               toastr.error('Something went wrong.');
             } else if (isSentimentError) {

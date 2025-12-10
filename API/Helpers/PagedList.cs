@@ -24,5 +24,12 @@ namespace API.Helpers
             var items = await source.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync();
             return new PagedList<T>(items, count, pageNumber, pageSize);   
         }
+
+        public static PagedList<T> CreateFromList(List<T> source, int pageNumber, int pageSize)
+        {
+            var count = source.Count;
+            var items = source.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList();
+            return new PagedList<T>(items, count, pageNumber, pageSize);
+        }
     }
 }

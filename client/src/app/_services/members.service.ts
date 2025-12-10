@@ -66,6 +66,9 @@ export class MembersService {
     if(userParams.goal) {
       params = params.append('goal', userParams.goal);
     }
+    if(userParams.interests && userParams.interests.length > 0) {
+      params = params.append('interests', userParams.interests.join(','));
+    }
 
     return getPaginatedResult<Member[]>(this.baseUrl + 'users', params, this.http).pipe(
       map(response => {

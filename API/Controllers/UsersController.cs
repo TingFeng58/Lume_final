@@ -25,7 +25,7 @@ namespace API.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<MemberDto>>> GetUsers([FromQuery]UserParams userParams)
+        public async Task<ActionResult<IEnumerable<MemberDto>>> GetUsers([FromQuery]UserParams userParams, [FromQuery]string interests = null)
         {
             var currentUsername = User.GetUsername();
             var currentUser = await _uow.UserRepository.GetUserByUsernameAsync(currentUsername);
@@ -37,6 +37,15 @@ namespace API.Controllers
             
             // Override any provided gender to ensure it's always opposite
             userParams.Gender = oppositeGender;
+
+            // Parse interests query parameter (comma-separated string)
+            if (!string.IsNullOrEmpty(interests))
+            {
+                userParams.Interests = interests.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(i => i.Trim())
+                    .Where(i => !string.IsNullOrEmpty(i))
+                    .ToList();
+            }
 
             // Use current user's discovery preference if not specified in query params
             if (string.IsNullOrEmpty(userParams.DiscoveryPreference) && currentUser != null)

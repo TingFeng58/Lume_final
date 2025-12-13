@@ -1,0 +1,22 @@
+<div class="modal-header">
+  <h4 class="modal-title">
+    <i class="fas fa-ban text-danger me-2"></i>{{ title }}
+  </h4>
+  <button type="button" class="btn-close" (click)="close()" aria-label="Close"></button>
+</div>
+<div class="modal-body">
+  <div class="banned-account-content">
+    <div class="banned-icon">
+      <i class="fas fa-exclamation-triangle fa-3x text-danger"></i>
+    </div>
+    <p class="banned-message">{{ message }}</p>
+    <div class="banned-info">
+      <p class="text-muted">If you believe this is an error, please contact our support team.</p>
+    </div>
+  </div>
+</div>
+<div class="modal-footer">
+  <button type="button" class="btn btn-primary" (click)="close()">OK</button>
+</div>
+
+

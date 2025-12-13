@@ -50,6 +50,10 @@ try
     // Manually apply AddAdminFeatures migration if not already applied
     var logger = services.GetRequiredService<ILogger<Program>>();
     
+    // CRITICAL: Add SuspendedUntil and SuspensionReason columns BEFORE any EF queries
+    // This must happen immediately after MigrateAsync to prevent EF from querying non-existent columns
+    // Also create UserBlocks and UserHides tables
+    
     // Check if IsVerified column exists before adding it (using raw SQL to avoid EF logging)
     var connection = context.Database.GetDbConnection();
     await connection.OpenAsync();
@@ -86,13 +90,215 @@ try
         {
             logger.LogDebug("Status column already exists. Skipping.");
         }
+
+        // Check SuspendedUntil column
+        command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('AspNetUsers') WHERE name='SuspendedUntil';";
+        var suspendedUntilExists = Convert.ToInt32(await command.ExecuteScalarAsync());
+        
+        if (suspendedUntilExists == 0)
+        {
+            try
+            {
+                command.CommandText = "ALTER TABLE AspNetUsers ADD COLUMN SuspendedUntil TEXT;";
+                await command.ExecuteNonQueryAsync();
+                logger.LogInformation("Added SuspendedUntil column to AspNetUsers table.");
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Failed to add SuspendedUntil column: {Message}", ex.Message);
+            }
+        }
+        else
+        {
+            logger.LogDebug("SuspendedUntil column already exists. Skipping.");
+        }
+
+        // Check SuspensionReason column
+        command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('AspNetUsers') WHERE name='SuspensionReason';";
+        var suspensionReasonExists = Convert.ToInt32(await command.ExecuteScalarAsync());
+        
+        if (suspensionReasonExists == 0)
+        {
+            try
+            {
+                command.CommandText = "ALTER TABLE AspNetUsers ADD COLUMN SuspensionReason TEXT;";
+                await command.ExecuteNonQueryAsync();
+                logger.LogInformation("Added SuspensionReason column to AspNetUsers table.");
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Failed to add SuspensionReason column: {Message}", ex.Message);
+            }
+        }
+        else
+        {
+            logger.LogDebug("SuspensionReason column already exists. Skipping.");
+        }
+
+        // Check EmailNotificationsJson column
+        command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('AspNetUsers') WHERE name='EmailNotificationsJson';";
+        var emailNotificationsExists = Convert.ToInt32(await command.ExecuteScalarAsync());
+        
+        if (emailNotificationsExists == 0)
+        {
+            try
+            {
+                command.CommandText = "ALTER TABLE AspNetUsers ADD COLUMN EmailNotificationsJson TEXT;";
+                await command.ExecuteNonQueryAsync();
+                logger.LogInformation("Added EmailNotificationsJson column to AspNetUsers table.");
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Failed to add EmailNotificationsJson column: {Message}", ex.Message);
+            }
+        }
+        else
+        {
+            logger.LogDebug("EmailNotificationsJson column already exists. Skipping.");
+        }
+
+        // Check PushNotificationsJson column
+        command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('AspNetUsers') WHERE name='PushNotificationsJson';";
+        var pushNotificationsExists = Convert.ToInt32(await command.ExecuteScalarAsync());
+        
+        if (pushNotificationsExists == 0)
+        {
+            try
+            {
+                command.CommandText = "ALTER TABLE AspNetUsers ADD COLUMN PushNotificationsJson TEXT;";
+                await command.ExecuteNonQueryAsync();
+                logger.LogInformation("Added PushNotificationsJson column to AspNetUsers table.");
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Failed to add PushNotificationsJson column: {Message}", ex.Message);
+            }
+        }
+        else
+        {
+            logger.LogDebug("PushNotificationsJson column already exists. Skipping.");
+        }
+
+        // Check ThemePreference column
+        command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('AspNetUsers') WHERE name='ThemePreference';";
+        var themePreferenceExists = Convert.ToInt32(await command.ExecuteScalarAsync());
+        
+        if (themePreferenceExists == 0)
+        {
+            try
+            {
+                command.CommandText = "ALTER TABLE AspNetUsers ADD COLUMN ThemePreference TEXT DEFAULT 'system';";
+                await command.ExecuteNonQueryAsync();
+                logger.LogInformation("Added ThemePreference column to AspNetUsers table.");
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Failed to add ThemePreference column: {Message}", ex.Message);
+            }
+        }
+        else
+        {
+            logger.LogDebug("ThemePreference column already exists. Skipping.");
+        }
+        
+        // Verify columns were added successfully
+        command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('AspNetUsers') WHERE name='SuspendedUntil';";
+        var verifySuspendedUntil = Convert.ToInt32(await command.ExecuteScalarAsync());
+        command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('AspNetUsers') WHERE name='SuspensionReason';";
+        var verifySuspensionReason = Convert.ToInt32(await command.ExecuteScalarAsync());
+        
+        if (verifySuspendedUntil == 0 || verifySuspensionReason == 0)
+        {
+            logger.LogWarning("Warning: SuspendedUntil or SuspensionReason columns may not have been added successfully. SuspendedUntil exists: {SuspendedUntil}, SuspensionReason exists: {SuspensionReason}", 
+                verifySuspendedUntil > 0, verifySuspensionReason > 0);
+        }
+        else
+        {
+            logger.LogInformation("Verified: SuspendedUntil and SuspensionReason columns exist in database.");
+        }
     }
-    finally
-    {
-        await connection.CloseAsync();
-    }
-    
-    // Create Reports table if it doesn't exist
+        finally
+        {
+            await connection.CloseAsync();
+        }
+        
+        // Add PhotoUrl and PublicId columns to Messages table if they don't exist
+        try
+        {
+            var msgConnection = context.Database.GetDbConnection();
+            await msgConnection.OpenAsync();
+            using var msgCommand = msgConnection.CreateCommand();
+            
+            // Check PhotoUrl column
+            msgCommand.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Messages') WHERE name='PhotoUrl';";
+            var photoUrlExists = Convert.ToInt32(await msgCommand.ExecuteScalarAsync());
+            if (photoUrlExists == 0)
+            {
+                msgCommand.CommandText = "ALTER TABLE Messages ADD COLUMN PhotoUrl TEXT;";
+                await msgCommand.ExecuteNonQueryAsync();
+                logger.LogInformation("Added PhotoUrl column to Messages table.");
+            }
+            else
+            {
+                logger.LogDebug("PhotoUrl column already exists in Messages table. Skipping.");
+            }
+            
+            // Check PublicId column
+            msgCommand.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Messages') WHERE name='PublicId';";
+            var publicIdExists = Convert.ToInt32(await msgCommand.ExecuteScalarAsync());
+            if (publicIdExists == 0)
+            {
+                msgCommand.CommandText = "ALTER TABLE Messages ADD COLUMN PublicId TEXT;";
+                await msgCommand.ExecuteNonQueryAsync();
+                logger.LogInformation("Added PublicId column to Messages table.");
+            }
+            else
+            {
+                logger.LogDebug("PublicId column already exists in Messages table. Skipping.");
+            }
+            
+            await msgConnection.CloseAsync();
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException ex)
+        {
+            logger.LogWarning(ex, "Error adding columns to Messages table: {Message}", ex.Message);
+        }
+        
+        // Add DateAdded column to Photos table if it doesn't exist
+        try
+        {
+            var photoConnection = context.Database.GetDbConnection();
+            await photoConnection.OpenAsync();
+            using var photoCommand = photoConnection.CreateCommand();
+            
+            // Check DateAdded column
+            photoCommand.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Photos') WHERE name='DateAdded';";
+            var dateAddedExists = Convert.ToInt32(await photoCommand.ExecuteScalarAsync());
+            if (dateAddedExists == 0)
+            {
+                // Add column as nullable first
+                photoCommand.CommandText = "ALTER TABLE Photos ADD COLUMN DateAdded TEXT;";
+                await photoCommand.ExecuteNonQueryAsync();
+                
+                // Set default value for existing records
+                photoCommand.CommandText = "UPDATE Photos SET DateAdded = datetime('now') WHERE DateAdded IS NULL;";
+                await photoCommand.ExecuteNonQueryAsync();
+                
+                logger.LogInformation("Added DateAdded column to Photos table.");
+            }
+            else
+            {
+                logger.LogDebug("DateAdded column already exists in Photos table. Skipping.");
+            }
+            
+            await photoConnection.CloseAsync();
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException ex)
+        {
+            logger.LogWarning(ex, "Error adding DateAdded column to Photos table: {Message}", ex.Message);
+        }
+        
+        // Create Reports table if it doesn't exist
     try
     {
         await context.Database.ExecuteSqlRawAsync(@"
@@ -120,6 +326,124 @@ try
     {
         logger.LogWarning(ex, "Error creating Reports table: {Message}", ex.Message);
     }
+    
+    // Create UserBlocks table if it doesn't exist
+    try
+    {
+        await context.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE IF NOT EXISTS UserBlocks (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                BlockerId INTEGER NOT NULL,
+                BlockedUserId INTEGER NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                FOREIGN KEY (BlockerId) REFERENCES AspNetUsers(Id) ON DELETE RESTRICT,
+                FOREIGN KEY (BlockedUserId) REFERENCES AspNetUsers(Id) ON DELETE RESTRICT
+            );
+            CREATE INDEX IF NOT EXISTS IX_UserBlocks_BlockerId ON UserBlocks(BlockerId);
+            CREATE INDEX IF NOT EXISTS IX_UserBlocks_BlockedUserId ON UserBlocks(BlockedUserId);
+            CREATE UNIQUE INDEX IF NOT EXISTS IX_UserBlocks_BlockerId_BlockedUserId ON UserBlocks(BlockerId, BlockedUserId);
+        ");
+        logger.LogInformation("Ensured UserBlocks table exists.");
+    }
+    catch (Microsoft.Data.Sqlite.SqliteException ex)
+    {
+        logger.LogWarning(ex, "Error creating UserBlocks table: {Message}", ex.Message);
+    }
+    
+    // Create UserHides table if it doesn't exist
+    try
+    {
+        await context.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE IF NOT EXISTS UserHides (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                UserId INTEGER NOT NULL,
+                HiddenUserId INTEGER NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                FOREIGN KEY (UserId) REFERENCES AspNetUsers(Id) ON DELETE RESTRICT,
+                FOREIGN KEY (HiddenUserId) REFERENCES AspNetUsers(Id) ON DELETE RESTRICT
+            );
+            CREATE INDEX IF NOT EXISTS IX_UserHides_UserId ON UserHides(UserId);
+            CREATE INDEX IF NOT EXISTS IX_UserHides_HiddenUserId ON UserHides(HiddenUserId);
+            CREATE UNIQUE INDEX IF NOT EXISTS IX_UserHides_UserId_HiddenUserId ON UserHides(UserId, HiddenUserId);
+        ");
+        logger.LogInformation("Ensured UserHides table exists.");
+    }
+    catch (Microsoft.Data.Sqlite.SqliteException ex)
+    {
+        logger.LogWarning(ex, "Error creating UserHides table: {Message}", ex.Message);
+    }
+    
+        // Create UnsuspendRequests table if it doesn't exist
+        try
+        {
+            await context.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS UnsuspendRequests (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    UserId INTEGER NOT NULL,
+                    Reason TEXT NOT NULL,
+                    RequestedAt TEXT NOT NULL,
+                    Status INTEGER NOT NULL DEFAULT 0,
+                    ReviewedById INTEGER,
+                    ReviewedAt TEXT,
+                    ReviewNotes TEXT,
+                    FOREIGN KEY (UserId) REFERENCES AspNetUsers(Id) ON DELETE RESTRICT,
+                    FOREIGN KEY (ReviewedById) REFERENCES AspNetUsers(Id) ON DELETE RESTRICT
+                );
+                CREATE INDEX IF NOT EXISTS IX_UnsuspendRequests_UserId ON UnsuspendRequests(UserId);
+                CREATE INDEX IF NOT EXISTS IX_UnsuspendRequests_Status ON UnsuspendRequests(Status);
+            ");
+            logger.LogInformation("Ensured UnsuspendRequests table exists.");
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException ex)
+        {
+            logger.LogWarning(ex, "Error creating UnsuspendRequests table: {Message}", ex.Message);
+        }
+
+        // Add PhotoUrl and PublicId columns to Messages table if they don't exist
+        try
+        {
+            await connection.OpenAsync();
+            using var msgCommand = connection.CreateCommand();
+            
+            // Check PhotoUrl column
+            msgCommand.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Messages') WHERE name='PhotoUrl';";
+            var photoUrlExists = Convert.ToInt32(await msgCommand.ExecuteScalarAsync());
+            if (photoUrlExists == 0)
+            {
+                msgCommand.CommandText = "ALTER TABLE Messages ADD COLUMN PhotoUrl TEXT;";
+                await msgCommand.ExecuteNonQueryAsync();
+                logger.LogInformation("Added PhotoUrl column to Messages table.");
+            }
+            else
+            {
+                logger.LogDebug("PhotoUrl column already exists in Messages table. Skipping.");
+            }
+            
+            // Check PublicId column
+            msgCommand.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Messages') WHERE name='PublicId';";
+            var publicIdExists = Convert.ToInt32(await msgCommand.ExecuteScalarAsync());
+            if (publicIdExists == 0)
+            {
+                msgCommand.CommandText = "ALTER TABLE Messages ADD COLUMN PublicId TEXT;";
+                await msgCommand.ExecuteNonQueryAsync();
+                logger.LogInformation("Added PublicId column to Messages table.");
+            }
+            else
+            {
+                logger.LogDebug("PublicId column already exists in Messages table. Skipping.");
+            }
+            
+            await connection.CloseAsync();
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException ex)
+        {
+            logger.LogWarning(ex, "Error adding columns to Messages table: {Message}", ex.Message);
+            try
+            {
+                await connection.CloseAsync();
+            }
+            catch { }
+        }
     
     await context.Database.ExecuteSqlRawAsync("DELETE FROM [Connections]");
     await Seed.SeedUsers(userManager, roleManager);
@@ -162,11 +486,105 @@ try
         var matchmakingLogger = services.GetRequiredService<ILogger<Program>>();
         matchmakingLogger.LogWarning(ex, "Error initializing matchmaking model. Continuing without ML-based matching.");
     }
+    
+    // Auto-reactivate expired suspensions (only if SuspendedUntil column exists)
+    try
+    {
+        // Check if SuspendedUntil column exists before querying
+        var connection2 = context.Database.GetDbConnection();
+        await connection2.OpenAsync();
+        bool columnExists = false;
+        try
+        {
+            using var checkCommand = connection2.CreateCommand();
+            checkCommand.CommandText = "SELECT COUNT(*) FROM pragma_table_info('AspNetUsers') WHERE name='SuspendedUntil';";
+            columnExists = Convert.ToInt32(await checkCommand.ExecuteScalarAsync()) > 0;
+        }
+        finally
+        {
+            await connection2.CloseAsync();
+        }
+        
+        if (!columnExists)
+        {
+            logger.LogDebug("SuspendedUntil column does not exist yet. Skipping auto-reactivation.");
+        }
+        else
+        {
+            var suspendedUsers = await context.Users
+                .Where(u => u.Status == UserStatus.Suspended && 
+                           u.SuspendedUntil.HasValue && 
+                           u.SuspendedUntil.Value <= DateTime.UtcNow)
+                .ToListAsync();
+            
+            if (suspendedUsers.Any())
+            {
+                foreach (var user in suspendedUsers)
+                {
+                    user.Status = UserStatus.Active;
+                    user.SuspendedUntil = null;
+                    user.SuspensionReason = null;
+                }
+                
+                await context.SaveChangesAsync();
+                logger.LogInformation($"Auto-reactivated {suspendedUsers.Count} suspended users whose suspension period expired.");
+            }
+        }
+    }
+    catch (Exception ex)
+    {
+        logger.LogWarning(ex, "Error auto-reactivating suspended users.");
+    }
 }
 catch (Exception ex)
 {
     var logger = services.GetRequiredService<ILogger>();
     logger.LogError(ex, "An error occured during migration.");
 }
+
+// Background service to check and reactivate suspended users periodically
+app.Services.CreateScope().ServiceProvider.GetRequiredService<ILogger<Program>>()
+    .LogInformation("Starting background task for auto-reactivation of suspended users.");
+
+// Run auto-reactivation check every hour
+var autoReactivationTask = Task.Run(async () =>
+{
+    while (true)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromHours(1));
+            
+            using var scope = app.Services.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<DataContext>();
+            var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+            
+            var suspendedUsers = await context.Users
+                .Where(u => u.Status == UserStatus.Suspended && 
+                           u.SuspendedUntil.HasValue && 
+                           u.SuspendedUntil.Value <= DateTime.UtcNow)
+                .ToListAsync();
+            
+            if (suspendedUsers.Any())
+            {
+                foreach (var user in suspendedUsers)
+                {
+                    user.Status = UserStatus.Active;
+                    user.SuspendedUntil = null;
+                    user.SuspensionReason = null;
+                }
+                
+                await context.SaveChangesAsync();
+                logger.LogInformation($"Auto-reactivated {suspendedUsers.Count} suspended users.");
+            }
+        }
+        catch (Exception ex)
+        {
+            // Log error but continue running
+            var logger = app.Services.CreateScope().ServiceProvider.GetRequiredService<ILogger<Program>>();
+            logger.LogError(ex, "Error in auto-reactivation background task.");
+        }
+    }
+});
 
 app.Run();

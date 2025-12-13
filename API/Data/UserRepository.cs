@@ -215,7 +215,7 @@ namespace API.Data
                 }
             }
 
-            // Exclude users that the current user has already liked
+            // Exclude users that the current user has already liked, blocked, or hidden
             if (!string.IsNullOrEmpty(userParams.CurrentUsername))
             {
                 var currentUser = await _context.Users
@@ -234,6 +234,30 @@ namespace API.Data
                     if (likedUserIds.Any())
                     {
                         query = query.Where(u => !likedUserIds.Contains(u.Id));
+                    }
+
+                    // Get list of user IDs that current user has blocked or been blocked by
+                    var blockedUserIds = await _context.UserBlocks
+                        .Where(ub => ub.BlockerId == currentUser.Id || ub.BlockedUserId == currentUser.Id)
+                        .Select(ub => ub.BlockerId == currentUser.Id ? ub.BlockedUserId : ub.BlockerId)
+                        .ToListAsync();
+
+                    // Exclude blocked users (bidirectional blocking)
+                    if (blockedUserIds.Any())
+                    {
+                        query = query.Where(u => !blockedUserIds.Contains(u.Id));
+                    }
+
+                    // Get list of user IDs that current user has hidden (only affects discover feed)
+                    var hiddenUserIds = await _context.UserHides
+                        .Where(uh => uh.UserId == currentUser.Id)
+                        .Select(uh => uh.HiddenUserId)
+                        .ToListAsync();
+
+                    // Exclude hidden users from discover feed
+                    if (hiddenUserIds.Any())
+                    {
+                        query = query.Where(u => !hiddenUserIds.Contains(u.Id));
                     }
                 }
             }

@@ -1,7 +1,8 @@
-import { Injectable } from '@angular/core';
+import { Injectable, PLATFORM_ID, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 import { Observable, BehaviorSubject } from 'rxjs';
+import { isPlatformBrowser } from '@angular/common';
 
 declare var google: any;
 
@@ -18,12 +19,18 @@ export interface GoogleUser {
 export class GoogleAuthService {
   baseUrl = environment.apiUrl;
   private googleLoaded = new BehaviorSubject<boolean>(false);
+  private platformId = inject(PLATFORM_ID);
 
   constructor(private http: HttpClient) {
     this.loadGoogleScript();
   }
 
   private loadGoogleScript(): void {
+    // Skip in non-browser environments (SSR)
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+
     if (typeof window !== 'undefined' && (window as any).google) {
       this.googleLoaded.next(true);
       return;

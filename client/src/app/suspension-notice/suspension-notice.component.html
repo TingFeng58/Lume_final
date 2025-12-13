@@ -1,0 +1,74 @@
+<div class="suspension-notice-container">
+  <div class="suspension-card">
+    <div class="suspension-header">
+      <i class="fas fa-ban suspension-icon"></i>
+      <h2>Account Suspended</h2>
+    </div>
+
+    <div class="suspension-content">
+      <p class="suspension-message">
+        Your account has been temporarily suspended. You have limited access to the platform.
+      </p>
+
+      @if(suspensionReason) {
+        <div class="suspension-details">
+          <h4>Reason:</h4>
+          <p>{{ suspensionReason }}</p>
+        </div>
+      }
+
+      @if(suspendedUntil) {
+        <div class="suspension-details">
+          <h4>Suspension Until:</h4>
+          <p>{{ formatDate(suspendedUntil) }}</p>
+        </div>
+      }
+
+      @if(!hasPendingRequest) {
+        <div class="unsuspend-request-section">
+          <h4>Request Unsuspension</h4>
+          <p class="request-hint">
+            If you believe this suspension was made in error, you can submit a request for review.
+            An administrator will review your request and respond accordingly.
+          </p>
+          
+          <div class="request-form">
+            <textarea 
+              class="form-control" 
+              rows="4" 
+              placeholder="Please explain why you believe your account should be unsuspended..."
+              [(ngModel)]="requestReason"
+              [disabled]="loading">
+            </textarea>
+            
+            <button 
+              class="btn btn-primary mt-3" 
+              (click)="submitUnsuspendRequest()"
+              [disabled]="loading || !requestReason.trim()">
+              @if(loading) {
+                <i class="fas fa-spinner fa-spin"></i> Submitting...
+              } @else {
+                <i class="fas fa-paper-plane"></i> Submit Request
+              }
+            </button>
+          </div>
+        </div>
+      } @else {
+        <div class="pending-request-section">
+          <div class="alert alert-info">
+            <i class="fas fa-info-circle"></i>
+            <strong>Request Submitted</strong>
+            <p>You have a pending unsuspend request. An administrator will review it shortly.</p>
+          </div>
+        </div>
+      }
+
+      <div class="suspension-actions">
+        <button class="btn btn-secondary" (click)="logout()">
+          <i class="fas fa-sign-out-alt"></i> Logout
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+

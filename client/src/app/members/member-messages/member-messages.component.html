@@ -61,7 +61,12 @@
             @for(message of messages; track message.id){
                 <div class="chat-bubble" [class.you]="isMessageFromCurrentUser(message)" [class.other]="!isMessageFromCurrentUser(message)">
                     <div class="bubble-content">
-                        {{ message.content }}
+                        @if(message.photoUrl) {
+                            <img [src]="message.photoUrl" alt="Message attachment" class="message-image">
+                        }
+                        @if(message.content) {
+                            <div class="message-text">{{ message.content }}</div>
+                        }
                     </div>
                     <div class="bubble-meta">
                         <span class="bubble-time">{{ message.messageSent | timeago }}</span>
@@ -80,20 +85,44 @@
 
     <!-- Chat Input -->
     <div class="chat-input-container">
+        <!-- File Preview -->
+        @if(filePreviewUrl) {
+            <div class="file-preview">
+                <img [src]="filePreviewUrl" alt="Preview" class="preview-image">
+                <button class="remove-preview-btn" (click)="removeFilePreview()" title="Remove">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        }
+        
+        <!-- Emoji Picker -->
+        @if(showEmojiPicker) {
+            <div class="emoji-picker" #emojiPicker>
+                <div class="emoji-grid">
+                    @for(emoji of commonEmojis; track emoji) {
+                        <button class="emoji-btn" (click)="insertEmoji(emoji)" type="button">{{ emoji }}</button>
+                    }
+                </div>
+            </div>
+        }
+        
         <div class="chat-input-bar">
-            <button class="btn-icon" title="Attach file">
+            <input 
+                #fileInput
+                type="file" 
+                accept="image/*" 
+                style="display: none;"
+                (change)="onFileSelected($event)">
+            <button class="btn-icon" type="button" title="Attach file" (click)="openFilePicker()">
                 <i class="fas fa-paperclip"></i>
             </button>
-            <button class="btn-icon" title="Send photo">
-                <i class="fas fa-camera"></i>
-            </button>
-            <button class="btn-icon" title="Emoji">
+            <button class="btn-icon" type="button" title="Emoji" (click)="toggleEmojiPicker()" [class.active]="showEmojiPicker">
                 <i class="far fa-smile"></i>
             </button>
             <form #messageForm="ngForm" (ngSubmit)="sendMessage(); $event.preventDefault()" class="input-wrapper">
                 <input
                     name="messageContent"
-                    required
+                    [required]="!filePreviewUrl"
                     [(ngModel)]="messageContent"
                     type="text"
                     class="message-input"
@@ -101,11 +130,15 @@
                     (input)="onMessageContentChange()"
                 >
                 <button 
-                    [disabled]="!messageForm.valid"
+                    [disabled]="(!messageForm.valid && !filePreviewUrl) || isUploading"
                     class="send-btn"
                     type="submit"
                     title="Send message">
-                    <i class="fas fa-paper-plane"></i>
+                    @if(isUploading) {
+                        <i class="fas fa-spinner fa-spin"></i>
+                    } @else {
+                        <i class="fas fa-paper-plane"></i>
+                    }
                 </button>
             </form>
         </div>

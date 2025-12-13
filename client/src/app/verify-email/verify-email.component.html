@@ -1,0 +1,36 @@
+<div class="verify-email-container">
+    <div class="verify-email-content">
+        <div class="verify-email-card">
+            @if(isVerifying) {
+                <div class="verifying-state">
+                    <i class="fas fa-spinner fa-spin"></i>
+                    <h2>Verifying Email...</h2>
+                    <p>Please wait while we verify your email address.</p>
+                </div>
+            } @else if(isVerified) {
+                <div class="success-state">
+                    <i class="fas fa-check-circle"></i>
+                    <h2>Email Verified!</h2>
+                    <p>Your email address has been successfully verified.</p>
+                    <p class="success-note">You can now use all features of your account.</p>
+                    <a routerLink="/login" class="btn-login">
+                        <i class="fas fa-sign-in-alt me-2"></i>Go to Login
+                    </a>
+                </div>
+            } @else {
+                <div class="error-state">
+                    <i class="fas fa-exclamation-circle"></i>
+                    <h2>Verification Failed</h2>
+                    <p>{{ errorMessage }}</p>
+                    <div class="error-actions">
+                        <a routerLink="/login" class="btn-login">
+                            <i class="fas fa-sign-in-alt me-2"></i>Go to Login
+                        </a>
+                        <p class="help-text">If you need a new verification email, please log in and request one from your account settings.</p>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+

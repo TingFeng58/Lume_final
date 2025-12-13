@@ -1,0 +1,189 @@
+@if(showModal) {
+  <div class="modal-overlay" (click)="onOverlayClick($event)">
+    <div class="modal-container">
+      <!-- Header -->
+      <div class="modal-header">
+        <div class="header-content">
+          <svg class="spotify-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="#1DB954" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+          <h3>{{ title }}</h3>
+        </div>
+        <button class="btn-close" (click)="close()">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+
+      <!-- Search Input -->
+      <div class="search-section">
+        <div class="search-input-container">
+          <i class="fas fa-search search-icon"></i>
+          <input 
+            type="text" 
+            class="search-input"
+            [(ngModel)]="searchQuery"
+            (input)="onSearchInput()"
+            [placeholder]="mode === 'track' ? 'Search for a song...' : 'Search for an artist...'"
+            autofocus
+          />
+          @if(searchQuery) {
+            <button class="btn-clear" (click)="searchQuery = ''; tracks = []; artists = []">
+              <i class="fas fa-times"></i>
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Selected Artists Preview (Artist mode only) -->
+      @if(mode === 'artist' && selectedArtistsList.length > 0) {
+        <div class="selected-artists-section">
+          <p class="selected-label">Selected ({{ selectedArtistsList.length }}/{{ maxArtists }})</p>
+          <div class="selected-artists-list">
+            @for(artist of selectedArtistsList; track artist.id) {
+              <div class="selected-artist-chip">
+                @if(artist.imageUrl) {
+                  <img [src]="artist.imageUrl" [alt]="artist.name" class="chip-image" />
+                }
+                <span class="chip-name">{{ artist.name }}</span>
+                <button class="btn-remove-chip" (click)="removeSelectedArtist(artist)">
+                  <i class="fas fa-times"></i>
+                </button>
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Content -->
+      <div class="modal-content">
+        <!-- Loading State -->
+        @if(isLoading) {
+          <div class="loading-state">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>Searching...</p>
+          </div>
+        }
+
+        <!-- Track Results -->
+        @if(mode === 'track' && !isLoading) {
+          @if(tracks.length > 0) {
+            <div class="results-list">
+              @for(track of tracks; track track.id) {
+                <div class="result-item track-item" [class.previewing]="previewTrack?.id === track.id">
+                  <div class="item-image">
+                    @if(track.albumImageUrl) {
+                      <img [src]="track.albumImageUrl" [alt]="track.albumName" />
+                    } @else {
+                      <div class="no-image">
+                        <i class="fas fa-music"></i>
+                      </div>
+                    }
+                    <button class="btn-preview" (click)="playPreview(track); $event.stopPropagation()">
+                      <i class="fas" [class.fa-play]="previewTrack?.id !== track.id" [class.fa-pause]="previewTrack?.id === track.id"></i>
+                    </button>
+                  </div>
+                  <div class="item-info" (click)="selectTrack(track)">
+                    <h4 class="item-title">{{ track.name }}</h4>
+                    <p class="item-subtitle">{{ track.artistName }}</p>
+                    <p class="item-meta">{{ track.albumName }} · {{ formatDuration(track.durationMs) }}</p>
+                  </div>
+                  <button class="btn-select" (click)="selectTrack(track)">
+                    <i class="fas fa-plus"></i>
+                  </button>
+                </div>
+              }
+            </div>
+          } @else if(searchQuery.length >= 2 && !isLoading) {
+            <div class="empty-state">
+              <i class="fas fa-music"></i>
+              <p>No songs found</p>
+              <span>Try a different search term</span>
+            </div>
+          } @else {
+            <div class="empty-state">
+              <svg class="empty-spotify-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="#1DB954" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+              <p>Search for your anthem</p>
+              <span>Find a song that represents you</span>
+            </div>
+          }
+        }
+
+        <!-- Artist Results -->
+        @if(mode === 'artist' && !isLoading) {
+          @if(artists.length > 0) {
+            <div class="results-list">
+              @for(artist of artists; track artist.id) {
+                <div class="result-item artist-item" 
+                     [class.selected]="isArtistSelected(artist)"
+                     (click)="toggleArtist(artist)">
+                  <div class="item-image artist-image">
+                    @if(artist.imageUrl) {
+                      <img [src]="artist.imageUrl" [alt]="artist.name" />
+                    } @else {
+                      <div class="no-image">
+                        <i class="fas fa-user"></i>
+                      </div>
+                    }
+                  </div>
+                  <div class="item-info">
+                    <h4 class="item-title">{{ artist.name }}</h4>
+                    @if(artist.genres && artist.genres.length > 0) {
+                      <p class="item-subtitle">{{ artist.genres.slice(0, 3).join(', ') }}</p>
+                    }
+                    <p class="item-meta">{{ artist.followers | number }} followers</p>
+                  </div>
+                  <div class="selection-indicator">
+                    @if(isArtistSelected(artist)) {
+                      <i class="fas fa-check-circle"></i>
+                    } @else if(selectedArtistsList.length < maxArtists) {
+                      <i class="far fa-circle"></i>
+                    } @else {
+                      <i class="fas fa-ban"></i>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          } @else if(searchQuery.length >= 2 && !isLoading) {
+            <div class="empty-state">
+              <i class="fas fa-user"></i>
+              <p>No artists found</p>
+              <span>Try a different search term</span>
+            </div>
+          } @else {
+            <div class="empty-state">
+              <svg class="empty-spotify-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="#1DB954" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+              <p>Search for your favorite artists</p>
+              <span>Add up to {{ maxArtists }} artists to your profile</span>
+            </div>
+          }
+        }
+
+        <!-- Spotify Preview Player -->
+        @if(previewTrack && previewUrl) {
+          <div class="preview-player">
+            <iframe 
+              [src]="previewUrl"
+              width="100%" 
+              height="80" 
+              frameBorder="0" 
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              loading="lazy">
+            </iframe>
+          </div>
+        }
+      </div>
+
+      <!-- Footer (Artist mode only) -->
+      @if(mode === 'artist') {
+        <div class="modal-footer">
+          <button class="btn-cancel" (click)="close()">Cancel</button>
+          <button class="btn-confirm" 
+                  [disabled]="selectedArtistsList.length === 0"
+                  (click)="confirmArtistSelection()">
+            Save Artists ({{ selectedArtistsList.length }})
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+}
+

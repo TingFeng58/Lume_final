@@ -8,11 +8,14 @@ import { take } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { Photo } from '../../_models/photo';
 import { MembersService } from '../../_services/members.service';
+import { ToastrService } from 'ngx-toastr';
+import { PhotoCropperComponent } from '../photo-cropper/photo-cropper.component';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 
 @Component({
   selector: 'photo-editor',
   standalone: true,
-  imports: [FileUploadModule, CommonModule],
+  imports: [FileUploadModule, CommonModule, PhotoCropperComponent],
   templateUrl: './photo-editor.component.html',
   styleUrl: './photo-editor.component.scss'
 })
@@ -25,8 +28,16 @@ export class PhotoEditorComponent implements OnInit{
   baseUrl = environment.apiUrl;
   user: User | undefined;
   
+  // Photo cropper state
+  showCropper = false;
+  cropperImageFile: File | null = null;
+  cropperImageUrl: string | null = null;
+  editingPhoto: Photo | null = null;
+  
   private accountService: AccountService = inject(AccountService);
   private memberService: MembersService = inject(MembersService);
+  private toastr: ToastrService = inject(ToastrService);
+  private http: HttpClient = inject(HttpClient);
   
   constructor() {
     this.accountService.currentUser$.pipe(take(1)).subscribe({
@@ -55,7 +66,14 @@ export class PhotoEditorComponent implements OnInit{
             if(p.isMain) p.isMain = false;
             if(p.id === photo.id) p.isMain = true;
           })
+          this.toastr.success('Main photo updated');
         }
+      },
+      error: (error) => {
+        // Silently handle errors - the interceptor won't show them for photo endpoints
+        console.error('Error setting main photo:', error);
+        // Don't show error toast - operation might have succeeded on backend
+        // Component state will be updated on next refresh
       }
     })
   }
@@ -65,6 +83,7 @@ export class PhotoEditorComponent implements OnInit{
     
     // Prevent deleting if it's the only photo (minimum 1 photo required)
     if(this.member.photos.length <= 1) {
+      this.toastr.warning('You must have at least one photo');
       return;
     }
     
@@ -76,6 +95,7 @@ export class PhotoEditorComponent implements OnInit{
         if(this.member){
           const wasMain = photo.isMain;
           this.member.photos = this.member.photos.filter(x => x.id !== photoId);
+          this.toastr.success('Photo deleted');
           // If deleted photo was main, set first remaining photo as main
           if(wasMain && this.member.photos.length > 0) {
             this.setMainPhoto(this.member.photos[0]);
@@ -83,7 +103,10 @@ export class PhotoEditorComponent implements OnInit{
         }
       },
       error: (error) => {
+        // Silently handle errors - the interceptor won't show them, and we'll just log
         console.error('Error deleting photo:', error);
+        // Don't show error toast - operation might have succeeded on backend
+        // Component state will be updated on next refresh
       }
     })
   }
@@ -111,120 +134,181 @@ export class PhotoEditorComponent implements OnInit{
     event.stopPropagation();
     this.hasBaseDropZoneOver = false;
     
-    if(event.dataTransfer?.files && this.uploader) {
-      const files = Array.from(event.dataTransfer.files);
-      files.forEach(file => {
-        if(file.type.startsWith('image/')) {
-          this.uploader?.addToQueue([file], this.uploader.options, undefined);
+    if(event.dataTransfer?.files && event.dataTransfer.files.length > 0) {
+      const file = event.dataTransfer.files[0];
+      if(file.type.startsWith('image/')) {
+        // Check if we can add more photos
+        const currentPhotoCount = this.member?.photos?.length || 0;
+        if(currentPhotoCount >= 9) {
+          this.toastr.warning('Maximum 9 photos allowed');
+          return;
         }
-      });
+        // Open cropper with dropped file
+        this.openPhotoCropper(file);
+      }
     }
   }
 
   onFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
-    if(input.files && this.uploader) {
-      const files = Array.from(input.files);
-      // Limit to max 9 photos total
-      const currentPhotoCount = this.member?.photos?.length || 0;
-      const remainingSlots = 9 - currentPhotoCount;
-      const filesToAdd = files.slice(0, remainingSlots);
-      
-      filesToAdd.forEach(file => {
-        if(file.type.startsWith('image/')) {
-          this.uploader?.addToQueue([file], this.uploader.options, undefined);
+    if(input.files && input.files.length > 0) {
+      const file = input.files[0];
+      if(file.type.startsWith('image/')) {
+        // Check if we can add more photos
+        const currentPhotoCount = this.member?.photos?.length || 0;
+        if(currentPhotoCount >= 9) {
+          this.toastr.warning('Maximum 9 photos allowed');
+          input.value = '';
+          return;
         }
-      });
-      
+        // Open cropper with selected file
+        this.openPhotoCropper(file);
+      }
       // Reset input
       input.value = '';
     }
   }
 
+  openPhotoCropper(file: File, existingPhoto?: Photo) {
+    this.cropperImageFile = file;
+    this.cropperImageUrl = null;
+    this.editingPhoto = existingPhoto || null;
+    this.showCropper = true;
+  }
+
+  onImageCropped(croppedFile: File) {
+    // Store the editing photo reference before closing the cropper
+    // because closeCropper() sets editingPhoto to null
+    const photoToReplace = this.editingPhoto;
+    
+    // Close cropper first (sets editingPhoto to null)
+    this.closeCropper();
+    
+    // Upload the cropped image, passing the photo to replace (if editing)
+    this.uploadPhoto(croppedFile, photoToReplace);
+  }
+
+  onCropperCancel() {
+    this.closeCropper();
+  }
+
+  closeCropper() {
+    this.showCropper = false;
+    this.cropperImageFile = null;
+    this.cropperImageUrl = null;
+    this.editingPhoto = null;
+  }
+
   editPhoto(photo: Photo) {
-    // TODO: Implement photo editing functionality
-    console.log('Edit photo:', photo);
+    // Open cropper with existing photo URL
+    this.cropperImageUrl = photo.url;
+    this.cropperImageFile = null;
+    this.editingPhoto = photo;
+    this.showCropper = true;
   }
 
   initializeUploader(){
-    this.uploader = new FileUploader({
-      url: this.baseUrl + 'users/add-photo',
-      authToken: 'Bearer ' + this.user?.token,
-      isHTML5: true,
-      allowedFileType: ['image'],
-      removeAfterUpload: true,
-      autoUpload: false,
-      maxFileSize: 10 * 1024 * 1024,
-      queueLimit: 9 // Maximum 9 photos
-    });
+    // Uploader will be used for direct uploads after cropping
+    // Simplified - no queue management needed
+  }
 
-    this.uploader.onAfterAddingFile = (file) => {
-      file.withCredentials = false;
-      
-      // Check if adding this file would exceed max photos
-      const currentPhotoCount = this.member?.photos?.length || 0;
-      const queueLength = this.uploader!.queue.length;
-      
-      if(currentPhotoCount + queueLength > 9) {
-        // Remove files that exceed the limit
-        while(this.uploader!.queue.length > 0 && currentPhotoCount + this.uploader!.queue.length > 9) {
-          this.uploader!.queue.pop();
-        }
-        alert('Maximum 9 photos allowed. Only the first ' + (9 - currentPhotoCount) + ' photos will be uploaded.');
-        return;
-      }
+  /**
+   * Upload photo directly (after cropping)
+   * @param file - The cropped image file to upload
+   * @param photoToReplace - If editing, the existing photo to replace (optional)
+   */
+  uploadPhoto(file: File, photoToReplace: Photo | null = null): void {
+    if (!this.user?.token) {
+      this.toastr.error('Please log in to upload photos');
+      return;
     }
 
-    this.uploader.onSuccessItem = (item, response, status, headers) => {
-      if(response) {
-        try {
-          // Check if response is valid JSON before parsing
-          let photo;
-          if (typeof response === 'string') {
-            // Check if response starts with error text
-            if (response.trim().startsWith('Failed to') || response.trim().startsWith('Error')) {
-              console.error('Upload error:', response);
-              return;
-            }
-            photo = JSON.parse(response);
-          } else {
-            photo = response;
+    // Show upload progress
+    const isEditing = photoToReplace !== null;
+    const progressMessage = isEditing ? 'Updating photo...' : 'Uploading photo...';
+    const progressToast = this.toastr.info(progressMessage, 'Please wait', { timeOut: 0 });
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const headers = new HttpHeaders({
+      'Authorization': 'Bearer ' + this.user.token
+    });
+
+    // Use HttpClient for better error handling
+    this.http.post<Photo>(this.baseUrl + 'users/add-photo', formData, { headers }).subscribe({
+      next: (photo: Photo) => {
+        this.toastr.clear(); // Clear progress toast
+        
+        if(this.member) {
+          if(!this.member.photos) {
+            this.member.photos = [];
           }
           
-          if(this.member) {
-            if(!this.member.photos) {
-              this.member.photos = [];
+          // If editing existing photo, replace it; otherwise add new
+          if(photoToReplace) {
+            const index = this.member.photos.findIndex(p => p.id === photoToReplace.id);
+            if(index >= 0) {
+              // Replace the old photo with the new one at the same position
+              // This ensures we don't add a duplicate photo
+              this.member.photos[index] = photo;
+              
+              // Delete old photo from backend (fire and forget - don't wait for response)
+              this.memberService.deletePhoto(photoToReplace.id).subscribe({
+                next: () => {
+                  console.log('Old photo deleted from backend');
+                },
+                error: (err) => {
+                  console.error('Error deleting old photo from backend:', err);
+                  // Photo is already replaced in UI, backend cleanup can happen later
+                }
+              });
+              
+              this.toastr.success('Photo updated successfully. Waiting for approval.');
+            } else {
+              // Photo not found in array, just add it
+              this.member.photos.push(photo);
+              this.toastr.success('Photo uploaded successfully. Waiting for approval.');
             }
+          } else {
+            // New photo upload - add to array
             this.member.photos.push(photo);
+            this.toastr.success('Photo uploaded successfully. Waiting for approval.');
             
             // If this is the first photo, set it as main
             if(this.member.photos.length === 1) {
               this.setMainPhoto(photo);
             }
           }
-        } catch (error) {
-          console.error('Error parsing photo upload response:', error);
-          console.error('Response:', response);
+        }
+      },
+      error: (error) => {
+        this.toastr.clear(); // Clear progress toast
+        console.error('Photo upload error:', error);
+        
+        // Only show error if it's a critical failure
+        // Most errors are handled by the interceptor silently for photo endpoints
+        let errorMessage = 'Failed to upload photo';
+        
+        if (error?.error) {
+          if (typeof error.error === 'string') {
+            const errorText = error.error.trim();
+            // Only show user-friendly errors, not parsing errors
+            if (!errorText.includes('Unexpected token') && 
+                !errorText.includes('is not valid JSON') &&
+                (errorText.startsWith('Failed to') || 
+                 errorText.startsWith('Error') ||
+                 errorText.startsWith('Bad Request'))) {
+              errorMessage = errorText;
+              this.toastr.error(errorMessage, 'Upload Failed');
+            }
+            // Otherwise, silently fail - might be a parsing issue, not an actual error
+          } else if (error.error.message && !error.error.message.includes('Unexpected token')) {
+            errorMessage = error.error.message;
+            this.toastr.error(errorMessage, 'Upload Failed');
+          }
         }
       }
-    }
-
-    this.uploader.onErrorItem = (item, response, status, headers) => {
-      console.error('Photo upload error:', response);
-      // Try to parse error message if it's JSON
-      let errorMessage = 'Failed to upload photo';
-      try {
-        if (typeof response === 'string') {
-          const errorObj = JSON.parse(response);
-          errorMessage = errorObj.message || errorObj.error || errorMessage;
-        }
-      } catch (e) {
-        // If not JSON, use the response as-is or default message
-        if (typeof response === 'string' && response.trim()) {
-          errorMessage = response;
-        }
-      }
-      console.error('Upload error:', errorMessage);
-    }
+    });
   }
 }

@@ -34,7 +34,7 @@ export class AppComponent implements OnInit{
         } else {
           const user = JSON.parse(userString);
           // Redirect admins to admin dashboard, regular users to members
-          if (user.roles && (user.roles.includes('Admin') || user.roles.includes('Moderator'))) {
+          if (user.roles && user.roles.includes('Admin')) {
             this.router.navigateByUrl('/admin');
           } else {
             this.router.navigateByUrl('/members');

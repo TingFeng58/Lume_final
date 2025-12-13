@@ -9,6 +9,8 @@ public interface IUnitOfWork
     LikesRepository LikesRepository {get;}
     IPhotoRepository PhotoRepository {get;}
     IReportRepository ReportRepository {get;}
+    IBlockRepository BlockRepository {get;}
+    IUnsuspendRequestRepository UnsuspendRequestRepository {get;}
     Task<bool> Complete();
     bool HasChanges();
 }

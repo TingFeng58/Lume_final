@@ -12,5 +12,6 @@ namespace API.Entities
         public int AppUserId { get; set;}
         public AppUser AppUser { get; set;}
         public bool IsApproved { get; set;} = false;
+        public DateTime DateAdded { get; set; } = DateTime.UtcNow;
     }
 }

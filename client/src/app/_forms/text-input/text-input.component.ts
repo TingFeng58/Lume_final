@@ -13,9 +13,18 @@ export class TextInputComponent implements ControlValueAccessor{
 
   @Input() label = '';
   @Input() type = 'text';
+  @Input() showToggle = false;
+  @Input() hint?: string;
+
+  showPassword = false;
 
   constructor(@Self() public ngControl: NgControl){
     this.ngControl.valueAccessor = this;
+  }
+
+  togglePasswordVisibility() {
+    this.showPassword = !this.showPassword;
+    this.type = this.showPassword ? 'text' : 'password';
   }
 
   writeValue(obj: any): void {

@@ -1,0 +1,466 @@
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1050;
+  padding: 1rem;
+  backdrop-filter: blur(4px);
+}
+
+.modal-container {
+  background: #121212;
+  border-radius: 16px;
+  width: 100%;
+  max-width: 500px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.25rem 1.5rem;
+  background: linear-gradient(135deg, #1DB954 0%, #191414 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+
+  .header-content {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+
+    .spotify-icon {
+      width: 1.75rem;
+      height: 1.75rem;
+    }
+
+    h3 {
+      margin: 0;
+      color: white;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+  }
+
+  .btn-close {
+    background: rgba(255, 255, 255, 0.1);
+    border: none;
+    color: white;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+  }
+}
+
+.search-section {
+  padding: 1rem 1.5rem;
+  background: #181818;
+
+  .search-input-container {
+    position: relative;
+    display: flex;
+    align-items: center;
+
+    .search-icon {
+      position: absolute;
+      left: 1rem;
+      color: #b3b3b3;
+      font-size: 1rem;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 0.875rem 2.5rem 0.875rem 2.75rem;
+      border: none;
+      border-radius: 30px;
+      background: #282828;
+      color: white;
+      font-size: 0.95rem;
+      outline: none;
+      transition: all 0.2s;
+
+      &::placeholder {
+        color: #b3b3b3;
+      }
+
+      &:focus {
+        background: #333;
+        box-shadow: 0 0 0 2px #1DB954;
+      }
+    }
+
+    .btn-clear {
+      position: absolute;
+      right: 0.75rem;
+      background: none;
+      border: none;
+      color: #b3b3b3;
+      cursor: pointer;
+      padding: 0.5rem;
+
+      &:hover {
+        color: white;
+      }
+    }
+  }
+}
+
+.selected-artists-section {
+  padding: 0.75rem 1.5rem;
+  background: #1a1a1a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+
+  .selected-label {
+    font-size: 0.75rem;
+    color: #b3b3b3;
+    margin: 0 0 0.5rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .selected-artists-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .selected-artist-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: #1DB954;
+    border-radius: 20px;
+    padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+
+    .chip-image {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    .chip-name {
+      color: white;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+
+    .btn-remove-chip {
+      background: none;
+      border: none;
+      color: rgba(255, 255, 255, 0.8);
+      cursor: pointer;
+      padding: 0.25rem;
+      font-size: 0.75rem;
+
+      &:hover {
+        color: white;
+      }
+    }
+  }
+}
+
+.modal-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem 1.5rem;
+  background: #121212;
+}
+
+.loading-state,
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1rem;
+  text-align: center;
+  color: #b3b3b3;
+
+  i {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+  }
+
+  .fa-spinner {
+    color: #1DB954;
+    opacity: 1;
+  }
+
+  .empty-spotify-icon {
+    width: 3rem;
+    height: 3rem;
+    margin-bottom: 1rem;
+    opacity: 0.7;
+  }
+
+  p {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: white;
+  }
+
+  span {
+    font-size: 0.9rem;
+    margin-top: 0.5rem;
+  }
+}
+
+.results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.result-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+
+  &:hover {
+    background: #282828;
+  }
+
+  &.previewing {
+    background: rgba(29, 185, 84, 0.15);
+    border: 1px solid #1DB954;
+  }
+
+  &.selected {
+    background: rgba(29, 185, 84, 0.2);
+  }
+
+  .item-image {
+    position: relative;
+    width: 56px;
+    height: 56px;
+    flex-shrink: 0;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 4px;
+    }
+
+    &.artist-image img {
+      border-radius: 50%;
+    }
+
+    .no-image {
+      width: 100%;
+      height: 100%;
+      background: #333;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #666;
+      font-size: 1.25rem;
+    }
+
+    .btn-preview {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 32px;
+      height: 32px;
+      background: #1DB954;
+      border: none;
+      border-radius: 50%;
+      color: white;
+      cursor: pointer;
+      opacity: 0;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      &:hover {
+        transform: translate(-50%, -50%) scale(1.1);
+      }
+    }
+  }
+
+  &:hover .btn-preview,
+  &.previewing .btn-preview {
+    opacity: 1;
+  }
+
+  .item-info {
+    flex: 1;
+    min-width: 0;
+
+    .item-title {
+      margin: 0;
+      color: white;
+      font-size: 0.95rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .item-subtitle {
+      margin: 0.25rem 0 0;
+      color: #b3b3b3;
+      font-size: 0.85rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .item-meta {
+      margin: 0.25rem 0 0;
+      color: #666;
+      font-size: 0.75rem;
+    }
+  }
+
+  .btn-select {
+    width: 36px;
+    height: 36px;
+    background: transparent;
+    border: 2px solid #b3b3b3;
+    border-radius: 50%;
+    color: #b3b3b3;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    flex-shrink: 0;
+
+    &:hover {
+      border-color: #1DB954;
+      color: #1DB954;
+      transform: scale(1.1);
+    }
+  }
+
+  .selection-indicator {
+    flex-shrink: 0;
+    font-size: 1.5rem;
+    color: #666;
+
+    .fa-check-circle {
+      color: #1DB954;
+    }
+
+    .fa-ban {
+      color: #666;
+      opacity: 0.5;
+    }
+  }
+}
+
+.preview-player {
+  margin-top: 1rem;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #282828;
+}
+
+.modal-footer {
+  display: flex;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  background: #181818;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+
+  .btn-cancel,
+  .btn-confirm {
+    flex: 1;
+    padding: 0.875rem 1.5rem;
+    border-radius: 30px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-cancel {
+    background: transparent;
+    border: 1px solid #b3b3b3;
+    color: white;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: white;
+    }
+  }
+
+  .btn-confirm {
+    background: #1DB954;
+    border: none;
+    color: white;
+
+    &:hover:not(:disabled) {
+      background: #1ed760;
+      transform: scale(1.02);
+    }
+
+    &:disabled {
+      background: #535353;
+      cursor: not-allowed;
+    }
+  }
+}
+
+// Scrollbar styling
+.modal-content::-webkit-scrollbar {
+  width: 8px;
+}
+
+.modal-content::-webkit-scrollbar-track {
+  background: #181818;
+}
+
+.modal-content::-webkit-scrollbar-thumb {
+  background: #535353;
+  border-radius: 4px;
+}
+
+.modal-content::-webkit-scrollbar-thumb:hover {
+  background: #666;
+}
+
+// Mobile responsiveness
+@media (max-width: 576px) {
+  .modal-container {
+    max-height: 95vh;
+    border-radius: 16px 16px 0 0;
+    margin-top: auto;
+  }
+
+  .modal-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+}
+

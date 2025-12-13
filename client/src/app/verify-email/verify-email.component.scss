@@ -1,0 +1,138 @@
+.verify-email-container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gradient-primary);
+  padding: 2rem;
+}
+
+.verify-email-content {
+  width: 100%;
+  max-width: 500px;
+}
+
+.verify-email-card {
+  background: white;
+  border-radius: var(--border-radius);
+  box-shadow: var(--shadow);
+  padding: 3rem 2.5rem;
+  width: 100%;
+  text-align: center;
+}
+
+.verifying-state,
+.success-state,
+.error-state {
+  i {
+    font-size: 4rem;
+    margin-bottom: 1.5rem;
+  }
+  
+  h2 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--dark-color);
+    margin-bottom: 1rem;
+  }
+  
+  p {
+    color: #6c757d;
+    line-height: 1.6;
+    margin-bottom: 0.5rem;
+  }
+}
+
+.verifying-state {
+  i {
+    color: var(--secondary-color, #4f8cff);
+  }
+}
+
+.success-state {
+  i {
+    color: #28a745;
+  }
+  
+  .success-note {
+    font-size: 0.9rem;
+    color: #6c757d;
+    font-style: italic;
+    margin-top: 1rem;
+  }
+  
+  .btn-login {
+    margin-top: 2rem;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.875rem 2rem;
+    background: var(--gradient-primary);
+    color: white;
+    text-decoration: none;
+    border-radius: 8px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+    
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(79, 140, 255, 0.3);
+    }
+  }
+}
+
+.error-state {
+  i {
+    color: #dc3545;
+  }
+  
+  .error-actions {
+    margin-top: 2rem;
+    
+    .btn-login {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.875rem 2rem;
+      background: var(--gradient-primary);
+      color: white;
+      text-decoration: none;
+      border-radius: 8px;
+      font-weight: 600;
+      transition: all 0.2s ease;
+      margin-bottom: 1rem;
+      
+      &:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(79, 140, 255, 0.3);
+      }
+    }
+    
+    .help-text {
+      font-size: 0.85rem;
+      color: #6c757d;
+      margin-top: 1rem;
+    }
+  }
+}
+
+@media (max-width: 576px) {
+  .verify-email-container {
+    padding: 1rem;
+  }
+  
+  .verify-email-card {
+    padding: 2rem 1.5rem;
+  }
+  
+  .verifying-state,
+  .success-state,
+  .error-state {
+    i {
+      font-size: 3rem;
+    }
+    
+    h2 {
+      font-size: 1.5rem;
+    }
+  }
+}
+

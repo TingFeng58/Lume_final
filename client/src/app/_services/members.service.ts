@@ -8,6 +8,7 @@ import { UserParams } from '../_models/userParams';
 import { AccountService } from './account.service';
 import { User } from '../_models/user';
 import { getPaginatedResult, getPaginationHeaders } from './paginationHelper';
+import { NotificationPreferences } from '../_models/notification-preferences';
 
 @Injectable({
   providedIn: 'root'
@@ -149,12 +150,24 @@ export class MembersService {
     return this.http.post(this.baseUrl + 'users/block/' + username, {});
   }
 
-  reportUser(username: string, reason: string){
-    return this.http.post(this.baseUrl + 'users/report/' + username, { reason });
+  unblockUser(username: string){
+    return this.http.delete(this.baseUrl + 'users/block/' + username);
+  }
+
+  reportUser(username: string, reason: string, description?: string){
+    return this.http.post(this.baseUrl + 'users/report/' + username, { reason, description });
   }
 
   hideUser(username: string){
     return this.http.post(this.baseUrl + 'users/hide/' + username, {});
+  }
+
+  unhideUser(username: string){
+    return this.http.delete(this.baseUrl + 'users/hide/' + username);
+  }
+
+  getBlockedUsers(){
+    return this.http.get<any[]>(this.baseUrl + 'users/blocked');
   }
 
   updateSmartPhotos(enabled: boolean){
@@ -163,5 +176,13 @@ export class MembersService {
 
   analyzePhotos(){
     return this.http.post(this.baseUrl + 'users/analyze-photos', {});
+  }
+
+  getNotificationPreferences(){
+    return this.http.get<NotificationPreferences>(this.baseUrl + 'users/notification-preferences');
+  }
+
+  updateNotificationPreferences(preferences: NotificationPreferences){
+    return this.http.put(this.baseUrl + 'users/notification-preferences', preferences);
   }
 }

@@ -210,9 +210,46 @@ namespace API.Controllers
             if(currentUser.UserName == username)
                 return BadRequest("You cannot block yourself.");
 
-            // TODO: In production, store block relationship in database
-            // For now, return success - frontend will handle UI updates
+            // Check if already blocked
+            var isAlreadyBlocked = await _uow.BlockRepository.IsBlockedAsync(currentUser.Id, userToBlock.Id);
+            if (isAlreadyBlocked)
+                return Ok(new { message = "User is already blocked." });
+
+            // Store block relationship in database
+            var result = await _uow.BlockRepository.BlockUserAsync(currentUser.Id, userToBlock.Id);
+            
+            if (!result)
+                return BadRequest("Failed to block user.");
+
+            if (!await _uow.Complete())
+                return BadRequest("Failed to save changes.");
+
             return Ok(new { message = "User blocked successfully." });
+        }
+
+        [HttpDelete("block/{username}")]
+        public async Task<ActionResult> UnblockUser(string username)
+        {
+            var currentUsername = User.GetUsername();
+            var currentUser = await _uow.UserRepository.GetUserByUsernameAsync(currentUsername);
+            var userToUnblock = await _uow.UserRepository.GetUserByUsernameAsync(username);
+
+            if(userToUnblock == null) 
+                return NotFound("User not found.");
+
+            if(currentUser == null)
+                return Unauthorized();
+
+            // Remove block relationship
+            var result = await _uow.BlockRepository.UnblockUserAsync(currentUser.Id, userToUnblock.Id);
+            
+            if (!result)
+                return BadRequest("User is not blocked or failed to unblock.");
+
+            if (!await _uow.Complete())
+                return BadRequest("Failed to save changes.");
+
+            return Ok(new { message = "User unblocked successfully." });
         }
 
         [HttpPost("report/{username}")]
@@ -264,9 +301,159 @@ namespace API.Controllers
             if(currentUser.UserName == username)
                 return BadRequest("You cannot hide yourself.");
 
-            // TODO: In production, store hidden user preference in database
-            // For now, return success - frontend will handle UI updates
+            // Check if already hidden
+            var isAlreadyHidden = await _uow.BlockRepository.IsHiddenAsync(currentUser.Id, userToHide.Id);
+            if (isAlreadyHidden)
+                return Ok(new { message = "User is already hidden." });
+
+            // Store hide relationship in database
+            var result = await _uow.BlockRepository.HideUserAsync(currentUser.Id, userToHide.Id);
+            
+            if (!result)
+                return BadRequest("Failed to hide user.");
+
+            if (!await _uow.Complete())
+                return BadRequest("Failed to save changes.");
+
             return Ok(new { message = "User hidden successfully." });
+        }
+
+        [HttpDelete("hide/{username}")]
+        public async Task<ActionResult> UnhideUser(string username)
+        {
+            var currentUsername = User.GetUsername();
+            var currentUser = await _uow.UserRepository.GetUserByUsernameAsync(currentUsername);
+            var userToUnhide = await _uow.UserRepository.GetUserByUsernameAsync(username);
+
+            if(userToUnhide == null) 
+                return NotFound("User not found.");
+
+            if(currentUser == null)
+                return Unauthorized();
+
+            // Remove hide relationship
+            var result = await _uow.BlockRepository.UnhideUserAsync(currentUser.Id, userToUnhide.Id);
+            
+            if (!result)
+                return BadRequest("User is not hidden or failed to unhide.");
+
+            if (!await _uow.Complete())
+                return BadRequest("Failed to save changes.");
+
+            return Ok(new { message = "User unhidden successfully." });
+        }
+
+        [HttpGet("blocked")]
+        public async Task<ActionResult> GetBlockedUsers()
+        {
+            var currentUsername = User.GetUsername();
+            var currentUser = await _uow.UserRepository.GetUserByUsernameAsync(currentUsername);
+
+            if(currentUser == null)
+                return Unauthorized();
+
+            var blockedUsers = await _uow.BlockRepository.GetBlockedUsersAsync(currentUser.Id);
+            
+            var blockedUserDtos = blockedUsers.Select(ub => new
+            {
+                username = ub.BlockedUser.UserName,
+                knownAs = ub.BlockedUser.KnownAs,
+                photoUrl = ub.BlockedUser.Photos.FirstOrDefault(p => p.IsMain && p.IsApproved)?.Url,
+                blockedAt = ub.CreatedAt
+            }).ToList();
+
+            return Ok(blockedUserDtos);
+        }
+
+        [HttpGet("notification-preferences")]
+        public async Task<ActionResult<NotificationPreferencesDto>> GetNotificationPreferences()
+        {
+            var currentUsername = User.GetUsername();
+            var user = await _uow.UserRepository.GetUserByUsernameAsync(currentUsername);
+
+            if (user == null)
+                return Unauthorized();
+
+            var preferences = new NotificationPreferencesDto
+            {
+                ThemePreference = user.ThemePreference ?? "system"
+            };
+
+            // Deserialize email notifications
+            if (!string.IsNullOrEmpty(user.EmailNotificationsJson))
+            {
+                try
+                {
+                    preferences.EmailNotifications = System.Text.Json.JsonSerializer.Deserialize<EmailNotificationPreferencesDto>(user.EmailNotificationsJson);
+                }
+                catch
+                {
+                    preferences.EmailNotifications = new EmailNotificationPreferencesDto();
+                }
+            }
+            else
+            {
+                preferences.EmailNotifications = new EmailNotificationPreferencesDto();
+            }
+
+            // Deserialize push notifications
+            if (!string.IsNullOrEmpty(user.PushNotificationsJson))
+            {
+                try
+                {
+                    preferences.PushNotifications = System.Text.Json.JsonSerializer.Deserialize<PushNotificationPreferencesDto>(user.PushNotificationsJson);
+                }
+                catch
+                {
+                    preferences.PushNotifications = new PushNotificationPreferencesDto();
+                }
+            }
+            else
+            {
+                preferences.PushNotifications = new PushNotificationPreferencesDto();
+            }
+
+            return Ok(preferences);
+        }
+
+        [HttpPut("notification-preferences")]
+        public async Task<ActionResult> UpdateNotificationPreferences(NotificationPreferencesDto preferences)
+        {
+            try
+            {
+                var currentUsername = User.GetUsername();
+                var user = await _uow.UserRepository.GetUserByUsernameAsync(currentUsername);
+
+                if (user == null)
+                    return Unauthorized();
+
+                // Serialize email notifications
+                if (preferences.EmailNotifications != null)
+                {
+                    user.EmailNotificationsJson = System.Text.Json.JsonSerializer.Serialize(preferences.EmailNotifications);
+                }
+
+                // Serialize push notifications
+                if (preferences.PushNotifications != null)
+                {
+                    user.PushNotificationsJson = System.Text.Json.JsonSerializer.Serialize(preferences.PushNotifications);
+                }
+
+                // Update theme preference
+                if (!string.IsNullOrEmpty(preferences.ThemePreference))
+                {
+                    user.ThemePreference = preferences.ThemePreference;
+                }
+
+                if (await _uow.Complete())
+                    return NoContent();
+
+                return BadRequest(new { message = "Failed to update notification preferences. No changes were saved." });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = $"Failed to update notification preferences: {ex.Message}" });
+            }
         }
     }
 

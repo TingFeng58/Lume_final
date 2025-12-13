@@ -65,6 +65,32 @@ namespace API.Data
                 .OrderByDescending(x => x.MessageSent)
                 .AsQueryable();
             
+            // Get current user to check blocked relationships
+            var currentUser = await _context.Users
+                .FirstOrDefaultAsync(u => u.UserName == messageParams.Username);
+
+            if (currentUser != null)
+            {
+                // Get list of user IDs that current user has blocked or been blocked by
+                var blockedUserIds = await _context.UserBlocks
+                    .Where(ub => ub.BlockerId == currentUser.Id || ub.BlockedUserId == currentUser.Id)
+                    .Select(ub => ub.BlockerId == currentUser.Id ? ub.BlockedUserId : ub.BlockerId)
+                    .ToListAsync();
+
+                // Exclude messages from/to blocked users
+                if (blockedUserIds.Any())
+                {
+                    var blockedUsernames = await _context.Users
+                        .Where(u => blockedUserIds.Contains(u.Id))
+                        .Select(u => u.UserName)
+                        .ToListAsync();
+
+                    query = query.Where(m => 
+                        !blockedUsernames.Contains(m.SenderUsername) && 
+                        !blockedUsernames.Contains(m.RecipientUsername));
+                }
+            }
+            
             query = messageParams.Container switch
             {
                 "Inbox" => query.Where(u => u.RecipientUsername == messageParams.Username && u.RecipientDeleted == false),
@@ -81,6 +107,24 @@ namespace API.Data
 
         public async Task<IEnumerable<MessageDto>> GetMessageThread(string currentUserName, string recipientUsername)
         {
+            // Check if users are blocked
+            var currentUser = await _context.Users.FirstOrDefaultAsync(u => u.UserName == currentUserName);
+            var recipientUser = await _context.Users.FirstOrDefaultAsync(u => u.UserName == recipientUsername);
+
+            if (currentUser != null && recipientUser != null)
+            {
+                var isBlocked = await _context.UserBlocks
+                    .AnyAsync(ub => 
+                        (ub.BlockerId == currentUser.Id && ub.BlockedUserId == recipientUser.Id) ||
+                        (ub.BlockerId == recipientUser.Id && ub.BlockedUserId == currentUser.Id));
+
+                if (isBlocked)
+                {
+                    // Return empty list if users are blocked
+                    return new List<MessageDto>();
+                }
+            }
+
             var query = _context.Messages
                 .Where(
                     m => m.RecipientUsername == currentUserName && m.RecipientDeleted == false &&
@@ -110,6 +154,86 @@ namespace API.Data
         public void RemoveConnection(Connection connection)
         {
             _context.Connections.Remove(connection);
+        }
+
+        public async Task<IEnumerable<ConversationDto>> GetConversations(string currentUserName)
+        {
+            var currentUser = await _context.Users
+                .FirstOrDefaultAsync(u => u.UserName == currentUserName);
+
+            if (currentUser == null)
+                return new List<ConversationDto>();
+
+            // Get all unique conversation partners
+            var sentMessages = await _context.Messages
+                .Where(m => m.SenderUsername == currentUserName && !m.SenderDeleted)
+                .Select(m => new { m.RecipientUsername, m.RecipientId })
+                .Distinct()
+                .ToListAsync();
+
+            var receivedMessages = await _context.Messages
+                .Where(m => m.RecipientUsername == currentUserName && !m.RecipientDeleted)
+                .Select(m => new { m.SenderUsername, m.SenderId })
+                .Distinct()
+                .ToListAsync();
+
+            var allPartners = sentMessages
+                .Select(m => new { Username = m.RecipientUsername, UserId = m.RecipientId })
+                .Union(receivedMessages.Select(m => new { Username = m.SenderUsername, UserId = m.SenderId }))
+                .Distinct()
+                .ToList();
+
+            // Exclude blocked users
+            var blockedUserIds = await _context.UserBlocks
+                .Where(ub => ub.BlockerId == currentUser.Id || ub.BlockedUserId == currentUser.Id)
+                .Select(ub => ub.BlockerId == currentUser.Id ? ub.BlockedUserId : ub.BlockerId)
+                .ToListAsync();
+
+            var conversations = new List<ConversationDto>();
+
+            foreach (var partner in allPartners)
+            {
+                if (blockedUserIds.Contains(partner.UserId))
+                    continue;
+
+                // Get last message in this conversation
+                var lastMessage = await _context.Messages
+                    .Where(m =>
+                        ((m.SenderUsername == currentUserName && m.RecipientUsername == partner.Username && !m.SenderDeleted) ||
+                         (m.RecipientUsername == currentUserName && m.SenderUsername == partner.Username && !m.RecipientDeleted)))
+                    .OrderByDescending(m => m.MessageSent)
+                    .FirstOrDefaultAsync();
+
+                if (lastMessage == null)
+                    continue;
+
+                // Get unread count
+                var unreadCount = await _context.Messages
+                    .CountAsync(m =>
+                        m.SenderUsername == partner.Username &&
+                        m.RecipientUsername == currentUserName &&
+                        m.DateRead == null &&
+                        !m.RecipientDeleted);
+
+                // Get partner's photo
+                var partnerUser = await _context.Users
+                    .Include(u => u.Photos)
+                    .FirstOrDefaultAsync(u => u.UserName == partner.Username);
+
+                var photoUrl = partnerUser?.Photos?.FirstOrDefault(p => p.IsMain && p.IsApproved)?.Url;
+
+                conversations.Add(new ConversationDto
+                {
+                    OtherUsername = partner.Username,
+                    OtherPhotoUrl = photoUrl ?? "./assets/user.png",
+                    LastMessageContent = lastMessage.Content,
+                    LastMessageDate = lastMessage.MessageSent,
+                    IsUnread = unreadCount > 0,
+                    UnreadCount = unreadCount
+                });
+            }
+
+            return conversations.OrderByDescending(c => c.LastMessageDate);
         }
     }
 }

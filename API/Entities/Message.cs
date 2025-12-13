@@ -10,6 +10,8 @@ namespace API.Entities
         public string RecipientUsername { get; set; }
         public AppUser Recipient { get; set; }
         public string Content { get; set; }
+        public string PhotoUrl { get; set; }
+        public string PublicId { get; set; }
         public DateTime? DateRead { get; set; }
         public DateTime MessageSent { get; set; } = DateTime.UtcNow;
         public bool SenderDeleted { get; set; }

@@ -13,7 +13,6 @@
           <select class="form-select" [(ngModel)]="roleFilter" (change)="applyFilters()">
             <option value="">All Roles</option>
             <option value="Member">Member</option>
-            <option value="Moderator">Moderator</option>
             <option value="Admin">Admin</option>
           </select>
         </div>
@@ -81,7 +80,7 @@
                   </td>
                   <td>{{ user.email }}</td>
                   <td>
-                    @for(role of user.roles; track role) {
+                    @for(role of getDisplayRoles(user.roles); track role) {
                       <span class="badge bg-primary me-1">{{ role }}</span>
                     }
                   </td>

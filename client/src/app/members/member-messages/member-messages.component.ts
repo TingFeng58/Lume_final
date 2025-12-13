@@ -3,10 +3,13 @@ import {
   inject,
   Input,
   OnInit,
+  OnChanges,
+  SimpleChanges,
   ViewChild,
   ElementRef,
   AfterViewChecked,
   OnDestroy,
+  HostListener,
 } from '@angular/core';
 import { MessageService } from '../../_services/message.service';
 import { TimeagoPipe } from '../../_pipes/timeago.pipe';
@@ -32,9 +35,11 @@ import { ProfilePreviewComponent } from '../../shared/profile-preview/profile-pr
   templateUrl: './member-messages.component.html',
   styleUrl: './member-messages.component.scss',
 })
-export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDestroy {
+export class MemberMessagesComponent implements OnInit, OnChanges, AfterViewChecked, OnDestroy {
   @ViewChild('messageForm') messageForm?: NgForm;
   @ViewChild('chatHistory') chatHistory?: ElementRef;
+  @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('emojiPicker') emojiPicker?: ElementRef;
 
   @Input() username?: string;
 
@@ -53,6 +58,15 @@ export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDest
   showProfileModal = false;
   selectedMember: Member | null = null;
   hasLikedSelectedMember = false;
+
+  // File upload
+  selectedFile: File | null = null;
+  filePreviewUrl: string | null = null;
+  isUploading = false;
+
+  // Emoji picker
+  showEmojiPicker = false;
+  commonEmojis = ['😀', '😃', '😄', '😁', '😆', '😅', '🤣', '😂', '🙂', '🙃', '😉', '😊', '😇', '🥰', '😍', '🤩', '😘', '😗', '😚', '😙', '😋', '😛', '😜', '🤪', '😝', '🤑', '🤗', '🤭', '🤫', '🤔', '🤐', '🤨', '😐', '😑', '😶', '😏', '😒', '🙄', '😬', '🤥', '😌', '😔', '😪', '🤤', '😴', '😷', '🤒', '🤕', '🤢', '🤮', '🤧', '🥵', '🥶', '😶‍🌫️', '😵', '🤯', '🤠', '🥳', '😎', '🤓', '🧐', '😕', '😟', '🙁', '☹️', '😮', '😯', '😲', '😳', '🥺', '😦', '😧', '😨', '😰', '😥', '😢', '😭', '😱', '😖', '😣', '😞', '😓', '😩', '😫', '🥱', '😤', '😡', '😠', '🤬', '😈', '👿', '💀', '☠️', '💩', '🤡', '👹', '👺', '👻', '👽', '👾', '🤖', '😺', '😸', '😹', '😻', '😼', '😽', '🙀', '😿', '😾'];
 
   // Sentiment analysis properties
   currentSentiment: 'positive' | 'neutral' | 'negative' | null = null;
@@ -157,51 +171,26 @@ export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDest
     });
   }
 
+  ngOnChanges(changes: SimpleChanges): void {
+    // React to username input changes (when navigating between conversations)
+    if (changes['username'] && !changes['username'].firstChange) {
+      const previousUsername = changes['username'].previousValue;
+      const currentUsername = changes['username'].currentValue;
+      
+      if (previousUsername !== currentUsername && currentUsername) {
+        // Username changed, reinitialize chat
+        this.initializeChat();
+      }
+    }
+  }
+
   ngOnInit(): void {
     // Setup loaders with request cancellation (lazy initialization)
     this.setupConversationTipsLoader();
     this.setupQuickRepliesLoader();
     
-    // Validate: Prevent user from chatting with themselves
-    if(this.username && this.currentUser && this.username.toLowerCase() === this.currentUser.username.toLowerCase()) {
-      console.warn('Cannot chat with yourself. Redirecting to messages list.');
-      this.router.navigateByUrl('/messages');
-      return;
-    }
-    
-    if(this.username && this.currentUser) {
-      // Load member info immediately (non-blocking)
-      this.loadMemberInfo();
-      
-      // Stop any existing connection first, then create new one
-      this.messageService.stopHubConnection();
-      
-      // Initialize SignalR connection with minimal delay
-      // Using requestAnimationFrame for better performance than setTimeout
-      requestAnimationFrame(() => {
-        try {
-          this.messageService.createHubConnection(this.currentUser!, this.username!);
-        } catch (error) {
-          console.error('Error creating hub connection:', error);
-        }
-      });
-      
-      // Load message thread immediately (parallel with SignalR)
-      this.messageService.getMessageThread(this.username).pipe(
-        timeout(5000), // 5 second timeout
-        catchError(err => {
-          if(err.status !== 404) {
-            console.warn('Error loading message thread:', err);
-          }
-          return of([]);
-        }),
-        takeUntil(this.destroy$)
-      ).subscribe({
-        next: messages => {
-          this.messages = messages || [];
-        }
-      });
-    }
+    // Initialize with current username if available
+    this.initializeChat();
     
     // Subscribe to real-time message updates
     this.messageService.messsageThread$.pipe(
@@ -261,6 +250,52 @@ export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDest
       try {
         this.chatHistory.nativeElement.scrollTop = this.chatHistory.nativeElement.scrollHeight;
       } catch(err) {}
+    }
+  }
+
+  private initializeChat(): void {
+    // Validate: Prevent user from chatting with themselves
+    if(this.username && this.currentUser && this.username.toLowerCase() === this.currentUser.username.toLowerCase()) {
+      console.warn('Cannot chat with yourself. Redirecting to messages list.');
+      this.router.navigateByUrl('/messages');
+      return;
+    }
+    
+    if(this.username && this.currentUser) {
+      // Clear previous messages
+      this.messages = [];
+      
+      // Load member info immediately (non-blocking)
+      this.loadMemberInfo();
+      
+      // Stop any existing connection first, then create new one
+      this.messageService.stopHubConnection();
+      
+      // Initialize SignalR connection with minimal delay
+      // Using requestAnimationFrame for better performance than setTimeout
+      requestAnimationFrame(() => {
+        try {
+          this.messageService.createHubConnection(this.currentUser!, this.username!);
+        } catch (error) {
+          console.error('Error creating hub connection:', error);
+        }
+      });
+      
+      // Load message thread immediately (parallel with SignalR)
+      this.messageService.getMessageThread(this.username).pipe(
+        timeout(5000), // 5 second timeout
+        catchError(err => {
+          if(err.status !== 404) {
+            console.warn('Error loading message thread:', err);
+          }
+          return of([]);
+        }),
+        takeUntil(this.destroy$)
+      ).subscribe({
+        next: messages => {
+          this.messages = messages || [];
+        }
+      });
     }
   }
 
@@ -428,34 +463,82 @@ export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDest
       });
     }
 
-    this.messageService
-      .sendMessage(this.username, messageToSend)
-      .then(() => {
-        this.messageContent = '';
-        this.messageForm?.reset();
-        // Keep sentiment visible briefly, then clear
-        setTimeout(() => {
-          this.currentSentiment = null;
-          this.sentimentScore = null;
-        }, 2000);
-        this.scrollToBottom();
-        
-        // Only reload AI tips and quick replies if AI assist is enabled AND tips box is visible
-        // Reduced wait time for faster feedback
-        if (this.aiAssistEnabled && this.showTipsBox) {
-          setTimeout(() => {
-            this.loadConversationTips();
-          }, 500); // Faster reload after message sent
+    // Handle file upload if file is selected
+    if (this.selectedFile && this.filePreviewUrl) {
+      this.isUploading = true;
+      this.messageService.uploadMessagePhoto(this.selectedFile).subscribe({
+        next: (result) => {
+          // Send message with photo
+          this.messageService
+            .sendMessage(this.username!, messageToSend || '', result.url, result.publicId)
+            .then(() => {
+              this.messageContent = '';
+              this.selectedFile = null;
+              this.filePreviewUrl = null;
+              this.isUploading = false;
+              this.messageForm?.reset();
+              // Keep sentiment visible briefly, then clear
+              setTimeout(() => {
+                this.currentSentiment = null;
+                this.sentimentScore = null;
+              }, 2000);
+              this.scrollToBottom();
+              
+              // Only reload AI tips and quick replies if AI assist is enabled AND tips box is visible
+              if (this.aiAssistEnabled && this.showTipsBox) {
+                setTimeout(() => {
+                  this.loadConversationTips();
+                }, 500);
+              }
+              
+              if (this.aiAssistEnabled && this.messageContent.trim().length === 0) {
+                setTimeout(() => {
+                  this.loadQuickReplies();
+                }, 500);
+              }
+            })
+            .catch((error: any) => {
+              this.isUploading = false;
+              console.error('Error sending message:', error);
+              this.toastr.error('Failed to send message. Please try again.', 'Message Send Failed');
+            });
+        },
+        error: (error) => {
+          this.isUploading = false;
+          console.error('Error uploading file:', error);
+          this.toastr.error('Failed to upload file. Please try again.', 'Upload Failed');
         }
-        
-        // Load quick replies only if input is empty (user hasn't started typing new message)
-        if (this.aiAssistEnabled && this.messageContent.trim().length === 0) {
+      });
+    } else {
+      // Send text-only message
+      this.messageService
+        .sendMessage(this.username, messageToSend)
+        .then(() => {
+          this.messageContent = '';
+          this.messageForm?.reset();
+          // Keep sentiment visible briefly, then clear
           setTimeout(() => {
-            this.loadQuickReplies();
-          }, 500); // Faster reload after message sent
-        }
-      })
-      .catch((error: any) => {
+            this.currentSentiment = null;
+            this.sentimentScore = null;
+          }, 2000);
+          this.scrollToBottom();
+          
+          // Only reload AI tips and quick replies if AI assist is enabled AND tips box is visible
+          // Reduced wait time for faster feedback
+          if (this.aiAssistEnabled && this.showTipsBox) {
+            setTimeout(() => {
+              this.loadConversationTips();
+            }, 500); // Faster reload after message sent
+          }
+          
+          // Load quick replies only if input is empty (user hasn't started typing new message)
+          if (this.aiAssistEnabled && this.messageContent.trim().length === 0) {
+            setTimeout(() => {
+              this.loadQuickReplies();
+            }, 500); // Faster reload after message sent
+          }
+        })
+        .catch((error: any) => {
         console.error('Error sending message:', error);
         
         // Provide more specific error messages
@@ -498,6 +581,7 @@ export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDest
           sendButton.disabled = false;
         }
       });
+    }
   }
 
   // Sentiment Analysis Methods
@@ -925,6 +1009,75 @@ export class MemberMessagesComponent implements OnInit, AfterViewChecked, OnDest
           this.toastr.error(errorMessage);
         }
       });
+    }
+  }
+
+  onFileSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    if (input.files && input.files[0]) {
+      const file = input.files[0];
+      
+      // Validate file type (images only)
+      if (!file.type.startsWith('image/')) {
+        this.toastr.error('Please select an image file.', 'Invalid File Type');
+        return;
+      }
+      
+      // Validate file size (max 10MB)
+      if (file.size > 10 * 1024 * 1024) {
+        this.toastr.error('File size must be less than 10MB.', 'File Too Large');
+        return;
+      }
+      
+      this.selectedFile = file;
+      
+      // Create preview
+      const reader = new FileReader();
+      reader.onload = (e: any) => {
+        this.filePreviewUrl = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+
+  removeFilePreview() {
+    this.selectedFile = null;
+    this.filePreviewUrl = null;
+    if (this.fileInput) {
+      this.fileInput.nativeElement.value = '';
+    }
+  }
+
+  openFilePicker() {
+    if (this.fileInput?.nativeElement) {
+      this.fileInput.nativeElement.click();
+    } else {
+      console.warn('File input element not found');
+    }
+  }
+
+  toggleEmojiPicker() {
+    this.showEmojiPicker = !this.showEmojiPicker;
+  }
+
+  insertEmoji(emoji: string) {
+    this.messageContent += emoji;
+    this.showEmojiPicker = false;
+    this.onMessageContentChange();
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent) {
+    // Close emoji picker if clicking outside of it
+    if (this.showEmojiPicker && this.emojiPicker) {
+      const target = event.target as HTMLElement;
+      const emojiPickerElement = this.emojiPicker.nativeElement;
+      const emojiButton = target.closest('.btn-icon');
+      
+      // Don't close if clicking inside the emoji picker or on the emoji button
+      if (!emojiPickerElement.contains(target) && !emojiButton?.querySelector('.fa-smile')) {
+        this.showEmojiPicker = false;
+      }
     }
   }
 

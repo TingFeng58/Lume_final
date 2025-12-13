@@ -20,7 +20,7 @@
                            [class.active-icon]="showGoalSection || isActiveRoute('/members')"></i>
                         <i class="fas fa-shield-alt icon-white" 
                            title="Admin Panel"
-                           *appHasRole="['Admin', 'Moderator']"
+                           *appHasRole="['Admin']"
                            (click)="navigateToAdmin()"
                            [class.active-icon]="isActiveRoute('/admin')"
                            style="margin-left: 0.75rem; cursor: pointer;"></i>
@@ -193,25 +193,58 @@
 
                         @if(activeTab === 'messages') {
                             <div class="recent-messages">
+                                <div class="conversations-search-sidebar">
+                                    <div class="search-input-wrapper">
+                                        <i class="fas fa-search"></i>
+                                        <input 
+                                            type="text" 
+                                            placeholder="Search conversations..."
+                                            [(ngModel)]="conversationSearchQuery"
+                                            (input)="filterConversations()">
+                                    </div>
+                                </div>
                                 <div class="recent-list">
-                                    <h6 class="recent-title">Recent Messages</h6>
-                                    @if(recentMessages && recentMessages.length > 0) {
+                                    <h6 class="recent-title">Conversations</h6>
+                                    @if(loadingConversations) {
+                                        <div class="loading-state-sidebar">
+                                            <i class="fas fa-spinner fa-spin"></i>
+                                            <span>Loading...</span>
+                                        </div>
+                                    } @else if(filteredConversations && filteredConversations.length > 0) {
                                         <div class="recent-items">
-                                            @for(message of recentMessages; track message.id) {
-                                                <div class="recent-item" (click)="navigateToMessage(message)">
-                                                    <img [src]="getMessagePhoto(message) || './assets/user.png'" 
-                                                         [alt]="getMessageName(message)" 
-                                                         class="recent-avatar">
+                                            @for(conversation of filteredConversations; track conversation.otherUsername) {
+                                                <div 
+                                                    class="recent-item" 
+                                                    [class.unread-conversation]="conversation.isUnread"
+                                                    [class.active-conversation]="currentRoute.includes('/members/' + conversation.otherUsername) && currentRoute.includes('tab=Messages')"
+                                                    (click)="navigateToConversation(conversation.otherUsername)">
+                                                    <div class="recent-avatar-wrapper">
+                                                        <img [src]="conversation.otherPhotoUrl || './assets/user.png'" 
+                                                             [alt]="conversation.otherUsername" 
+                                                             class="recent-avatar">
+                                                        @if((presenceService.onlineUsers$ | async)?.includes(conversation.otherUsername)) {
+                                                            <span class="online-indicator-small"></span>
+                                                        }
+                                                    </div>
                                                     <div class="recent-info">
-                                                        <div class="recent-name">{{ getMessageName(message) }}</div>
-                                                        <div class="recent-preview">{{ message.content }}</div>
-                                                        <div class="recent-time">{{ message.messageSent | timeago }}</div>
+                                                        <div class="recent-name-row">
+                                                            <div class="recent-name">{{ conversation.otherUsername | titlecase }}</div>
+                                                            @if(conversation.lastMessageDate) {
+                                                                <div class="recent-time">{{ conversation.lastMessageDate | timeago }}</div>
+                                                            }
+                                                        </div>
+                                                        <div class="recent-preview-row">
+                                                            <div class="recent-preview">{{ conversation.lastMessageContent }}</div>
+                                                            @if(conversation.unreadCount > 0) {
+                                                                <span class="unread-badge-small">{{ conversation.unreadCount }}</span>
+                                                            }
+                                                        </div>
                                                     </div>
                                                 </div>
                                             }
                                         </div>
                                     } @else {
-                                        <p class="recent-empty">No recent messages</p>
+                                        <p class="recent-empty">No conversations yet</p>
                                     }
                                 </div>
                             </div>
@@ -292,33 +325,68 @@
                                 </div>
                                 <p class="settings-note">When turned off, your profile will be hidden from the card stack and Discovery will be disabled. People you have already Liked may still see and match with you.</p>
                             </div>
-                            <a href="#" class="settings-item"><span>Block Contacts</span> <i class="fas fa-chevron-right"></i></a>
-                        </div>
-
-                        <!-- Message Preferences -->
-                        <div class="settings-section">
-                            <h6 class="settings-title">MESSAGE PREFERENCES</h6>
-                            <a href="#" class="settings-item"><span>Message Controls</span> <i class="fas fa-chevron-right"></i></a>
-                        </div>
-
-                        <!-- Web Profile -->
-                        <div class="settings-section">
-                            <h6 class="settings-title">WEB PROFILE</h6>
-                            <a href="#" class="settings-item"><span>Username</span> <span class="settings-value">Claim Yours</span> <i class="fas fa-chevron-right"></i></a>
-                            <p class="settings-note">Create a username. Share your username. Have people all over the world match with you right on Tinder.</p>
-                        </div>
-
-                        <!-- Activity Status -->
-                        <div class="settings-section">
-                            <h6 class="settings-title">ACTIVITY STATUS</h6>
-                            <a href="#" class="settings-item"><span>Recently Active Status</span> <i class="fas fa-chevron-right"></i></a>
                         </div>
 
                         <!-- Notifications -->
                         <div class="settings-section">
                             <h6 class="settings-title">NOTIFICATIONS</h6>
-                            <a href="#" class="settings-item"><span>Email</span> <i class="fas fa-chevron-right"></i></a>
-                            <a href="#" class="settings-item"><span>Push Notifications</span> <i class="fas fa-chevron-right"></i></a>
+                            
+                            <!-- Email Notifications -->
+                            <div class="notification-subsection">
+                                <h6 class="notification-subtitle">Email</h6>
+                                <div class="notification-item">
+                                    <div class="notification-content">
+                                        <span class="notification-label">New Matches</span>
+                                    </div>
+                                    <div class="toggle-switch">
+                                        <input type="checkbox" id="emailNewMatches" 
+                                               [checked]="emailNotifications.newMatches"
+                                               (change)="updateEmailNotification('newMatches')">
+                                        <label for="emailNewMatches" class="toggle-label"></label>
+                                    </div>
+                                </div>
+                                <div class="notification-item">
+                                    <div class="notification-content">
+                                        <span class="notification-label">Messages</span>
+                                    </div>
+                                    <div class="toggle-switch">
+                                        <input type="checkbox" id="emailMessages" 
+                                               [checked]="emailNotifications.messages"
+                                               (change)="updateEmailNotification('messages')">
+                                        <label for="emailMessages" class="toggle-label"></label>
+                                    </div>
+                                </div>
+                                <p class="notification-note">Control the emails you want to get — all of them, just the important stuff, or the bare minimum. You can always unsubscribe from the bottom of any email.</p>
+                            </div>
+                            
+                            <!-- Push Notifications -->
+                            <div class="notification-subsection">
+                                <h6 class="notification-subtitle">Push Notifications</h6>
+                                <div class="notification-item">
+                                    <div class="notification-content">
+                                        <span class="notification-label">New Matches</span>
+                                        <small class="notification-description">You just got a new match.</small>
+                                    </div>
+                                    <div class="toggle-switch">
+                                        <input type="checkbox" id="pushNewMatches" 
+                                               [checked]="pushNotifications.newMatches"
+                                               (change)="updatePushNotification('newMatches')">
+                                        <label for="pushNewMatches" class="toggle-label"></label>
+                                    </div>
+                                </div>
+                                <div class="notification-item">
+                                    <div class="notification-content">
+                                        <span class="notification-label">Messages</span>
+                                        <small class="notification-description">Someone sent you a new message.</small>
+                                    </div>
+                                    <div class="toggle-switch">
+                                        <input type="checkbox" id="pushMessages" 
+                                               [checked]="pushNotifications.messages"
+                                               (change)="updatePushNotification('messages')">
+                                        <label for="pushMessages" class="toggle-label"></label>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Appearance -->
@@ -326,25 +394,24 @@
                             <h6 class="settings-title">APPEARANCE</h6>
                             <div class="radio-group">
                                 <label class="radio-option">
-                                    <input type="radio" name="appearance" value="system" checked>
+                                    <input type="radio" name="appearance" value="system" 
+                                           [checked]="themePreference === 'system'"
+                                           (change)="updateThemePreference('system')">
                                     <span>Use System Setting</span>
                                 </label>
                                 <label class="radio-option">
-                                    <input type="radio" name="appearance" value="light">
+                                    <input type="radio" name="appearance" value="light"
+                                           [checked]="themePreference === 'light'"
+                                           (change)="updateThemePreference('light')">
                                     <span>Light Mode</span>
                                 </label>
                                 <label class="radio-option">
-                                    <input type="radio" name="appearance" value="dark">
+                                    <input type="radio" name="appearance" value="dark"
+                                           [checked]="themePreference === 'dark'"
+                                           (change)="updateThemePreference('dark')">
                                     <span>Dark Mode</span>
                                 </label>
                             </div>
-                        </div>
-
-                        <!-- Display Preferences -->
-                        <div class="settings-section">
-                            <h6 class="settings-title">DISPLAY PREFERENCE</h6>
-                            <a href="#" class="settings-item"><span>Language</span> <span class="settings-value">English</span> <i class="fas fa-chevron-right"></i></a>
-                            <a href="#" class="settings-item"><span>Show Distances in</span> <span class="settings-value">km.</span> <i class="fas fa-chevron-right"></i></a>
                         </div>
 
                         <!-- Help & Support -->
@@ -373,7 +440,7 @@
                         <!-- Action Buttons -->
                         <div class="settings-actions">
                             <button class="btn-logout" (click)="logout()">Logout</button>
-                            <button class="btn-delete">Delete Account</button>
+                            <button class="btn-delete" (click)="openDeleteAccountModal()">Delete Account</button>
                         </div>
                     </div>
                 }
@@ -386,4 +453,48 @@
         </div>
     </div>
 </div>
+
+<!-- Delete Account Modal -->
+@if(showDeleteAccountModal) {
+    <div class="modal-overlay" (click)="closeDeleteAccountModal()">
+        <div class="modal-content" (click)="$event.stopPropagation()">
+            <div class="modal-header">
+                <h5 class="modal-title text-danger">
+                    <i class="fas fa-exclamation-triangle me-2"></i>Delete Account
+                </h5>
+                <button type="button" class="btn-close" (click)="closeDeleteAccountModal()" aria-label="Close">×</button>
+            </div>
+            <div class="modal-body">
+                <p class="text-danger fw-bold">Warning: This action cannot be undone!</p>
+                <p>Are you sure you want to delete your account? This will permanently:</p>
+                <ul>
+                    <li>Delete your profile and all photos</li>
+                    <li>Remove all your matches and likes</li>
+                    <li>Delete all your messages</li>
+                    <li>Remove all your data from our system</li>
+                </ul>
+                <div class="form-check mt-3">
+                    <input 
+                        class="form-check-input" 
+                        type="checkbox" 
+                        id="confirmDelete"
+                        [(ngModel)]="deleteAccountConfirmed">
+                    <label class="form-check-label" for="confirmDelete">
+                        I understand that this action is irreversible and I want to delete my account
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" (click)="closeDeleteAccountModal()">Cancel</button>
+                <button 
+                    type="button" 
+                    class="btn btn-danger" 
+                    [disabled]="!deleteAccountConfirmed"
+                    (click)="confirmDeleteAccount()">
+                    <i class="fas fa-trash me-2"></i>Delete Account
+                </button>
+            </div>
+        </div>
+    </div>
+}
 

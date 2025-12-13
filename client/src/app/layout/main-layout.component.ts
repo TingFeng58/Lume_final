@@ -1,14 +1,16 @@
 import { Component, OnInit, AfterViewInit, inject } from '@angular/core';
-import { CommonModule, DatePipe } from '@angular/common';
+import { CommonModule, DatePipe, TitleCasePipe, AsyncPipe } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive, NavigationEnd, ActivatedRoute } from '@angular/router';
 import { AccountService } from '../_services/account.service';
 import { MembersService } from '../_services/members.service';
 import { MessageService } from '../_services/message.service';
 import { EmailService } from '../_services/email.service';
 import { GoogleAuthService, GoogleUser } from '../_services/google-auth.service';
+import { PresenceService } from '../_services/presence.service';
 import { User } from '../_models/user';
 import { Member } from '../_models/member';
 import { Message } from '../_models/message';
+import { Conversation } from '../_models/conversation';
 import { filter, take } from 'rxjs/operators';
 import { RouterOutlet } from '@angular/router';
 import { BsDropdownModule } from 'ngx-bootstrap/dropdown';
@@ -16,11 +18,12 @@ import { TimeagoPipe } from '../_pipes/timeago.pipe';
 import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 import { HasRoleDirective } from '../_directives/has-role.directive';
+import { NotificationPreferences } from '../_models/notification-preferences';
 
 @Component({
   selector: 'app-main-layout',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, BsDropdownModule, TimeagoPipe, DatePipe, FormsModule, HasRoleDirective],
+  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, BsDropdownModule, TimeagoPipe, DatePipe, FormsModule, HasRoleDirective, TitleCasePipe, AsyncPipe],
   templateUrl: './main-layout.component.html',
   styleUrl: './main-layout.component.scss'
 })
@@ -36,6 +39,10 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
   private savedScrollPosition = 0; // Saved scroll position during filtering
   recentMatches: Member[] = [];
   recentMessages: Message[] = [];
+  conversations: Conversation[] = [];
+  filteredConversations: Conversation[] = [];
+  conversationSearchQuery = '';
+  loadingConversations = false;
   isSettingsPage = false;
   hasBio = false;
   keyboardShortcuts = false;
@@ -49,12 +56,27 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
   googleConnected = false;
   googleEmail: string | null = null;
   userEmail: string | null = null;
+  private googleButtonInitialized = false;
+  
+  // Notification preferences
+  emailNotifications = {
+    newMatches: true,
+    messages: true
+  };
+  pushNotifications = {
+    newMatches: true,
+    messages: true
+  };
+  themePreference: 'system' | 'light' | 'dark' = 'system';
+  showDeleteAccountModal = false;
+  deleteAccountConfirmed = false;
 
   private accountService: AccountService = inject(AccountService);
   private membersService: MembersService = inject(MembersService);
   private messageService: MessageService = inject(MessageService);
   private emailService: EmailService = inject(EmailService);
   private googleAuthService: GoogleAuthService = inject(GoogleAuthService);
+  public presenceService: PresenceService = inject(PresenceService);
   private router: Router = inject(Router);
   private route: ActivatedRoute = inject(ActivatedRoute);
   private toastr: ToastrService = inject(ToastrService);
@@ -66,11 +88,14 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       if (user) {
         this.loadLikesCount();
         this.loadRecentContent();
+        this.loadConversations();
       } else {
         // Clear content when user logs out
         this.likesCount = 0;
         this.recentMatches = [];
         this.recentMessages = [];
+        this.conversations = [];
+        this.filteredConversations = [];
       }
     });
 
@@ -95,11 +120,17 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       // Store route when navigating to settings
       if (this.isSettingsPage && !previousRoute.includes('/member/edit')) {
         this.previousRoute = previousRoute;
+        // Load settings data when navigating to settings page
+        if (this.currentUser) {
+          this.loadSettingsData();
+          this.loadNotificationPreferences();
+        }
       }
       
       this.setActiveTabFromRoute(event.url);
       if (this.currentUser && !this.isSettingsPage) {
         this.loadRecentContent();
+        this.loadConversations();
       }
     });
   }
@@ -108,20 +139,21 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
     this.currentRoute = this.router.url;
     this.isSettingsPage = this.currentRoute.includes('/member/edit');
     this.setActiveTabFromRoute(this.router.url);
-    // Only load content if user is authenticated and not on settings page
-    if (this.currentUser && !this.isSettingsPage) {
-      this.loadLikesCount();
-      this.loadRecentContent();
-    }
+        // Only load content if user is authenticated and not on settings page
+        if (this.currentUser && !this.isSettingsPage) {
+          this.loadLikesCount();
+          this.loadRecentContent();
+          this.loadConversations();
+        }
     
     // Load settings data when on settings page
     if (this.isSettingsPage && this.currentUser) {
       this.loadSettingsData();
-      // Initialize Google Sign-In after a short delay to ensure DOM is ready
-      setTimeout(() => {
-        this.initializeGoogleSignIn();
-      }, 500);
+      this.loadNotificationPreferences();
     }
+    
+    // Load theme preference from localStorage or apply default
+    this.loadThemePreference();
 
     // Read goal from query params on init and when they change
     this.route.queryParams.subscribe(params => {
@@ -170,12 +202,8 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
   }
   
   ngAfterViewInit() {
-    // Initialize Google Sign-In button after view is initialized
-    if (this.isSettingsPage && this.currentUser && !this.googleConnected) {
-      setTimeout(() => {
-        this.initializeGoogleSignInButton();
-      }, 1000);
-    }
+    // Google Sign-In button initialization is handled in loadSettingsData and loadConnectedAccounts
+    // This ensures it's initialized after data is loaded and DOM is ready
   }
   
   initializeGoogleSignIn() {
@@ -201,21 +229,64 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
   }
   
   initializeGoogleSignInButton() {
-    if (this.googleConnected) return;
+    // Don't initialize if already connected or already initialized
+    if (this.googleConnected || this.googleButtonInitialized) {
+      return;
+    }
     
+    // Check if we're on settings page
+    if (!this.isSettingsPage) {
+      return;
+    }
+    
+    // Wait for Google script to load
     this.googleAuthService.isGoogleLoaded().pipe(take(1)).subscribe(loaded => {
-      if (loaded && typeof window !== 'undefined' && (window as any).google) {
+      if (!loaded) {
+        // If not loaded yet, wait a bit and try again (max 3 attempts)
+        const attempts = (this as any)._googleInitAttempts || 0;
+        if (attempts < 3) {
+          (this as any)._googleInitAttempts = attempts + 1;
+          setTimeout(() => {
+            this.initializeGoogleSignInButton();
+          }, 500);
+        }
+        return;
+      }
+      
+      if (typeof window === 'undefined' || !(window as any).google) {
+        return;
+      }
+      
+      // Wait for DOM to be ready
+      setTimeout(() => {
         const buttonElement = document.getElementById('google-signin-button');
-        if (buttonElement) {
-          // Get client ID from backend
-          this.googleAuthService.getGoogleClientId().subscribe({
-            next: (response: any) => {
-              const clientId = response.clientId;
-              if (clientId) {
-                this.googleAuthService.initializeGoogleSignIn(clientId, (response: any) => {
-                  this.handleGoogleSignIn(response);
-                });
-                
+        if (!buttonElement) {
+          // Button element not found, try again after a short delay (max 3 attempts)
+          const attempts = (this as any)._googleInitAttempts || 0;
+          if (attempts < 3) {
+            (this as any)._googleInitAttempts = attempts + 1;
+            setTimeout(() => {
+              this.initializeGoogleSignInButton();
+            }, 300);
+          }
+          return;
+        }
+        
+        // Clear any existing content
+        buttonElement.innerHTML = '';
+        
+        // Get client ID from backend
+        this.googleAuthService.getGoogleClientId().subscribe({
+          next: (response: any) => {
+            const clientId = response.clientId;
+            if (clientId) {
+              // Initialize Google Sign-In with callback
+              this.googleAuthService.initializeGoogleSignIn(clientId, (response: any) => {
+                this.handleGoogleSignIn(response);
+              });
+              
+              // Render the button
+              try {
                 this.googleAuthService.renderButton('google-signin-button', {
                   type: 'standard',
                   theme: 'outline',
@@ -223,19 +294,24 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
                   text: 'signin_with',
                   width: 200
                 });
-              } else {
-                // Show manual link button if client ID not configured
-                buttonElement.innerHTML = '<button class="btn btn-sm btn-primary" style="padding: 0.5rem 1rem;" onclick="alert(\'Google Client ID not configured. Please configure it in appsettings.Development.json\')">Link Google Account</button>';
-              }
-            },
-            error: () => {
-              if (buttonElement) {
+                this.googleButtonInitialized = true;
+              } catch (error) {
+                console.error('Error rendering Google button:', error);
                 buttonElement.innerHTML = '<button class="btn btn-sm btn-primary" style="padding: 0.5rem 1rem;">Link Google Account</button>';
               }
+            } else {
+              // Show manual link button if client ID not configured
+              buttonElement.innerHTML = '<button class="btn btn-sm btn-primary" style="padding: 0.5rem 1rem;" onclick="alert(\'Google Client ID not configured. Please configure it in appsettings.Development.json\')">Link Google Account</button>';
             }
-          });
-        }
-      }
+          },
+          error: (error) => {
+            console.error('Failed to get Google Client ID:', error);
+            if (buttonElement) {
+              buttonElement.innerHTML = '<button class="btn btn-sm btn-primary" style="padding: 0.5rem 1rem;">Link Google Account</button>';
+            }
+          }
+        });
+      }, 100);
     });
   }
   
@@ -295,6 +371,10 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
         this.enableDiscoverySettings = member.enableDiscovery ?? true;
         this.discoveryPreference = (member.discoveryPreference as 'balanced' | 'recent') || 'balanced';
         this.loadConnectedAccounts();
+        // Initialize Google button after connected accounts are loaded
+        setTimeout(() => {
+          this.initializeGoogleSignInButton();
+        }, 500);
       },
       error: () => {
         console.error('Failed to load member data');
@@ -302,7 +382,96 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
     });
   }
   
+  loadNotificationPreferences() {
+    this.membersService.getNotificationPreferences().pipe(take(1)).subscribe({
+      next: (preferences: NotificationPreferences) => {
+        this.emailNotifications = preferences.emailNotifications || this.emailNotifications;
+        this.pushNotifications = preferences.pushNotifications || this.pushNotifications;
+        this.themePreference = preferences.themePreference || 'system';
+        this.applyTheme(this.themePreference);
+      },
+      error: () => {
+        // Use defaults if loading fails
+        console.error('Failed to load notification preferences');
+      }
+    });
+  }
+  
+  updateNotificationPreferences() {
+    const preferences: NotificationPreferences = {
+      emailNotifications: this.emailNotifications,
+      pushNotifications: this.pushNotifications,
+      themePreference: this.themePreference
+    };
+    
+    this.membersService.updateNotificationPreferences(preferences).subscribe({
+      next: () => {
+        this.toastr.success('Notification preferences updated');
+      },
+      error: (error) => {
+        console.error('Error updating notification preferences:', error);
+        const errorMessage = error?.error?.message || 'Failed to update notification preferences';
+        this.toastr.error(errorMessage);
+      }
+    });
+  }
+  
+  updateEmailNotification(type: 'newMatches' | 'messages') {
+    this.emailNotifications[type] = !this.emailNotifications[type];
+    this.updateNotificationPreferences();
+  }
+  
+  updatePushNotification(type: 'newMatches' | 'messages') {
+    this.pushNotifications[type] = !this.pushNotifications[type];
+    this.updateNotificationPreferences();
+  }
+  
+  updateThemePreference(theme: 'system' | 'light' | 'dark') {
+    this.themePreference = theme;
+    this.applyTheme(theme);
+    this.updateNotificationPreferences();
+  }
+  
+  loadThemePreference() {
+    // Try to load from localStorage first
+    const savedTheme = localStorage.getItem('themePreference') as 'system' | 'light' | 'dark' | null;
+    if (savedTheme) {
+      this.themePreference = savedTheme;
+      this.applyTheme(savedTheme);
+    } else {
+      // Apply system default
+      this.applyTheme('system');
+    }
+  }
+  
+  applyTheme(theme: 'system' | 'light' | 'dark') {
+    const htmlElement = document.documentElement;
+    
+    // Remove existing theme classes
+    htmlElement.classList.remove('light-theme', 'dark-theme');
+    
+    if (theme === 'system') {
+      // Use system preference
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (prefersDark) {
+        htmlElement.classList.add('dark-theme');
+      } else {
+        htmlElement.classList.add('light-theme');
+      }
+    } else if (theme === 'dark') {
+      htmlElement.classList.add('dark-theme');
+    } else {
+      htmlElement.classList.add('light-theme');
+    }
+    
+    // Save to localStorage
+    localStorage.setItem('themePreference', theme);
+  }
+  
   loadConnectedAccounts() {
+    // Reset initialization flag when loading accounts
+    this.googleButtonInitialized = false;
+    
     // Load connected accounts info from API
     this.googleAuthService.getConnectedAccounts().subscribe({
       next: (accounts: any) => {
@@ -310,6 +479,15 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
         this.emailVerified = accounts.emailConfirmed || false;
         this.googleConnected = accounts.hasGoogle || false;
         this.googleEmail = accounts.googleEmail || null;
+        
+        // Initialize Google button after accounts are loaded if not connected
+        if (!this.googleConnected && this.isSettingsPage) {
+          // Reset attempts counter
+          (this as any)._googleInitAttempts = 0;
+          setTimeout(() => {
+            this.initializeGoogleSignInButton();
+          }, 300);
+        }
       },
       error: () => {
         // Fallback to member data if API call fails
@@ -318,6 +496,15 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
           this.emailVerified = this.member.emailConfirmed || false;
           this.googleConnected = !!this.member.googleId;
           this.googleEmail = this.member.googleEmail || null;
+        }
+        
+        // Still try to initialize button if not connected
+        if (!this.googleConnected && this.isSettingsPage) {
+          // Reset attempts counter
+          (this as any)._googleInitAttempts = 0;
+          setTimeout(() => {
+            this.initializeGoogleSignInButton();
+          }, 300);
         }
       }
     });
@@ -731,6 +918,36 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
     window.location.href = '/';
   }
 
+  openDeleteAccountModal() {
+    this.showDeleteAccountModal = true;
+    this.deleteAccountConfirmed = false;
+  }
+
+  closeDeleteAccountModal() {
+    this.showDeleteAccountModal = false;
+    this.deleteAccountConfirmed = false;
+  }
+
+  confirmDeleteAccount() {
+    if (!this.deleteAccountConfirmed) {
+      this.toastr.warning('Please confirm that you understand this action is irreversible');
+      return;
+    }
+
+    this.accountService.deleteAccount().subscribe({
+      next: () => {
+        this.toastr.success('Your account has been deleted successfully');
+        this.closeDeleteAccountModal();
+        this.accountService.logout();
+        window.location.href = '/login';
+      },
+      error: (error) => {
+        const errorMessage = error.error?.message || 'Failed to delete account. Please try again.';
+        this.toastr.error(errorMessage);
+      }
+    });
+  }
+
   isActiveRoute(route: string): boolean {
     if (route === '/members') {
       return this.currentRoute === '/members' || this.currentRoute.startsWith('/members?');
@@ -739,11 +956,47 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
   }
 
   isAdmin(): boolean {
-    return this.currentUser?.roles?.includes('Admin') || this.currentUser?.roles?.includes('Moderator') || false;
+    return this.currentUser?.roles?.includes('Admin') || false;
   }
 
   navigateToAdmin() {
     this.router.navigateByUrl('/admin');
+  }
+
+  loadConversations() {
+    if (!this.currentUser) return;
+    
+    this.loadingConversations = true;
+    this.messageService.getConversations().subscribe({
+      next: (conversations) => {
+        this.conversations = conversations;
+        this.filteredConversations = conversations;
+        this.loadingConversations = false;
+      },
+      error: (err) => {
+        console.error('Error loading conversations:', err);
+        this.conversations = [];
+        this.filteredConversations = [];
+        this.loadingConversations = false;
+      }
+    });
+  }
+
+  filterConversations() {
+    if (!this.conversationSearchQuery.trim()) {
+      this.filteredConversations = this.conversations;
+      return;
+    }
+
+    const query = this.conversationSearchQuery.toLowerCase();
+    this.filteredConversations = this.conversations.filter(c =>
+      c.otherUsername.toLowerCase().includes(query) ||
+      c.lastMessageContent.toLowerCase().includes(query)
+    );
+  }
+
+  navigateToConversation(username: string) {
+    this.router.navigate(['/members', username], { queryParams: { tab: 'Messages' } });
   }
 }
 

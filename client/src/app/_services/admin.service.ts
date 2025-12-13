@@ -104,4 +104,17 @@ export class AdminService {
   updateSettings(settings: AdminSettings) {
     return this.http.put<AdminSettings>(this.baseUrl + 'admin/settings', settings);
   }
+
+  // Unsuspend request methods
+  getUnsuspendRequest(requestId: number) {
+    return this.http.get<any>(this.baseUrl + 'admin/unsuspend-requests/' + requestId);
+  }
+
+  approveUnsuspendRequest(requestId: number, reviewNotes?: string) {
+    return this.http.post(this.baseUrl + 'admin/unsuspend-requests/' + requestId + '/approve', { reviewNotes });
+  }
+
+  rejectUnsuspendRequest(requestId: number, reviewNotes?: string) {
+    return this.http.post(this.baseUrl + 'admin/unsuspend-requests/' + requestId + '/reject', { reviewNotes });
+  }
 }

@@ -7,6 +7,8 @@ export interface User {
   roles: string[];
   isVerified?: boolean;
   status?: 'Active' | 'Suspended' | 'Banned';
+  suspendedUntil?: string;
+  suspensionReason?: string;
 }
 
 export interface AdminUser {

@@ -30,12 +30,13 @@ export class RegisterComponent implements OnInit {
     this.registerForm = this.fb.group({
       gender: ['male'],
       username: ['', Validators.required],
-      knownAs: ['', Validators.required],
+      email: ['', [Validators.required, Validators.email]],
       dateOfBirth: ['', Validators.required],
-      city: ['', Validators.required],
-      country: ['', Validators.required],
-      password: ['', [Validators.required, Validators.minLength(4), 
-          Validators.maxLength(8)]],
+      password: ['', [
+        Validators.required, 
+        Validators.minLength(8),
+        Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/)
+      ]],
       confirmPassword: ['', [Validators.required, this.matchValues('password')]],
     });
     this.registerForm.controls['password'].valueChanges.subscribe({
@@ -55,7 +56,7 @@ export class RegisterComponent implements OnInit {
     this.accountService.register(this.registerForm.value).subscribe({
       next: (user) => {
         // Redirect based on user role
-        if (user?.roles?.includes('Admin') || user?.roles?.includes('Moderator')) {
+        if (user?.roles?.includes('Admin')) {
           this.router.navigateByUrl('/admin');
         } else {
           this.router.navigateByUrl('/members');

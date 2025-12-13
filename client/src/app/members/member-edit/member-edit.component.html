@@ -302,26 +302,194 @@
                     <!-- Living In -->
                     <div class="form-section">
                         <h5 class="section-title">LIVING IN <span class="badge-percent">+3%</span></h5>
-                        <div class="form-input-group">
-                            <input type="text" class="form-input" name="city" [(ngModel)]="member.city" placeholder="Add City">
-                            <i class="fas fa-chevron-right"></i>
-                        </div>
+                        
+                        <!-- Current Location Display -->
+                        @if(member.city) {
+                            <div class="location-display">
+                                <div class="location-display-content">
+                                    <i class="fas fa-map-marker-alt"></i>
+                                    <div class="location-text">
+                                        <span class="location-city">{{ member.city }}</span>
+                                        @if(member.country) {
+                                            <span class="location-country">{{ member.country }}</span>
+                                        }
+                                    </div>
+                                    @if(member.latitude && member.longitude) {
+                                        <i class="fas fa-check-circle location-verified" title="Location verified"></i>
+                                    }
+                                </div>
+                                <button type="button" class="btn-change-location" (click)="detectLocation()" [disabled]="isDetectingLocation">
+                                    @if(isDetectingLocation) {
+                                        <i class="fas fa-spinner fa-spin"></i>
+                                        <span>Updating...</span>
+                                    } @else {
+                                        <i class="fas fa-sync-alt"></i>
+                                        <span>Update</span>
+                                    }
+                                </button>
+                            </div>
+                        }
+
+                        <!-- Auto-Detect Location -->
+                        @if(!member.city) {
+                            <div class="location-auto-detect-container">
+                                <p class="location-info">
+                                    <i class="fas fa-info-circle"></i>
+                                    Click the button below to automatically detect your location using GPS or IP address
+                                </p>
+                                <button type="button" 
+                                        class="btn-detect-location" 
+                                        (click)="detectLocation()"
+                                        [disabled]="isDetectingLocation"
+                                        title="Auto-detect my location">
+                                    @if(isDetectingLocation) {
+                                        <i class="fas fa-spinner fa-spin"></i>
+                                        <span>Detecting Location...</span>
+                                    } @else {
+                                        <i class="fas fa-location-crosshairs"></i>
+                                        <span>Auto-Detect Location</span>
+                                    }
+                                </button>
+                            </div>
+                        }
+
+                        <!-- Status Messages -->
+                        @if(member.latitude && member.longitude) {
+                            <div class="location-coordinates">
+                                <i class="fas fa-check-circle"></i>
+                                <span>Location saved for distance matching</span>
+                            </div>
+                        }
+                        @if(locationError) {
+                            <div class="location-error">
+                                <i class="fas fa-exclamation-triangle"></i>
+                                <span>{{ locationError }}</span>
+                            </div>
+                        }
                     </div>
 
                     <!-- Spotify Anthem -->
-                    <div class="form-section">
-                        <h5 class="section-title">SPOTIFY ANTHEM <span class="badge-percent">+3%</span></h5>
-                        <button type="button" class="btn-select-anthem" (click)="openSpotifyAnthemModal()">
-                            Choose anthem <i class="fas fa-chevron-right"></i>
-                        </button>
+                    <div class="form-section spotify-section">
+                        <h5 class="section-title">
+                            <svg class="spotify-icon-svg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="#1DB954" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+                            SPOTIFY ANTHEM <span class="badge-percent">+3%</span>
+                        </h5>
+                        
+                        @if(selectedAnthem) {
+                            <!-- Display selected anthem -->
+                            <div class="selected-anthem">
+                                <div class="anthem-info">
+                                    @if(selectedAnthem.albumImageUrl) {
+                                        <img [src]="selectedAnthem.albumImageUrl" [alt]="selectedAnthem.name" class="anthem-image" />
+                                    }
+                                    <div class="anthem-details">
+                                        <span class="anthem-name">{{ selectedAnthem.name }}</span>
+                                        <span class="anthem-artist">{{ selectedAnthem.artistName }}</span>
+                                    </div>
+                                    <button type="button" class="btn-remove-anthem" (click)="removeAnthem()" title="Remove anthem">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
+                                
+                                <!-- Spotify Embed Player -->
+                                @if(anthemEmbedUrl) {
+                                    <div class="anthem-player">
+                                        <iframe 
+                                            [src]="anthemEmbedUrl"
+                                            width="100%" 
+                                            height="80" 
+                                            frameBorder="0" 
+                                            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                                            loading="lazy">
+                                        </iframe>
+                                    </div>
+                                }
+                                
+                                <button type="button" class="btn-change-anthem" (click)="openSpotifyAnthemModal()">
+                                    Change anthem
+                                </button>
+                            </div>
+                        } @else {
+                            <button type="button" class="btn-select-anthem" (click)="openSpotifyAnthemModal()">
+                                <svg class="spotify-btn-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+                                Choose anthem <i class="fas fa-chevron-right"></i>
+                            </button>
+                        }
                     </div>
 
                     <!-- Top Spotify Artists -->
-                    <div class="form-section">
-                        <h5 class="section-title">TOP SPOTIFY ARTISTS <span class="badge-percent">+3%</span></h5>
-                        <button type="button" class="btn-connect-spotify" (click)="connectSpotify()">
-                            <i class="fab fa-spotify"></i> Connect Spotify <i class="fas fa-chevron-right"></i>
-                        </button>
+                    <div class="form-section spotify-section">
+                        <h5 class="section-title">
+                            <svg class="spotify-icon-svg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="#1DB954" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+                            TOP SPOTIFY ARTISTS <span class="badge-percent">+3%</span>
+                        </h5>
+                        
+                        @if(selectedArtists && selectedArtists.length > 0) {
+                            <!-- Display selected artists -->
+                            <div class="selected-artists">
+                                @for(artist of selectedArtists; track artist.id) {
+                                    <div class="artist-chip">
+                                        @if(artist.imageUrl) {
+                                            <img [src]="artist.imageUrl" [alt]="artist.name" class="artist-image" />
+                                        } @else {
+                                            <div class="artist-image-placeholder">
+                                                <i class="fas fa-user"></i>
+                                            </div>
+                                        }
+                                        <span class="artist-name">{{ artist.name }}</span>
+                                        <button type="button" class="btn-remove-artist" (click)="removeArtist(artist)" title="Remove artist">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                }
+                            </div>
+                            @if(selectedArtists.length < 5) {
+                                <button type="button" class="btn-add-artists" (click)="openSpotifyArtistsModal()">
+                                    <i class="fas fa-plus"></i> Add more artists ({{ 5 - selectedArtists.length }} remaining)
+                                </button>
+                            }
+                        } @else {
+                            <button type="button" class="btn-select-artists" (click)="openSpotifyArtistsModal()">
+                                <svg class="spotify-btn-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+                                Add your top artists <i class="fas fa-chevron-right"></i>
+                            </button>
+                        }
+                    </div>
+
+                    <!-- Blocked Users Management -->
+                    <div class="form-section blocked-users-section">
+                        <h5 class="section-title">BLOCKED USERS</h5>
+                        <p class="form-note">Manage users you've blocked. Blocked users won't appear in your discover feed, matches, or messages.</p>
+                        
+                        @if(blockedUsers.length > 0) {
+                            <div class="blocked-users-list">
+                                @for(blockedUser of blockedUsers; track blockedUser.username) {
+                                    <div class="blocked-user-item">
+                                        <div class="blocked-user-info">
+                                            @if(blockedUser.photoUrl) {
+                                                <img [src]="blockedUser.photoUrl" [alt]="blockedUser.knownAs" class="blocked-user-photo" />
+                                            } @else {
+                                                <div class="blocked-user-photo-placeholder">
+                                                    <i class="fas fa-user"></i>
+                                                </div>
+                                            }
+                                            <div class="blocked-user-details">
+                                                <span class="blocked-user-name">{{ blockedUser.knownAs || blockedUser.username }}</span>
+                                                <span class="blocked-user-date">Blocked {{ formatBlockDate(blockedUser.blockedAt) }}</span>
+                                            </div>
+                                        </div>
+                                        <button type="button" class="btn-unblock" (click)="unblockUser(blockedUser.username)">
+                                            <i class="fas fa-unlock"></i> Unblock
+                                        </button>
+                                    </div>
+                                }
+                            </div>
+                        } @else {
+                            <div class="empty-blocked-users">
+                                <i class="fas fa-ban"></i>
+                                <p>No blocked users</p>
+                            </div>
+                        }
                     </div>
 
                     <!-- Gender -->
@@ -347,32 +515,178 @@
                 @if(activeTab === 'preview') {
                 <div class="preview-content">
                     <div class="preview-card">
-                        <img [src]="member.photoUrl || './assets/user.png'" [alt]="member.knownAs" class="preview-photo">
-                        <div class="preview-info">
-                            <h3 class="preview-name">
-                                {{member.knownAs}}{{member.age ? ', ' + member.age : ''}}
-                                @if(member.isVerified === true) {
-                                    <i class="fas fa-check-circle preview-verified-badge" title="Verified User"></i>
-                                }
-                            </h3>
-                            @if(member.city) {
-                                <p class="preview-location"><i class="fas fa-map-marker-alt"></i> {{member.city}}{{member.country ? ', ' + member.country : ''}}</p>
-                            }
+                        <div class="profile-photo">
+                            <img [src]="member.photoUrl || './assets/user.png'" [alt]="member.knownAs">
+                        </div>
+                        <div class="profile-info">
+                            <div class="profile-name-row">
+                                <h3 class="profile-name">
+                                    {{ member.knownAs }}, {{ member.age }}
+                                    @if(member.isVerified === true) {
+                                        <i class="fas fa-check-circle verified-badge" title="Verified User"></i>
+                                    }
+                                </h3>
+                                <span class="profile-location">
+                                    <i class="fas fa-map-marker-alt"></i> {{ member.city }}{{ member.country ? ', ' + member.country : '' }}
+                                </span>
+                            </div>
                             @if(member.relationshipGoal) {
-                                <p class="preview-goal">{{member.relationshipGoal}}</p>
-                            }
-                            @if(member.introduction) {
-                                <div class="preview-section">
-                                    <h6>About</h6>
-                                    <p>{{member.introduction}}</p>
+                                <div class="profile-section">
+                                    <div class="profile-label">Relationship Goal</div>
+                                    <div class="profile-text goal-text">{{ member.relationshipGoal }}</div>
                                 </div>
                             }
+                            @if(member.height) {
+                                <div class="profile-section">
+                                    <div class="profile-label">Height</div>
+                                    <div class="profile-text">{{ member.height }}cm</div>
+                                </div>
+                            }
+                            @if(member.jobTitle) {
+                                <div class="profile-section">
+                                    <div class="profile-label">Job</div>
+                                    <div class="profile-text">{{ member.jobTitle }}{{ member.company ? ' at ' + member.company : '' }}</div>
+                                </div>
+                            }
+                            @if(member.education) {
+                                <div class="profile-section">
+                                    <div class="profile-label">Education</div>
+                                    <div class="profile-text">{{ member.education }}</div>
+                                </div>
+                            }
+                            @if(member.school) {
+                                <div class="profile-section">
+                                    <div class="profile-label">School</div>
+                                    <div class="profile-text">{{ member.school }}</div>
+                                </div>
+                            }
+                            <div class="profile-section">
+                                <div class="profile-label">Bio</div>
+                                <div class="profile-text">{{ member.introduction || 'No bio provided.' }}</div>
+                            </div>
+                            <div class="profile-section">
+                                <div class="profile-label">About Me</div>
+                                <div class="profile-text">{{ member.lookingFor || 'No description provided.' }}</div>
+                            </div>
                             @if(member.passions && member.passions.length > 0) {
-                                <div class="preview-section">
-                                    <h6>Passions</h6>
-                                    <div class="preview-tags">
+                                <div class="profile-section">
+                                    <div class="profile-label">Passions</div>
+                                    <div class="chip-row">
                                         @for(passion of member.passions; track passion) {
-                                            <span class="preview-tag">{{passion}}</span>
+                                            <span class="chip">{{ passion }}</span>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            <div class="profile-section">
+                                <div class="profile-label">Interests</div>
+                                <div class="chip-row">
+                                    @if(getInterestsArray().length > 0) {
+                                        @for(interest of getInterestsArray(); track interest) {
+                                            <span class="chip">{{ interest }}</span>
+                                        }
+                                    } @else {
+                                        <span class="chip muted">No interests listed</span>
+                                    }
+                                </div>
+                            </div>
+                            @if(member.languages && member.languages.length > 0) {
+                                <div class="profile-section">
+                                    <div class="profile-label">Languages</div>
+                                    <div class="chip-row">
+                                        @for(lang of member.languages; track lang) {
+                                            <span class="chip">{{ lang }}</span>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            <!-- Spotify Section -->
+                            @if(member.spotifyAnthem || (member.spotifyArtistsData && member.spotifyArtistsData.length > 0)) {
+                                <div class="profile-section spotify-section">
+                                    <div class="profile-label">
+                                        <svg class="spotify-label-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="#1DB954" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+                                        Music
+                                    </div>
+                                    
+                                    <!-- Spotify Anthem -->
+                                    @if(anthemEmbedUrl) {
+                                        <div class="spotify-anthem">
+                                            <span class="anthem-label">My Anthem</span>
+                                            <div class="spotify-embed">
+                                                <iframe 
+                                                    [src]="anthemEmbedUrl"
+                                                    width="100%" 
+                                                    height="80" 
+                                                    frameBorder="0" 
+                                                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                                                    loading="lazy">
+                                                </iframe>
+                                            </div>
+                                        </div>
+                                    }
+                                    
+                                    <!-- Top Artists -->
+                                    @if(member.spotifyArtistsData && member.spotifyArtistsData.length > 0) {
+                                        <div class="spotify-artists">
+                                            <span class="artists-label">Top Artists</span>
+                                            <div class="artists-list">
+                                                @for(artist of member.spotifyArtistsData; track artist.id) {
+                                                    <a [href]="artist.spotifyUrl" target="_blank" class="artist-item" title="Open in Spotify">
+                                                        @if(artist.imageUrl) {
+                                                            <img [src]="artist.imageUrl" [alt]="artist.name" class="artist-img" />
+                                                        } @else {
+                                                            <div class="artist-img-placeholder">
+                                                                <i class="fas fa-user"></i>
+                                                            </div>
+                                                        }
+                                                        <span class="artist-name">{{ artist.name }}</span>
+                                                    </a>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            @if(member.zodiac || member.personalityType || member.communicationStyle || member.loveStyle) {
+                                <div class="profile-section">
+                                    <div class="profile-label">Basics</div>
+                                    <div class="profile-details-grid">
+                                        @if(member.zodiac) {
+                                            <div class="detail-item"><strong>Zodiac:</strong> {{ member.zodiac }}</div>
+                                        }
+                                        @if(member.personalityType) {
+                                            <div class="detail-item"><strong>Personality:</strong> {{ member.personalityType }}</div>
+                                        }
+                                        @if(member.communicationStyle) {
+                                            <div class="detail-item"><strong>Communication:</strong> {{ member.communicationStyle }}</div>
+                                        }
+                                        @if(member.loveStyle) {
+                                            <div class="detail-item"><strong>Love Style:</strong> {{ member.loveStyle }}</div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            @if(member.pets || member.drinking || member.smoking || member.workout || member.dietaryPreference || member.sleepingHabits) {
+                                <div class="profile-section">
+                                    <div class="profile-label">Lifestyle</div>
+                                    <div class="profile-details-grid">
+                                        @if(member.pets) {
+                                            <div class="detail-item"><strong>Pets:</strong> {{ member.pets }}</div>
+                                        }
+                                        @if(member.drinking) {
+                                            <div class="detail-item"><strong>Drinking:</strong> {{ member.drinking }}</div>
+                                        }
+                                        @if(member.smoking) {
+                                            <div class="detail-item"><strong>Smoking:</strong> {{ member.smoking }}</div>
+                                        }
+                                        @if(member.workout) {
+                                            <div class="detail-item"><strong>Workout:</strong> {{ member.workout }}</div>
+                                        }
+                                        @if(member.dietaryPreference) {
+                                            <div class="detail-item"><strong>Diet:</strong> {{ member.dietaryPreference }}</div>
+                                        }
+                                        @if(member.sleepingHabits) {
+                                            <div class="detail-item"><strong>Sleeping:</strong> {{ member.sleepingHabits }}</div>
                                         }
                                     </div>
                                 </div>
@@ -384,5 +698,25 @@
             </div>
         </div>
         </div>
-    </div> 
+    </div>
+    
+    <!-- Spotify Anthem Search Modal -->
+    <app-spotify-search
+        [showModal]="showSpotifyAnthemModal"
+        [mode]="'track'"
+        [title]="'Choose Your Anthem'"
+        (closeModal)="closeSpotifyAnthemModal()"
+        (trackSelected)="onAnthemSelected($event)">
+    </app-spotify-search>
+
+    <!-- Spotify Artists Search Modal -->
+    <app-spotify-search
+        [showModal]="showSpotifyArtistsModal"
+        [mode]="'artist'"
+        [title]="'Add Your Top Artists'"
+        [selectedArtists]="selectedArtists"
+        [maxArtists]="5"
+        (closeModal)="closeSpotifyArtistsModal()"
+        (artistsSelected)="onArtistsSelected($event)">
+    </app-spotify-search>
 }

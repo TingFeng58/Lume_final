@@ -7,6 +7,7 @@ export interface Message {
     recipientUsername: string;
     recipientPhotoUrl: string;
     content: string;
+    photoUrl?: string;
     dateRead?: Date;
     messageSent: Date;
 }

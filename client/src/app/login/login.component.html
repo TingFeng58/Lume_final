@@ -9,33 +9,51 @@
                 
                 <form (ngSubmit)="login()" class="login-form">
                     <div class="form-group">
-                        <label for="username">Username</label>
+                        <label for="usernameOrEmail">Username or Email</label>
                         <input 
                             type="text" 
-                            id="username" 
-                            name="username"
+                            id="usernameOrEmail" 
+                            name="usernameOrEmail"
                             class="form-control" 
-                            [(ngModel)]="model.username"
+                            [(ngModel)]="model.usernameOrEmail"
                             required
-                            autocomplete="username">
+                            autocomplete="username"
+                            placeholder="Enter your username or email">
                     </div>
                     
                     <div class="form-group">
                         <label for="password">Password</label>
-                        <input 
-                            type="password" 
-                            id="password" 
-                            name="password"
-                            class="form-control" 
-                            [(ngModel)]="model.password"
-                            required
-                            autocomplete="current-password">
+                        <div class="password-input-wrapper">
+                            <input 
+                                [type]="showPassword ? 'text' : 'password'"
+                                id="password" 
+                                name="password"
+                                class="form-control" 
+                                [(ngModel)]="model.password"
+                                required
+                                autocomplete="current-password"
+                                placeholder="Enter your password">
+                            <button type="button" class="password-toggle" (click)="togglePasswordVisibility()" tabindex="-1">
+                                <i class="fas" [class.fa-eye]="!showPassword" [class.fa-eye-slash]="showPassword"></i>
+                            </button>
+                        </div>
+                        <a routerLink="/forgot-password" class="forgot-password-link">
+                            Forgot Password?
+                        </a>
                     </div>
                     
                     <button type="submit" class="btn-login">
                         <i class="fas fa-sign-in-alt me-2"></i>Login
                     </button>
                 </form>
+                
+                <div class="divider">
+                    <span>OR</span>
+                </div>
+                
+                <div class="google-signin-section">
+                    <div id="google-signin-button"></div>
+                </div>
                 
                 <div class="login-footer">
                     <p class="register-prompt">
@@ -53,4 +71,3 @@
         }
     </div>
 </div>
-

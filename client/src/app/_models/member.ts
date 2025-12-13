@@ -1,6 +1,16 @@
 import { Photo } from "./photo"
 import { Prompt } from "./prompt"
 
+export interface SpotifyArtistData {
+    id: string
+    name: string
+    imageUrl?: string
+    spotifyUrl?: string
+    followers?: number
+    genres?: string[]
+    uri?: string
+}
+
 export interface Member {
     id: number
     userName: string
@@ -40,6 +50,7 @@ export interface Member {
     prompts?: Prompt[]
     spotifyAnthem?: string
     spotifyArtists?: string[]
+    spotifyArtistsData?: SpotifyArtistData[]
     hideAge?: boolean
     hideDistance?: boolean
     enableDiscovery?: boolean
@@ -49,4 +60,8 @@ export interface Member {
     googleId?: string
     googleEmail?: string
     isVerified?: boolean
+    
+    // Location coordinates for distance calculation
+    latitude?: number
+    longitude?: number
   }

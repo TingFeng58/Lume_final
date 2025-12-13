@@ -65,6 +65,24 @@ namespace API
         // Admin management fields
         public bool IsVerified { get; set; } = false;
         public UserStatus Status { get; set; } = UserStatus.Active;
+        public DateTime? SuspendedUntil { get; set; }
+        public string SuspensionReason { get; set; }
+        
+        // Block/Hide relationships
+        public List<UserBlock> BlockedUsers { get; set; } = new(); // Users this user has blocked
+        public List<UserBlock> BlockedByUsers { get; set; } = new(); // Users who have blocked this user
+        public List<UserHide> HiddenUsers { get; set; } = new(); // Users this user has hidden
+        
+        // Location coordinates for distance calculation
+        public double? Latitude { get; set; }
+        public double? Longitude { get; set; }
+        
+        // Notification preferences (stored as JSON)
+        public string EmailNotificationsJson { get; set; }
+        public string PushNotificationsJson { get; set; }
+        
+        // Theme preference
+        public string ThemePreference { get; set; } = "system";
     }
 
     public enum UserStatus

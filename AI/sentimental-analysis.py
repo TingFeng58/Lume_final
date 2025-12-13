@@ -26,7 +26,7 @@ GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-2.5-flash')
 gemini_available = False
 gemini_model = None
 
-if GEMINI_API_KEY and GEMINI_API_KEY != 'your_gemini_api_key_here':
+if GEMINI_API_KEY and GEMINI_API_KEY != 'AIzaSyDgs6_k2lZmIaysKOCOcr2BNFkEwma2dWg':
     try:
         genai.configure(api_key=GEMINI_API_KEY)
         # Try to initialize the model

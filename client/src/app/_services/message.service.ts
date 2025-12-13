@@ -3,6 +3,7 @@ import { environment } from '../../environments/environment';
 import { HttpClient } from '@angular/common/http';
 import { getPaginatedResult, getPaginationHeaders } from './paginationHelper';
 import { Message } from '../_models/message';
+import { Conversation } from '../_models/conversation';
 import { HubConnection, HubConnectionBuilder, HubConnectionState, IRetryPolicy, RetryContext } from '@microsoft/signalr';
 import { User } from '../_models/user';
 import { BehaviorSubject, take } from 'rxjs';
@@ -121,7 +122,7 @@ export class MessageService {
     return this.http.get<Message[]>(this.baseUrl + 'messages/thread/' + username);
   }
 
-  async sendMessage(username: string, content: string): Promise<void>{
+  async sendMessage(username: string, content: string, photoUrl?: string, publicId?: string): Promise<void>{
     if (!this.hubConnection) {
       console.error('Hub connection not established');
       throw new Error('Connection not established. Please refresh the page.');
@@ -196,7 +197,12 @@ export class MessageService {
     
     try {
       // Add timeout to prevent hanging
-      const sendPromise = this.hubConnection.invoke('SendMessage', {recipientUsername: username, content});
+      const sendPromise = this.hubConnection.invoke('SendMessage', {
+        recipientUsername: username, 
+        content: content || '',
+        photoUrl: photoUrl || '',
+        publicId: publicId || ''
+      });
       const timeoutPromise = new Promise((_, reject) => 
         setTimeout(() => reject(new Error('Message send timeout. Please try again.')), 10000)
       );
@@ -223,5 +229,15 @@ export class MessageService {
 
   deleteMessage(id: number){
     return this.http.delete(this.baseUrl + 'messages/' + id)
+  }
+
+  getConversations(){
+    return this.http.get<Conversation[]>(this.baseUrl + 'messages/conversations');
+  }
+
+  uploadMessagePhoto(file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<{ url: string; publicId: string }>(this.baseUrl + 'messages/upload', formData);
   }
 }

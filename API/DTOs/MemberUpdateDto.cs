@@ -31,10 +31,20 @@ namespace API.DTOs
         public List<PromptDto> Prompts { get; set; } = new();
         public string SpotifyAnthem { get; set; }
         public List<string> SpotifyArtists { get; set; } = new();
+        public List<SpotifyArtistDataDto> SpotifyArtistsData { get; set; } = new();
         public bool HideAge { get; set; }
         public bool HideDistance { get; set; }
         public bool EnableDiscovery { get; set; } = true;
         public string DiscoveryPreference { get; set; } = "balanced";
         public bool SmartPhotosEnabled { get; set; } = false;
+        
+        // Location coordinates for distance calculation
+        public double? Latitude { get; set; }
+        public double? Longitude { get; set; }
+        
+        // Notification preferences
+        public string EmailNotificationsJson { get; set; }
+        public string PushNotificationsJson { get; set; }
+        public string ThemePreference { get; set; }
     }
 }

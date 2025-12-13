@@ -7,6 +7,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyCnDcNdXfTU5loroFNsOrVMp-8UD55tVxM&libraries=places&callback=initGoogleMaps" async defer></script>
+  <script>
+    // Global callback for Google Maps initialization
+    window.initGoogleMaps = function() {
+      console.log('Google Maps API loaded successfully');
+      window.googleMapsLoaded = true;
+      // Dispatch custom event for Angular to listen
+      window.dispatchEvent(new Event('googleMapsLoaded'));
+    };
+    
+    // Error handler for Google Maps loading
+    window.gm_authFailure = function() {
+      console.error('Google Maps API authentication failed. Please check API key configuration.');
+      window.googleMapsError = true;
+      window.dispatchEvent(new Event('googleMapsError'));
+    };
+  </script>
 </head>
 <body>
   <app-root></app-root>

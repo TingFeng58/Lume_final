@@ -26,9 +26,22 @@ namespace API.Data
 
         public IReportRepository ReportRepository => new ReportRepository(_context);
 
+        public IBlockRepository BlockRepository => new BlockRepository(_context);
+
+        public IUnsuspendRequestRepository UnsuspendRequestRepository => new UnsuspendRequestRepository(_context, _mapper);
+
         public async Task<bool> Complete()
         {
-            return await _context.SaveChangesAsync() > 0;
+            try
+            {
+                var result = await _context.SaveChangesAsync();
+                return result > 0;
+            }
+            catch (Exception ex)
+            {
+                // Log the exception for debugging
+                throw new Exception($"Error saving changes: {ex.Message}", ex);
+            }
         }
 
         public bool HasChanges()

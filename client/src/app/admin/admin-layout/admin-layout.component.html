@@ -47,7 +47,7 @@
                 <i class="fas fa-users me-2"></i>User Management
               </a>
             </li>
-            <li class="nav-item" *appHasRole="['Admin', 'Moderator']">
+            <li class="nav-item" *appHasRole="['Admin']">
               <a class="nav-link" 
                  [class.active]="isActiveRoute('/admin/photos')"
                  routerLink="/admin/photos" 
@@ -61,14 +61,6 @@
                  routerLink="/admin/reports" 
                  routerLinkActive="active">
                 <i class="fas fa-flag me-2"></i>Reports
-              </a>
-            </li>
-            <li class="nav-item" *appHasRole="['Admin']">
-              <a class="nav-link" 
-                 [class.active]="isActiveRoute('/admin/settings')"
-                 routerLink="/admin/settings" 
-                 routerLinkActive="active">
-                <i class="fas fa-cog me-2"></i>Settings
               </a>
             </li>
           </ul>

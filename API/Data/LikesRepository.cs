@@ -54,17 +54,45 @@ namespace API.Data
                 // Find intersection: users who I liked AND who liked me (mutual matches)
                 var mutualUserIds = usersILiked.Intersect(usersWhoLikedMe).ToList();
                 
-                // Query users with mutual matches, excluding current user
+                // Get blocked user IDs
+                var blockedUserIds = await _context.UserBlocks
+                    .Where(ub => ub.BlockerId == likesParams.UserId || ub.BlockedUserId == likesParams.UserId)
+                    .Select(ub => ub.BlockerId == likesParams.UserId ? ub.BlockedUserId : ub.BlockerId)
+                    .ToListAsync();
+                
+                // Query users with mutual matches, excluding current user and blocked users
                 if(mutualUserIds.Any())
                 {
-                    users = _context.Users
-                        .Where(u => mutualUserIds.Contains(u.Id) && u.Id != likesParams.UserId)
-                        .OrderBy(u => u.UserName);
+                    var filteredMutualIds = mutualUserIds.Where(id => !blockedUserIds.Contains(id)).ToList();
+                    if(filteredMutualIds.Any())
+                    {
+                        users = _context.Users
+                            .Where(u => filteredMutualIds.Contains(u.Id) && u.Id != likesParams.UserId)
+                            .OrderBy(u => u.UserName);
+                    }
+                    else
+                    {
+                        users = _context.Users.Where(u => false);
+                    }
                 }
                 else
                 {
                     // Return empty query if no mutual matches
                     users = _context.Users.Where(u => false);
+                }
+            }
+
+            // Filter blocked users from liked/likedBy queries (mutual already filtered above)
+            if (likesParams.Predicate != "mutual")
+            {
+                var blockedUserIds = await _context.UserBlocks
+                    .Where(ub => ub.BlockerId == likesParams.UserId || ub.BlockedUserId == likesParams.UserId)
+                    .Select(ub => ub.BlockerId == likesParams.UserId ? ub.BlockedUserId : ub.BlockerId)
+                    .ToListAsync();
+
+                if (blockedUserIds.Any())
+                {
+                    users = users.Where(u => !blockedUserIds.Contains(u.Id));
                 }
             }
 

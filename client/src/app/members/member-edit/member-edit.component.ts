@@ -1,7 +1,9 @@
-import { Component, HostListener, inject, OnInit, ViewChild } from '@angular/core';
+import { Component, HostListener, inject, OnInit, ViewChild, ElementRef, AfterViewInit } from '@angular/core';
 import { AccountService } from '../../_services/account.service';
 import { MembersService } from '../../_services/members.service';
 import { MachineLearningService } from '../../_services/machineLearning.service';
+import { LocationService, LocationDetails } from '../../_services/location.service';
+import { SpotifyService, SpotifyTrack, SpotifyArtist } from '../../_services/spotify.service';
 import { Member } from '../../_models/member';
 import { User } from '../../_models/user';
 import { take } from 'rxjs';
@@ -10,9 +12,11 @@ import { ToastrService } from 'ngx-toastr';
 import { CommonModule } from '@angular/common';
 import { PhotoEditorComponent } from "../photo-editor/photo-editor.component";
 import { PassionsSelectorComponent } from '../passions-selector/passions-selector.component';
+import { SpotifySearchComponent } from '../spotify-search/spotify-search.component';
 import { TimeagoPipe } from '../../_pipes/timeago.pipe';
 import { Router } from '@angular/router';
 import { Prompt } from '../../_models/prompt';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import {
   RELATIONSHIP_GOALS,
   LANGUAGES,
@@ -36,13 +40,14 @@ import {
 @Component({
   selector: 'app-member-edit',
   standalone: true,
-  imports: [FormsModule, CommonModule, PhotoEditorComponent, PassionsSelectorComponent, TimeagoPipe],
+  imports: [FormsModule, CommonModule, PhotoEditorComponent, PassionsSelectorComponent, SpotifySearchComponent, TimeagoPipe],
   templateUrl: './member-edit.component.html',
   styleUrl: './member-edit.component.scss'
 })
-export class MemberEditComponent implements OnInit{
+export class MemberEditComponent implements OnInit, AfterViewInit {
 
-  @ViewChild('editForm') editForm: NgForm | undefined;  
+  @ViewChild('editForm') editForm: NgForm | undefined;
+  
   @HostListener('window:beforeunload', ['$event']) unloadNotification($event: any){
     if(this.editForm?.dirty){
       $event.returnValue = true;
@@ -86,10 +91,27 @@ export class MemberEditComponent implements OnInit{
   showPassionsModal = false;
   showLanguagesModal = false;
   showSpotifyAnthemModal = false;
+  showSpotifyArtistsModal = false;
+  
+  // Location detection state
+  isDetectingLocation = false;
+  locationError: string | null = null;
+  
+  // Spotify state
+  selectedAnthem: SpotifyTrack | null = null;
+  selectedArtists: SpotifyArtist[] = [];
+  anthemEmbedUrl: SafeResourceUrl | null = null;
+  
+  // Blocked users state
+  blockedUsers: any[] = [];
+  isLoadingBlockedUsers = false;
   
   private accountService: AccountService = inject(AccountService);
   private membersService: MembersService = inject(MembersService);
   private machineLearningService: MachineLearningService = inject(MachineLearningService);
+  private locationService: LocationService = inject(LocationService);
+  private spotifyService: SpotifyService = inject(SpotifyService);
+  private sanitizer: DomSanitizer = inject(DomSanitizer);
   private toastr: ToastrService = inject(ToastrService);
   private router: Router = inject(Router);
   
@@ -104,6 +126,67 @@ export class MemberEditComponent implements OnInit{
 
   ngOnInit(): void {
     this.loadMember();
+    this.loadBlockedUsers();
+  }
+
+  ngAfterViewInit(): void {
+    // No manual input initialization needed - only auto-detect
+  }
+
+  /**
+   * Detect location using GPS with IP fallback
+   */
+  detectLocation(): void {
+    this.isDetectingLocation = true;
+    this.locationError = null;
+
+    this.locationService.detectLocationWithFallback().subscribe({
+      next: (location: LocationDetails) => {
+        this.isDetectingLocation = false;
+        if (this.member) {
+          this.member.city = location.city;
+          this.member.country = location.country;
+          this.member.latitude = location.latitude;
+          this.member.longitude = location.longitude;
+          
+          // Automatically save location to database
+          this.saveLocationUpdate();
+          
+          this.toastr.success(`Location detected: ${location.city}, ${location.country}`);
+        }
+      },
+      error: (error: string) => {
+        this.isDetectingLocation = false;
+        this.locationError = error;
+        this.toastr.error(error, 'Location Detection Failed');
+      }
+    });
+  }
+
+  /**
+   * Save location update to database
+   */
+  private saveLocationUpdate(): void {
+    if (!this.member) return;
+
+    const locationUpdate: any = {
+      city: this.member.city,
+      country: this.member.country,
+      latitude: this.member.latitude,
+      longitude: this.member.longitude
+    };
+
+    this.membersService.updateMember(locationUpdate).subscribe({
+      next: () => {
+        console.log('Location saved successfully');
+        // Reload member to ensure data is synced
+        this.loadMember();
+      },
+      error: (error) => {
+        // Don't show error toast here - the error interceptor handles 400 errors
+        console.error('Failed to save location:', error);
+      }
+    });
   }
 
   loadMember(){
@@ -121,8 +204,62 @@ export class MemberEditComponent implements OnInit{
         if(this.member.enableDiscovery === undefined) this.member.enableDiscovery = true;
         // Store original text for revert functionality
         this.originalText = this.member.introduction || '';
+        
+        // Load Spotify anthem if exists
+        this.loadSpotifyAnthem();
+        
+        // Load Spotify artists if exists
+        this.loadSpotifyArtists();
       }
     })
+  }
+
+  private loadSpotifyAnthem(): void {
+    if (!this.member?.spotifyAnthem) {
+      this.selectedAnthem = null;
+      this.anthemEmbedUrl = null;
+      return;
+    }
+
+    // Extract track ID from stored URI or ID
+    const trackId = this.spotifyService.extractTrackId(this.member.spotifyAnthem);
+    if (trackId) {
+      // Get track details from Spotify
+      this.spotifyService.getTrack(trackId).subscribe({
+        next: (track) => {
+          if (track) {
+            this.selectedAnthem = track;
+            this.anthemEmbedUrl = this.sanitizer.bypassSecurityTrustResourceUrl(
+              this.spotifyService.getTrackEmbedUrl(trackId)
+            );
+          }
+        },
+        error: () => {
+          // Just show embed if we can't get details
+          this.anthemEmbedUrl = this.sanitizer.bypassSecurityTrustResourceUrl(
+            this.spotifyService.getTrackEmbedUrl(trackId)
+          );
+        }
+      });
+    }
+  }
+
+  private loadSpotifyArtists(): void {
+    if (!this.member?.spotifyArtistsData || this.member.spotifyArtistsData.length === 0) {
+      this.selectedArtists = [];
+      return;
+    }
+
+    // Parse stored artists data
+    this.selectedArtists = this.member.spotifyArtistsData.map((artist: any) => ({
+      id: artist.id,
+      name: artist.name,
+      imageUrl: artist.imageUrl,
+      spotifyUrl: artist.spotifyUrl || '',
+      followers: artist.followers || 0,
+      genres: artist.genres || [],
+      uri: artist.uri || `spotify:artist:${artist.id}`
+    }));
   }
 
   enhanceText() {
@@ -233,7 +370,9 @@ export class MemberEditComponent implements OnInit{
       hideAge: this.member.hideAge || false,
       hideDistance: this.member.hideDistance || false,
       enableDiscovery: this.member.enableDiscovery !== undefined ? this.member.enableDiscovery : true,
-      smartPhotosEnabled: this.smartPhotos
+      smartPhotosEnabled: this.smartPhotos,
+      latitude: this.member.latitude,
+      longitude: this.member.longitude
     };
     
     this.membersService.updateMember(updateData as any).subscribe({
@@ -243,7 +382,8 @@ export class MemberEditComponent implements OnInit{
         this.loadMember(); // Reload to get updated data
       },
       error: err => {
-        this.toastr.error('Failed to update profile: ' + (err.error || 'Unknown error'));
+        // Don't show error toast here - the error interceptor already handles it
+        console.error('Profile update error:', err);
       }
     });
   }
@@ -320,9 +460,75 @@ export class MemberEditComponent implements OnInit{
     this.showSpotifyAnthemModal = false;
   }
 
-  connectSpotify(){
-    // TODO: Implement Spotify OAuth connection
-    this.toastr.info('Spotify connection coming soon!');
+  openSpotifyArtistsModal(){
+    this.showSpotifyArtistsModal = true;
+  }
+
+  closeSpotifyArtistsModal(){
+    this.showSpotifyArtistsModal = false;
+  }
+
+  onAnthemSelected(track: SpotifyTrack): void {
+    this.selectedAnthem = track;
+    if (this.member) {
+      this.member.spotifyAnthem = track.id; // Store track ID
+      this.anthemEmbedUrl = this.sanitizer.bypassSecurityTrustResourceUrl(
+        this.spotifyService.getTrackEmbedUrl(track.id)
+      );
+      // Mark form as dirty to enable save button
+      this.editForm?.form.markAsDirty();
+    }
+    this.toastr.success(`Anthem set: ${track.name} by ${track.artistName}`);
+  }
+
+  removeAnthem(): void {
+    this.selectedAnthem = null;
+    this.anthemEmbedUrl = null;
+    if (this.member) {
+      this.member.spotifyAnthem = '';
+      this.editForm?.form.markAsDirty();
+    }
+    this.toastr.info('Anthem removed');
+  }
+
+  onArtistsSelected(artists: SpotifyArtist[]): void {
+    this.selectedArtists = artists;
+    if (this.member) {
+      // Store both IDs (for compatibility) and full data
+      this.member.spotifyArtists = artists.map(a => a.id);
+      this.member.spotifyArtistsData = artists.map(a => ({
+        id: a.id,
+        name: a.name,
+        imageUrl: a.imageUrl,
+        spotifyUrl: a.spotifyUrl,
+        followers: a.followers,
+        genres: a.genres,
+        uri: a.uri
+      }));
+      // Mark form as dirty to enable save button
+      this.editForm?.form.markAsDirty();
+    }
+    this.toastr.success(`${artists.length} artist(s) selected`);
+  }
+
+  removeArtist(artist: SpotifyArtist): void {
+    const index = this.selectedArtists.findIndex(a => a.id === artist.id);
+    if (index > -1) {
+      this.selectedArtists.splice(index, 1);
+      if (this.member) {
+        this.member.spotifyArtists = this.selectedArtists.map(a => a.id);
+        this.member.spotifyArtistsData = this.selectedArtists.map(a => ({
+          id: a.id,
+          name: a.name,
+          imageUrl: a.imageUrl,
+          spotifyUrl: a.spotifyUrl,
+          followers: a.followers,
+          genres: a.genres,
+          uri: a.uri
+        }));
+        this.editForm?.form.markAsDirty();
+      }
+    }
   }
 
   logout(){
@@ -365,5 +571,66 @@ export class MemberEditComponent implements OnInit{
     if(this.member.prompts && this.member.prompts.length > 0) completed += 3;
     
     return Math.round((completed / total) * 100);
+  }
+
+  loadBlockedUsers(): void {
+    this.isLoadingBlockedUsers = true;
+    this.membersService.getBlockedUsers().subscribe({
+      next: (users) => {
+        this.blockedUsers = users;
+        this.isLoadingBlockedUsers = false;
+      },
+      error: (err) => {
+        console.error('Error loading blocked users:', err);
+        this.isLoadingBlockedUsers = false;
+      }
+    });
+  }
+
+  unblockUser(username: string): void {
+    if (!confirm(`Are you sure you want to unblock ${username}? They will be able to see your profile again.`)) {
+      return;
+    }
+
+    this.membersService.unblockUser(username).subscribe({
+      next: () => {
+        this.toastr.success(`${username} has been unblocked`);
+        this.loadBlockedUsers(); // Reload the list
+      },
+      error: (err) => {
+        console.error('Error unblocking user:', err);
+        this.toastr.error('Failed to unblock user');
+      }
+    });
+  }
+
+  formatBlockDate(dateString: string): string {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    
+    if (diffDays === 0) return 'today';
+    if (diffDays === 1) return 'yesterday';
+    if (diffDays < 7) return `${diffDays} days ago`;
+    if (diffDays < 30) {
+      const weeks = Math.floor(diffDays / 7);
+      return `${weeks} week${weeks > 1 ? 's' : ''} ago`;
+    }
+    if (diffDays < 365) {
+      const months = Math.floor(diffDays / 30);
+      return `${months} month${months > 1 ? 's' : ''} ago`;
+    }
+    const years = Math.floor(diffDays / 365);
+    return `${years} year${years > 1 ? 's' : ''} ago`;
+  }
+
+  getInterestsArray(): string[] {
+    if (!this.member?.interests) return [];
+    if (typeof this.member.interests === 'string') {
+      return this.member.interests.split(',').map(i => i.trim()).filter(i => i.length > 0);
+    }
+    return [];
   }
 }

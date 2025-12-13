@@ -70,4 +70,51 @@ export class AccountService {
   getDecodedToken(token: string){
     return JSON.parse(atob(token.split('.')[1]));
   }
+
+  forgotPassword(email: string) {
+    return this.http.post(this.baseUrl + 'account/forgot-password', { email });
+  }
+
+  resetPassword(resetData: { email: string; token: string; newPassword: string; confirmPassword: string }) {
+    return this.http.post<User>(this.baseUrl + 'account/reset-password', resetData).pipe(
+      map(user => {
+        if (user) {
+          this.setCurrentUser(user);
+          return user;
+        }
+        return user;
+      })
+    );
+  }
+
+  verifyEmail(token: string, email: string) {
+    return this.http.post(this.baseUrl + `account/verify-email?token=${encodeURIComponent(token)}&email=${encodeURIComponent(email)}`, {});
+  }
+
+  googleLogin(googleUser: { googleId: string; email: string; name: string; imageUrl?: string }) {
+    return this.http.post<User>(this.baseUrl + 'account/google-login', {
+      GoogleId: googleUser.googleId,
+      Email: googleUser.email,
+      Name: googleUser.name,
+      PhotoUrl: googleUser.imageUrl || ''
+    }).pipe(
+      map(user => {
+        if (user) {
+          this.setCurrentUser(user);
+          return user;
+        }
+        return user;
+      })
+    );
+  }
+
+  deleteAccount() {
+    return this.http.delete(this.baseUrl + 'account/delete-account').pipe(
+      map(() => {
+        // Logout user after account deletion
+        this.logout();
+        return true;
+      })
+    );
+  }
 }

@@ -13,10 +13,12 @@ namespace API.Controllers
     {
         private readonly IUnitOfWork _uow;
         public readonly IMapper _mapper;
-        public MessagesController(IUnitOfWork uow, IMapper mapper)
+        private readonly IPhotoService _photoService;
+        public MessagesController(IUnitOfWork uow, IMapper mapper, IPhotoService photoService)
         {
             _uow = uow;
             _mapper = mapper;
+            _photoService = photoService;
         }
 
         [HttpPost]
@@ -48,7 +50,9 @@ namespace API.Controllers
                 Recipient = recipient,
                 SenderUsername = sender.UserName,
                 RecipientUsername = recipient.UserName,
-                Content = createMessageDto.Content
+                Content = createMessageDto.Content,
+                PhotoUrl = createMessageDto.PhotoUrl,
+                PublicId = createMessageDto.PublicId
             };
 
             _uow.MessageRepository.AddMessage(message);
@@ -70,6 +74,32 @@ namespace API.Controllers
                 messages.TotalCount, messages.TotalPage));
 
             return messages;
+        }
+
+        [HttpGet("conversations")]
+        public async Task<ActionResult<IEnumerable<ConversationDto>>> GetConversations()
+        {
+            var username = User.GetUsername();
+            var conversations = await _uow.MessageRepository.GetConversations(username);
+            return Ok(conversations);
+        }
+
+        [HttpPost("upload")]
+        public async Task<ActionResult<object>> UploadMessagePhoto(IFormFile file)
+        {
+            if (file == null || file.Length == 0)
+                return BadRequest("No file uploaded.");
+
+            var result = await _photoService.AddPhotoAsync(file);
+
+            if (result.Error != null)
+                return BadRequest(result.Error.Message);
+
+            return Ok(new
+            {
+                url = result.SecureUrl.AbsoluteUri,
+                publicId = result.PublicId
+            });
         }
 
         [HttpDelete("{id}")]

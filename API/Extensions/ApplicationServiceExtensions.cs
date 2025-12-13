@@ -16,7 +16,8 @@ namespace API.Extensions
             // Configure the application's DbContext to use a SQLite database
             services.AddDbContext<DataContext>(opt => 
             {
-                opt.UseSqlite(config.GetConnectionString("DefaultConnection")); // Use the connection string named "DefaultConnection" from the configuration
+                opt.UseSqlite(config.GetConnectionString("DefaultConnection")); 
+                // Use the connection string named "DefaultConnection" from the configuration
             });
             
             // Add CORS (Cross-Origin Resource Sharing) services to the application
@@ -46,6 +47,10 @@ namespace API.Extensions
 
             // Add matchmaking service for K-Means clustering
             services.AddScoped<IMatchmakingService, MatchmakingService>();
+
+            // Add Spotify service for music integration
+            services.Configure<SpotifySettings>(config.GetSection("SpotifySettings"));
+            services.AddScoped<ISpotifyService, SpotifyService>();
 
             // Return the service collection to allow for method chaining
             return services;

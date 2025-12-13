@@ -25,7 +25,8 @@ public class PhotoRepository(DataContext context) : IPhotoRepository
                     UserId = u.AppUserId,
                     Url = u.Url,
                     UserPhotoUrl = u.AppUser.Photos.Where(p => p.IsMain && p.IsApproved).Select(p => p.Url).FirstOrDefault(),
-                    IsApproved = u.IsApproved
+                    IsApproved = u.IsApproved,
+                    UploadedAt = u.DateAdded
                 }).ToListAsync();
     }
 

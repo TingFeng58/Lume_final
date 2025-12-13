@@ -70,6 +70,87 @@
     border-color: var(--secondary-color);
     box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.1);
   }
+  
+  &::placeholder {
+    color: #adb5bd;
+  }
+}
+
+.password-input-wrapper {
+  position: relative;
+  
+  .form-control {
+    padding-right: 2.5rem;
+  }
+}
+
+.password-toggle {
+  position: absolute;
+  right: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: #6c757d;
+  cursor: pointer;
+  padding: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s;
+  
+  &:hover {
+    color: var(--secondary-color, #4f8cff);
+  }
+  
+  i {
+    font-size: 1rem;
+  }
+}
+
+.forgot-password-link {
+  display: block;
+  text-align: right;
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--secondary-color, #4f8cff);
+  text-decoration: none;
+  
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  margin: 1.5rem 0;
+  
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  
+  span {
+    padding: 0 1rem;
+    color: #6c757d;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+}
+
+.google-signin-section {
+  margin-top: 1rem;
+  display: flex;
+  justify-content: center;
+  
+  #google-signin-button {
+    display: flex;
+    justify-content: center;
+  }
 }
 
 .btn-login {

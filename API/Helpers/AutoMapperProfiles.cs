@@ -27,9 +27,23 @@ namespace API.Helpers
                         opt => opt.MapFrom(src => DeserializeJsonList<PromptDto>(src.PromptsJson)))
                 .ForMember(dest => dest.SpotifyArtists,
                         opt => opt.MapFrom(src => DeserializeJsonList<string>(src.SpotifyArtistsJson)))
+                .ForMember(dest => dest.SpotifyArtistsData,
+                        opt => opt.MapFrom(src => DeserializeJsonList<SpotifyArtistDataDto>(src.SpotifyArtistsJson)))
                 // Explicitly map IsVerified to ensure it's included
                 .ForMember(dest => dest.IsVerified,
-                        opt => opt.MapFrom(src => src.IsVerified));
+                        opt => opt.MapFrom(src => src.IsVerified))
+                // Explicitly map location coordinates to ensure they're included
+                .ForMember(dest => dest.Latitude,
+                        opt => opt.MapFrom(src => src.Latitude))
+                .ForMember(dest => dest.Longitude,
+                        opt => opt.MapFrom(src => src.Longitude))
+                // Map notification preferences
+                .ForMember(dest => dest.EmailNotificationsJson,
+                        opt => opt.MapFrom(src => src.EmailNotificationsJson))
+                .ForMember(dest => dest.PushNotificationsJson,
+                        opt => opt.MapFrom(src => src.PushNotificationsJson))
+                .ForMember(dest => dest.ThemePreference,
+                        opt => opt.MapFrom(src => src.ThemePreference));
 
             // Create a simple mapping between the Photo class and the PhotoDto class, where all matching properties will be mapped automatically
             CreateMap<Photo, PhotoDto>();
@@ -43,7 +57,21 @@ namespace API.Helpers
                 .ForMember(dest => dest.PromptsJson,
                         opt => opt.MapFrom(src => SerializeJsonList(src.Prompts)))
                 .ForMember(dest => dest.SpotifyArtistsJson,
-                        opt => opt.MapFrom(src => SerializeJsonList(src.SpotifyArtists)))
+                        opt => opt.MapFrom(src => src.SpotifyArtistsData != null && src.SpotifyArtistsData.Count > 0 
+                            ? SerializeJsonList(src.SpotifyArtistsData) 
+                            : SerializeJsonList(src.SpotifyArtists)))
+                // Explicitly map location coordinates to ensure they're saved
+                .ForMember(dest => dest.Latitude,
+                        opt => opt.MapFrom(src => src.Latitude))
+                .ForMember(dest => dest.Longitude,
+                        opt => opt.MapFrom(src => src.Longitude))
+                // Map notification preferences
+                .ForMember(dest => dest.EmailNotificationsJson,
+                        opt => opt.MapFrom(src => src.EmailNotificationsJson))
+                .ForMember(dest => dest.PushNotificationsJson,
+                        opt => opt.MapFrom(src => src.PushNotificationsJson))
+                .ForMember(dest => dest.ThemePreference,
+                        opt => opt.MapFrom(src => src.ThemePreference))
                 // Ignore properties that shouldn't be updated from DTO
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
                 .ForMember(dest => dest.UserName, opt => opt.Ignore())

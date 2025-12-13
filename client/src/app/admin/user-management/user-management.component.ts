@@ -30,7 +30,7 @@ export class UserManagementComponent implements OnInit {
   filteredUsers: UserWithDetails[] = [];
   loading = true;
   bsModalRef: BsModalRef<RolesModalComponent> = new BsModalRef<RolesModalComponent>();
-  availableRoles = ['Admin', 'Moderator', 'Member'];
+  availableRoles = ['Admin', 'Member'];
   
   // Filters
   searchTerm: string = '';
@@ -152,5 +152,10 @@ export class UserManagementComponent implements OnInit {
 
   private arrayEqual(arr1: any[], arr2: any[]) {
     return JSON.stringify(arr1.sort()) === JSON.stringify(arr2.sort());
+  }
+
+  getDisplayRoles(roles: string[]): string[] {
+    // Filter out "Moderator" role from display, show only "Admin" and "Member"
+    return roles.filter(role => role.toLowerCase() !== 'moderator');
   }
 }

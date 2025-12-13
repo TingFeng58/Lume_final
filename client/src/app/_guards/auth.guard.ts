@@ -24,7 +24,7 @@ export const authGuard: CanActivateFn = (route, state) => {
     accountService.setCurrentUser(user);
     
     // Redirect admins away from user routes to admin dashboard
-    if (user.roles && (user.roles.includes('Admin') || user.roles.includes('Moderator'))) {
+    if (user.roles && user.roles.includes('Admin')) {
       // If trying to access user routes (not admin routes and not login), redirect to admin
       if (state.url !== '/admin' && !state.url.startsWith('/admin') && 
           state.url !== '/login' && state.url !== '/') {
@@ -38,7 +38,7 @@ export const authGuard: CanActivateFn = (route, state) => {
     map(user => {
       if(user) {
         // Redirect admins away from user routes
-        if (user.roles && (user.roles.includes('Admin') || user.roles.includes('Moderator'))) {
+        if (user.roles && user.roles.includes('Admin')) {
           // Allow access to admin routes and login, block user routes
           if (state.url !== '/admin' && !state.url.startsWith('/admin') && 
               state.url !== '/login' && state.url !== '/') {

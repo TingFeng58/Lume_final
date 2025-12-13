@@ -17,8 +17,11 @@ public class DataContext : IdentityDbContext<AppUser, AppRole, int,
     public DbSet<Message> Messages { get; set; }
     public DbSet<Group> Groups { get; set; }
     public DbSet<Connection> Connections { get; set; }
-        public DbSet<Photo> Photos { get; set; }
-        public DbSet<Report> Reports { get; set; }
+    public DbSet<Photo> Photos { get; set; }
+    public DbSet<Report> Reports { get; set; }
+    public DbSet<UserBlock> UserBlocks { get; set; }
+    public DbSet<UserHide> UserHides { get; set; }
+    public DbSet<UnsuspendRequest> UnsuspendRequests { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -80,6 +83,61 @@ public class DataContext : IdentityDbContext<AppUser, AppRole, int,
             .HasOne(r => r.ResolvedBy)
             .WithMany(u => u.ReportsResolved)
             .HasForeignKey(r => r.ResolvedById)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<UserBlock>()
+            .HasKey(ub => ub.Id);
+
+        builder.Entity<UserBlock>()
+            .HasOne(ub => ub.Blocker)
+            .WithMany(u => u.BlockedUsers)
+            .HasForeignKey(ub => ub.BlockerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<UserBlock>()
+            .HasOne(ub => ub.BlockedUser)
+            .WithMany(u => u.BlockedByUsers)
+            .HasForeignKey(ub => ub.BlockedUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Prevent duplicate blocks
+        builder.Entity<UserBlock>()
+            .HasIndex(ub => new { ub.BlockerId, ub.BlockedUserId })
+            .IsUnique();
+
+        builder.Entity<UserHide>()
+            .HasKey(uh => uh.Id);
+
+        builder.Entity<UserHide>()
+            .HasOne(uh => uh.User)
+            .WithMany(u => u.HiddenUsers)
+            .HasForeignKey(uh => uh.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<UserHide>()
+            .HasOne(uh => uh.HiddenUser)
+            .WithMany()
+            .HasForeignKey(uh => uh.HiddenUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Prevent duplicate hides
+        builder.Entity<UserHide>()
+            .HasIndex(uh => new { uh.UserId, uh.HiddenUserId })
+            .IsUnique();
+
+        builder.Entity<UnsuspendRequest>()
+            .HasKey(ur => ur.Id);
+
+        builder.Entity<UnsuspendRequest>()
+            .HasOne(ur => ur.User)
+            .WithMany()
+            .HasForeignKey(ur => ur.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<UnsuspendRequest>()
+            .HasOne(ur => ur.ReviewedBy)
+            .WithMany()
+            .HasForeignKey(ur => ur.ReviewedById)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

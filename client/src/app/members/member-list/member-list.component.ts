@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, HostListener, OnDestroy } from '@angular/core';
 import { Member } from '../../_models/member';
 import { MembersService } from '../../_services/members.service';
+import { LocationService } from '../../_services/location.service';
 import { Pagination } from '../../_models/pagination';
 import { UserParams } from '../../_models/userParams';
 import { User } from '../../_models/user';
@@ -54,6 +55,9 @@ export class MemberListComponent implements OnInit, OnDestroy {
   showProfileModal = false;
   selectedMember: Member | null = null;
   hasLikedSelectedMember = false;
+  
+  // Current user's location for distance calculation
+  currentUserLocation: { latitude: number; longitude: number } | null = null;
 
   // Keyboard navigation handler
   @HostListener('document:keydown', ['$event'])
@@ -101,6 +105,7 @@ export class MemberListComponent implements OnInit, OnDestroy {
 
   private membersService: MembersService = inject(MembersService);
   private accountService: AccountService = inject(AccountService);
+  private locationService: LocationService = inject(LocationService);
   private router: Router = inject(Router);
   private route: ActivatedRoute = inject(ActivatedRoute);
   private toastr: ToastrService = inject(ToastrService);
@@ -109,6 +114,27 @@ export class MemberListComponent implements OnInit, OnDestroy {
     this.userParams = this.membersService.getUserParams();
     this.accountService.currentUser$.subscribe(user => {
       this.currentUser = user;
+      // Load current user's location for distance calculation
+      if (user) {
+        this.loadCurrentUserLocation();
+      }
+    });
+  }
+
+  private loadCurrentUserLocation(): void {
+    if (!this.currentUser) return;
+    this.membersService.getMember(this.currentUser.username).subscribe({
+      next: (member) => {
+        if (member.latitude && member.longitude) {
+          this.currentUserLocation = {
+            latitude: member.latitude,
+            longitude: member.longitude
+          };
+        }
+      },
+      error: () => {
+        // Silently fail - distance just won't be shown
+      }
     });
   }
 
@@ -352,10 +378,34 @@ export class MemberListComponent implements OnInit, OnDestroy {
 
   getLocationText(): string {
     if(!this.currentMember) return '';
+    
+    // Calculate distance if both users have location coordinates
+    const distance = this.getDistanceToMember(this.currentMember);
+    
     const parts: string[] = [];
     if(this.currentMember.city) parts.push(this.currentMember.city);
     if(this.currentMember.country) parts.push(this.currentMember.country);
-    return parts.length > 0 ? parts.join(', ') : 'Location not specified';
+    
+    const locationText = parts.length > 0 ? parts.join(', ') : 'Location not specified';
+    
+    // Add distance if available and member hasn't hidden it
+    if (distance !== null && !this.currentMember.hideDistance) {
+      return `${locationText} • ${this.locationService.formatDistance(distance)}`;
+    }
+    
+    return locationText;
+  }
+
+  getDistanceToMember(member: Member): number | null {
+    if (!this.currentUserLocation || !member.latitude || !member.longitude) {
+      return null;
+    }
+    return this.locationService.getDistanceBetweenUsers(
+      this.currentUserLocation.latitude,
+      this.currentUserLocation.longitude,
+      member.latitude,
+      member.longitude
+    );
   }
 
   getInterestsArray(): string[] {

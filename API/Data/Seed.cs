@@ -20,8 +20,7 @@ namespace API.Data
             var roles = new List<AppRole>
             {
                 new AppRole{Name = "Member"},
-                new AppRole{Name = "Admin"},
-                new AppRole{Name = "Moderator"}
+                new AppRole{Name = "Admin"}
             };
 
             foreach(var role in roles)
@@ -43,7 +42,7 @@ namespace API.Data
             };
 
             await userManager.CreateAsync(admin, "Julaw888");
-            await userManager.AddToRolesAsync(admin, new[] {"Admin", "Moderator"});
+            await userManager.AddToRoleAsync(admin, "Admin");
         }
     }
 }

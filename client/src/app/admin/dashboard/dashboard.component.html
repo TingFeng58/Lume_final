@@ -63,7 +63,9 @@
                         <p class="text-muted text-center py-4">No recent activity</p>
                     } @else {
                         @for(activity of activities; track activity.id) {
-                            <div class="activity-item">
+                            <div class="activity-item" 
+                                 [class.clickable]="isClickable(activity)"
+                                 (click)="onActivityClick(activity)">
                                 <div class="activity-icon" [ngClass]="getActivityColor(activity.activityType)">
                                     <i [ngClass]="getActivityIconClass(activity.icon)"></i>
                                 </div>
@@ -71,6 +73,11 @@
                                     <h6>{{ activity.description }}</h6>
                                     <small class="text-muted">{{ activity.created | timeago }}</small>
                                 </div>
+                                @if(isClickable(activity)) {
+                                    <div class="activity-action">
+                                        <i class="fas fa-chevron-right"></i>
+                                    </div>
+                                }
                             </div>
                         }
                     }

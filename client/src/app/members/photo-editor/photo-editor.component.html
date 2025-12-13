@@ -35,50 +35,27 @@
                      (dragover)="onDragOver($event)"
                      (dragleave)="onDragLeave($event)"
                      (drop)="onDrop($event)">
-                    @if(uploader) {
-                        <div class="upload-area" 
-                             ng2FileDrop
-                             [ngClass]="{'nv-file-over': hasBaseDropZoneOver}"
-                             (fileOver)="fileOverBase($event)"
-                             [uploader]="uploader">
-                            <i class="fas fa-arrow-up"></i>
-                            <div class="upload-line"></div>
-                            <p class="upload-text">Drop photos here</p>
-                        </div>
-                        <div class="add-photo-icon">
-                            <i class="fas fa-plus"></i>
-                        </div>
-                        <input type="file" 
-                               ng2FileSelect 
-                               [uploader]="uploader"
-                               accept="image/*"
-                               class="file-input"
-                               (change)="onFileSelected($event)">
-                    }
+                    <div class="upload-area">
+                        <i class="fas fa-plus"></i>
+                        <p class="upload-text">Click to add photo</p>
+                    </div>
+                    <input type="file" 
+                           accept="image/*"
+                           class="file-input"
+                           (change)="onFileSelected($event)">
                 </div>
             }
         }
     </div>
     
-    <!-- Upload Queue (if any files selected) -->
-    @if(uploader && uploader.queue && uploader.queue.length > 0) {
-        <div class="upload-queue">
-            <h6 class="queue-title">Upload Queue ({{uploader.queue.length}})</h6>
-            <div class="queue-progress">
-                <div class="progress-bar" [style.width.%]="uploader.progress || 0"></div>
-            </div>
-            <div class="queue-actions">
-                <button type="button" class="btn-upload" (click)="uploader.uploadAll()" [disabled]="!uploader.getNotUploadedItems() || uploader.getNotUploadedItems()!.length === 0">
-                    <i class="fas fa-upload"></i> Upload All
-                </button>
-                <button type="button" class="btn-cancel" (click)="uploader.cancelAll()" [disabled]="!uploader.isUploading">
-                    <i class="fas fa-ban"></i> Cancel All
-                </button>
-                <button type="button" class="btn-remove-all" (click)="uploader.clearQueue()" [disabled]="!uploader.queue || uploader.queue.length === 0">
-                    <i class="fas fa-trash"></i> Remove All
-                </button>
-            </div>
-        </div>
-    }
+    <!-- Photo Cropper Modal -->
+    <app-photo-cropper
+        [imageFile]="cropperImageFile"
+        [imageUrl]="cropperImageUrl"
+        [showCropper]="showCropper"
+        [isEditing]="editingPhoto !== null"
+        (croppedImage)="onImageCropped($event)"
+        (cancel)="onCropperCancel()">
+    </app-photo-cropper>
 </div>
 }

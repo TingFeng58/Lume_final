@@ -1,11 +1,11 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { Member } from '../../_models/member';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, Params } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { MemberMessagesComponent } from '../member-messages/member-messages.component';
 import { MessageService } from '../../_services/message.service';
 import { AccountService } from '../../_services/account.service';
-import { take } from 'rxjs';
+import { take, switchMap } from 'rxjs/operators';
 import { User } from '../../_models/user';
 
 @Component({
@@ -40,7 +40,31 @@ export class MemberDetailComponent implements OnInit, OnDestroy{
   }
 
   ngOnInit(): void {
-      // Get username from route params first
+      // Subscribe to route param changes to handle navigation between conversations
+      this.route.params.subscribe((params: Params) => {
+        const newUsername = params['username'];
+        
+        if (!newUsername) {
+          console.error('No username in route params');
+          return;
+        }
+        
+        // Only reinitialize if username actually changed
+        if (this.routeUsername !== newUsername) {
+          this.routeUsername = newUsername;
+          
+          // Stop existing connection before switching
+          this.messageService.stopHubConnection();
+          
+          // If user is already loaded, validate immediately
+          if(this.user) {
+            this.validateAndInitialize();
+          }
+          // Otherwise, validation will happen in constructor subscription
+        }
+      });
+      
+      // Also get initial username from snapshot
       this.routeUsername = this.route.snapshot.paramMap.get('username');
       
       if(!this.routeUsername) {
@@ -52,7 +76,6 @@ export class MemberDetailComponent implements OnInit, OnDestroy{
       if(this.user) {
         this.validateAndInitialize();
       }
-      // Otherwise, validation will happen in constructor subscription
   }
 
   private validateAndInitialize(): void {

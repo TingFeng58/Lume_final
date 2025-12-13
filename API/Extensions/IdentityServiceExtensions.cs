@@ -12,12 +12,16 @@ namespace API.Extensions
         // Extension method to add identity services to the IServiceCollection
         public static IServiceCollection AddIdentityServices(this IServiceCollection services, IConfiguration config)
         {
+            // Add Data Protection services (required for token providers)
+            services.AddDataProtection();
+            
             services.AddIdentityCore<AppUser>(opt =>
             {
                 opt.Password.RequireNonAlphanumeric = false;
             })
                 .AddRoles<AppRole>()
                 .AddRoleManager<RoleManager<AppRole>>()
+                .AddTokenProvider<DataProtectorTokenProvider<AppUser>>(TokenOptions.DefaultProvider)
                 .AddEntityFrameworkStores<DataContext>();
 
             // Add JWT Bearer authentication to the service collection
@@ -66,7 +70,6 @@ namespace API.Extensions
             services.AddAuthorization(opt =>
             {
                 opt.AddPolicy("RequireAdminRole", policy => policy.RequireRole("Admin"));
-                opt.AddPolicy("ModeratePhotoRole", policy => policy.RequireRole("Admin", "Moderator"));
             });
 
             // Return the service collection to allow for method chaining

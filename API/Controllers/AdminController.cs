@@ -65,7 +65,7 @@ namespace API.Controllers
             return Ok(await _userManager.GetRolesAsync(user));
         }
 
-        [Authorize(Policy = "ModeratePhotoRole")]
+        [Authorize(Policy = "RequireAdminRole")]
         [HttpGet("photos-to-moderate")]
         public async Task<ActionResult> GetPhotosForModeration()
         {
@@ -74,7 +74,7 @@ namespace API.Controllers
             return Ok(photos);
         }
 
-       [Authorize(Policy = "ModeratePhotoRole")]
+        [Authorize(Policy = "RequireAdminRole")]
         [HttpPost("approve-photo/{photoId}")]
         public async Task<ActionResult> ApprovePhoto(int photoId)
         {
@@ -88,7 +88,7 @@ namespace API.Controllers
             return Ok();
         }
 
-        [Authorize(Policy = "ModeratePhotoRole")]
+        [Authorize(Policy = "RequireAdminRole")]
         [HttpPost("reject-photo/{photoId}")]
         public async Task<ActionResult> RejectPhoto(int photoId)
         {
@@ -147,20 +147,22 @@ namespace API.Controllers
             var activities = new List<UserActivityDto>();
             var yesterday = DateTime.UtcNow.AddDays(-1);
 
-            // Recent photo uploads (unapproved)
+            // Recent photo uploads (unapproved) - order by UploadedAt descending (most recent first)
             var recentPhotos = (await _uow.PhotoRepository.GetUnapprovedPhotos())
-                .Where(p => true) // In production, filter by upload date
+                .OrderByDescending(p => p.UploadedAt ?? DateTime.MinValue) // Order by upload date, most recent first
                 .Take(5)
                 .ToList();
             
             foreach(var photo in recentPhotos)
             {
+                // Use UploadedAt from the photo
+                var uploadDate = photo.UploadedAt ?? DateTime.UtcNow;
                 activities.Add(new UserActivityDto
                 {
                     ActivityType = "PhotoUpload",
                     Username = photo.Username,
                     Description = $"{photo.Username} uploaded a new photo",
-                    Created = DateTime.UtcNow.AddHours(-new Random().Next(1, 24)),
+                    Created = uploadDate,
                     Icon = "fas fa-image"
                 });
             }
@@ -193,11 +195,37 @@ namespace API.Controllers
             {
                 activities.Add(new UserActivityDto
                 {
+                    Id = report.Id,
                     ActivityType = "ReportCreated",
                     Username = report.ReportedUserUsername,
                     Description = $"{report.ReporterUsername} reported {report.ReportedUserUsername}",
                     Created = report.Created,
-                    Icon = "fas fa-flag"
+                    Icon = "fas fa-flag",
+                    ReferenceId = report.Id
+                });
+            }
+
+            // Recent unsuspend requests (pending only)
+            var pendingUnsuspendRequests = await _uow.UnsuspendRequestRepository.GetPendingRequestsAsync();
+            
+            foreach(var request in pendingUnsuspendRequests)
+            {
+                activities.Add(new UserActivityDto
+                {
+                    Id = request.Id,
+                    ActivityType = "UnsuspendRequest",
+                    Username = request.Username,
+                    Description = $"{request.Username} requested account unsuspension",
+                    Created = request.RequestedAt,
+                    Icon = "fas fa-unlock",
+                    ReferenceId = request.Id,
+                    Metadata = new
+                    {
+                        reason = request.Reason,
+                        userId = request.UserId,
+                        suspendedUntil = request.SuspendedUntil,
+                        suspensionReason = request.SuspensionReason
+                    }
                 });
             }
 
@@ -262,17 +290,28 @@ namespace API.Controllers
 
         [Authorize(Policy = "RequireAdminRole")]
         [HttpPut("users/{username}/suspend")]
-        public async Task<ActionResult> SuspendUser(string username)
+        public async Task<ActionResult> SuspendUser(string username, [FromBody] SuspendUserDto suspendDto)
         {
             var user = await _userManager.FindByNameAsync(username);
             if (user == null) return NotFound();
 
             user.Status = UserStatus.Suspended;
+            
+            // Set suspension duration (default 7 days if not specified)
+            var days = suspendDto?.Days ?? 7;
+            user.SuspendedUntil = DateTime.UtcNow.AddDays(days);
+            user.SuspensionReason = suspendDto?.Reason ?? "Account suspended by administrator";
+
             var result = await _userManager.UpdateAsync(user);
 
             if (!result.Succeeded) return BadRequest("Failed to suspend user.");
 
-            return Ok(new { Status = user.Status.ToString() });
+            return Ok(new 
+            { 
+                Status = user.Status.ToString(),
+                SuspendedUntil = user.SuspendedUntil,
+                SuspensionReason = user.SuspensionReason
+            });
         }
 
         [Authorize(Policy = "RequireAdminRole")]
@@ -298,6 +337,9 @@ namespace API.Controllers
             if (user == null) return NotFound();
 
             user.Status = UserStatus.Active;
+            user.SuspendedUntil = null;
+            user.SuspensionReason = null;
+            
             var result = await _userManager.UpdateAsync(user);
 
             if (!result.Succeeded) return BadRequest("Failed to activate user.");
@@ -338,7 +380,7 @@ namespace API.Controllers
 
         [Authorize(Policy = "RequireAdminRole")]
         [HttpPost("reports/{id}/suspend-user")]
-        public async Task<ActionResult> SuspendUserFromReport(int id)
+        public async Task<ActionResult> SuspendUserFromReport(int id, [FromBody] SuspendUserDto suspendDto = null)
         {
             var report = await _uow.ReportRepository.GetReportByIdAsync(id);
             if (report == null) return NotFound();
@@ -347,6 +389,9 @@ namespace API.Controllers
             if (user == null) return NotFound();
 
             user.Status = UserStatus.Suspended;
+            var days = suspendDto?.Days ?? 7;
+            user.SuspendedUntil = DateTime.UtcNow.AddDays(days);
+            user.SuspensionReason = suspendDto?.Reason ?? $"Suspended due to report: {report.Reason}";
             var result = await _userManager.UpdateAsync(user);
 
             if (!result.Succeeded) return BadRequest("Failed to suspend user.");
@@ -398,5 +443,83 @@ namespace API.Controllers
             // For now, just return success
             return Ok(settings);
         }
+
+        // Unsuspend Request Endpoints
+        [Authorize(Policy = "RequireAdminRole")]
+        [HttpGet("unsuspend-requests")]
+        public async Task<ActionResult<IEnumerable<UnsuspendRequestDto>>> GetUnsuspendRequests([FromQuery] bool pendingOnly = false)
+        {
+            var requests = pendingOnly 
+                ? await _uow.UnsuspendRequestRepository.GetPendingRequestsAsync()
+                : await _uow.UnsuspendRequestRepository.GetAllRequestsAsync();
+            
+            return Ok(requests);
+        }
+
+        [Authorize(Policy = "RequireAdminRole")]
+        [HttpGet("unsuspend-requests/{requestId}")]
+        public async Task<ActionResult<UnsuspendRequestDto>> GetUnsuspendRequest(int requestId)
+        {
+            var request = await _uow.UnsuspendRequestRepository.GetRequestByIdAsync(requestId);
+            if (request == null)
+                return NotFound("Unsuspend request not found");
+
+            var requestDto = new UnsuspendRequestDto
+            {
+                Id = request.Id,
+                UserId = request.UserId,
+                Username = request.User.UserName,
+                KnownAs = request.User.KnownAs,
+                Reason = request.Reason,
+                RequestedAt = request.RequestedAt,
+                Status = request.Status.ToString(),
+                ReviewedById = request.ReviewedById,
+                ReviewedByUsername = request.ReviewedBy?.UserName,
+                ReviewedAt = request.ReviewedAt,
+                ReviewNotes = request.ReviewNotes,
+                SuspendedUntil = request.User.SuspendedUntil,
+                SuspensionReason = request.User.SuspensionReason
+            };
+
+            return Ok(requestDto);
+        }
+
+        [Authorize(Policy = "RequireAdminRole")]
+        [HttpPost("unsuspend-requests/{requestId}/approve")]
+        public async Task<ActionResult> ApproveUnsuspendRequest(int requestId, [FromBody] ReviewUnsuspendRequestDto reviewDto)
+        {
+            var currentUserId = User.GetUserId();
+            var result = await _uow.UnsuspendRequestRepository.ApproveRequestAsync(requestId, currentUserId, reviewDto?.ReviewNotes);
+
+            if (!result)
+                return BadRequest("Failed to approve request. Request may not exist or already processed.");
+
+            if (!await _uow.Complete())
+                return BadRequest("Failed to save changes.");
+
+            return Ok(new { message = "Unsuspend request approved. User account has been reactivated." });
+        }
+
+        [Authorize(Policy = "RequireAdminRole")]
+        [HttpPost("unsuspend-requests/{requestId}/reject")]
+        public async Task<ActionResult> RejectUnsuspendRequest(int requestId, [FromBody] ReviewUnsuspendRequestDto reviewDto)
+        {
+            var currentUserId = User.GetUserId();
+            var result = await _uow.UnsuspendRequestRepository.RejectRequestAsync(requestId, currentUserId, reviewDto?.ReviewNotes);
+
+            if (!result)
+                return BadRequest("Failed to reject request. Request may not exist or already processed.");
+
+            if (!await _uow.Complete())
+                return BadRequest("Failed to save changes.");
+
+            return Ok(new { message = "Unsuspend request rejected." });
+        }
+    }
+
+    public class SuspendUserDto
+    {
+        public int? Days { get; set; } = 7;
+        public string Reason { get; set; }
     }
 }

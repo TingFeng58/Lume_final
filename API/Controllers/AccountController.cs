@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using System.Net;
+using Microsoft.Extensions.Logging;
 
 namespace API.Controllers
 {
@@ -21,13 +22,15 @@ namespace API.Controllers
         private readonly IConfiguration _config;
         private readonly IUnitOfWork _uow;
         private readonly DataContext _context;
+        private readonly ILogger<AccountController> _logger;
 
-        public AccountController(UserManager<AppUser> userManager, ITokenService tokenService, IMapper mapper, IEmailService emailService, IConfiguration config, IUnitOfWork uow, DataContext context)
+        public AccountController(UserManager<AppUser> userManager, ITokenService tokenService, IMapper mapper, IEmailService emailService, IConfiguration config, IUnitOfWork uow, DataContext context, ILogger<AccountController> logger)
         {
             _userManager = userManager;
             _tokenService = tokenService;
             _mapper = mapper;
             _emailService = emailService;
+            _logger = logger;
             _config = config;
             _uow = uow;
             _context = context;
@@ -418,23 +421,46 @@ namespace API.Controllers
         [HttpPost("forgot-password")]
         public async Task<ActionResult> ForgotPassword([FromBody] ForgotPasswordDto forgotPasswordDto)
         {
-            var user = await _userManager.FindByEmailAsync(forgotPasswordDto.Email);
-            
-            // Always return success to prevent email enumeration
-            if (user == null)
+            try
             {
-                return Ok(new { message = "If the email exists, a password reset link has been sent." });
-            }
+                // Check if email service is configured
+                if (!_emailService.IsEmailConfigured())
+                {
+                    _logger.LogWarning("Forgot password request received but email service is not configured.");
+                    return BadRequest(new { message = "Email service is not configured. Please contact the administrator." });
+                }
 
-            var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-            var encodedToken = WebUtility.UrlEncode(token);
-            
-            var emailSent = await _emailService.SendPasswordResetEmailAsync(user.Email, encodedToken, user.UserName);
-            
-            if (emailSent)
-                return Ok(new { message = "If the email exists, a password reset link has been sent." });
-            else
-                return BadRequest(new { message = "Failed to send password reset email. Please check email configuration." });
+                var user = await _userManager.FindByEmailAsync(forgotPasswordDto.Email);
+                
+                // Always return success to prevent email enumeration
+                if (user == null)
+                {
+                    _logger.LogInformation("Forgot password request for non-existent email: {Email}", forgotPasswordDto.Email);
+                    return Ok(new { message = "If the email exists, a password reset link has been sent." });
+                }
+
+                var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+                var encodedToken = WebUtility.UrlEncode(token);
+                
+                _logger.LogInformation("Generating password reset token for user: {Email}", user.Email);
+                var emailSent = await _emailService.SendPasswordResetEmailAsync(user.Email, encodedToken, user.UserName);
+                
+                if (emailSent)
+                {
+                    _logger.LogInformation("Password reset email sent successfully to: {Email}", user.Email);
+                    return Ok(new { message = "If the email exists, a password reset link has been sent." });
+                }
+                else
+                {
+                    _logger.LogError("Failed to send password reset email to: {Email}", user.Email);
+                    return BadRequest(new { message = "Failed to send password reset email. Please check email configuration or try again later." });
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error processing forgot password request for email: {Email}", forgotPasswordDto.Email);
+                return BadRequest(new { message = "An error occurred while processing your request. Please try again later." });
+            }
         }
 
         [HttpPost("reset-password")]
@@ -540,6 +566,65 @@ namespace API.Controllers
             catch (Exception ex)
             {
                 return BadRequest(new { message = $"Failed to delete account: {ex.Message}" });
+            }
+        }
+
+        [HttpPost("test-email-config")]
+        public async Task<ActionResult> TestEmailConfig([FromBody] ForgotPasswordDto testDto)
+        {
+            try
+            {
+                if (!_emailService.IsEmailConfigured())
+                {
+                    return BadRequest(new { 
+                        message = "Email service is not configured", 
+                        configured = false,
+                        details = "SMTP_USERNAME or SMTP_PASSWORD is missing. Check your appsettings.Development.json or environment variables."
+                    });
+                }
+
+                // Try to send a test email
+                var testUser = await _userManager.FindByEmailAsync(testDto.Email ?? "test@example.com");
+                if (testUser == null)
+                {
+                    return BadRequest(new { 
+                        message = "User not found. Use a registered email address.",
+                        configured = true
+                    });
+                }
+
+                var token = await _userManager.GeneratePasswordResetTokenAsync(testUser);
+                var encodedToken = WebUtility.UrlEncode(token);
+                
+                _logger.LogInformation("Testing email configuration for: {Email}", testUser.Email);
+                var emailSent = await _emailService.SendPasswordResetEmailAsync(testUser.Email, encodedToken, testUser.UserName);
+                
+                if (emailSent)
+                {
+                    return Ok(new { 
+                        message = "Test email sent successfully! Check your inbox.",
+                        configured = true,
+                        emailSent = true
+                    });
+                }
+                else
+                {
+                    return BadRequest(new { 
+                        message = "Failed to send test email. Check server logs for details.",
+                        configured = true,
+                        emailSent = false,
+                        hint = "Common issues: Invalid password (use Gmail App Password), network issues, or SMTP server problems."
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error testing email configuration");
+                return BadRequest(new { 
+                    message = $"Error testing email: {ex.Message}",
+                    configured = _emailService.IsEmailConfigured(),
+                    error = ex.GetType().Name
+                });
             }
         }
 

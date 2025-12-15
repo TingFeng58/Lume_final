@@ -25,6 +25,7 @@ import { VerifyEmailComponent } from './verify-email/verify-email.component';
 export const routes: Routes = [
     {path: 'login', component: LoginComponent},
     {path: 'forgot-password', component: ForgotPasswordComponent},
+    // Reset password route - must be before catch-all to handle query params
     {path: 'reset-password', component: ResetPasswordComponent},
     {path: 'verify-email', component: VerifyEmailComponent},
     {path: 'suspended', component: SuspensionNoticeComponent},
@@ -54,5 +55,6 @@ export const routes: Routes = [
     },
     {path: 'not-found', component: NotFoundComponent},
     {path: 'server-error', component: ServerErrorComponent},
+    // Catch-all route - must be last, but exclude reset-password with query params
     {path: '**', redirectTo: 'login', pathMatch: 'full'}
 ];

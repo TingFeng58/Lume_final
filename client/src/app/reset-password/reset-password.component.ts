@@ -1,5 +1,5 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject, PLATFORM_ID } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators, AbstractControl, ValidatorFn } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AccountService } from '../_services/account.service';
@@ -24,20 +24,111 @@ export class ResetPasswordComponent implements OnInit {
   private router: Router = inject(Router);
   private accountService: AccountService = inject(AccountService);
   private toastr: ToastrService = inject(ToastrService);
+  private platformId: Object = inject(PLATFORM_ID);
 
   ngOnInit(): void {
-    // Get token and email from query params
-    this.route.queryParams.subscribe(params => {
-      this.token = params['token'] || '';
-      this.email = params['email'] || '';
-      
-      if (!this.token || !this.email) {
-        this.toastr.error('Invalid reset link. Please request a new password reset.');
-        this.router.navigateByUrl('/forgot-password');
+    // Initialize form first to prevent template errors
+    this.initializeForm();
+    
+    // Get token and email from query params synchronously first
+    const snapshot = this.route.snapshot;
+    const queryParams = snapshot.queryParams;
+    
+    // Also try to get from URL directly as fallback (only in browser)
+    let urlParams: URLSearchParams | null = null;
+    let currentUrl = '';
+    
+    if (isPlatformBrowser(this.platformId)) {
+      try {
+        currentUrl = window.location.href;
+        urlParams = new URLSearchParams(window.location.search);
+      } catch (e) {
+        console.warn('Could not access window object:', e);
       }
+    }
+    
+    this.token = queryParams['token'] || (urlParams?.get('token') || '');
+    this.email = queryParams['email'] || (urlParams?.get('email') || '');
+    
+    // Log for debugging (only in browser)
+    if (isPlatformBrowser(this.platformId)) {
+      console.log('Reset password component initialized:', { 
+        routerUrl: this.router.url,
+        windowUrl: currentUrl,
+        queryParams: queryParams,
+        urlParams: urlParams ? Object.fromEntries(urlParams) : {},
+        hasToken: !!this.token,
+        hasEmail: !!this.email,
+        tokenLength: this.token?.length,
+        emailValue: this.email
+      });
+    }
+
+    // Also subscribe to handle navigation changes (in case of programmatic navigation)
+    this.route.queryParams.subscribe(params => {
+      if (params['token']) this.token = params['token'];
+      if (params['email']) this.email = params['email'];
     });
 
-    this.initializeForm();
+    // Check if token/email are missing
+    if (!this.token || !this.email) {
+      const errorInfo: any = { 
+        token: this.token ? 'present' : 'missing', 
+        email: this.email ? 'present' : 'missing',
+        allQueryParams: queryParams
+      };
+      
+      if (isPlatformBrowser(this.platformId)) {
+        try {
+          errorInfo.fullUrl = window.location.href;
+        } catch (e) {
+          // Ignore if window is not available
+        }
+      }
+      
+      if (isPlatformBrowser(this.platformId)) {
+        console.error('Reset password: Missing required parameters', errorInfo);
+        this.toastr.error('Invalid reset link. Missing token or email. Please request a new password reset.');
+        // Use setTimeout to ensure the toastr message is shown before navigation
+        setTimeout(() => {
+          this.router.navigateByUrl('/forgot-password');
+        }, 100);
+      }
+      return;
+    }
+
+    // Angular automatically decodes URL-encoded query params, but handle edge cases
+    // The token might need additional decoding in some cases
+    try {
+      // Only decode if it looks URL-encoded (contains %)
+      if (this.token.includes('%')) {
+        const decoded = decodeURIComponent(this.token);
+        // Only use decoded if it's different (was actually encoded)
+        if (decoded !== this.token) {
+          this.token = decoded;
+        }
+      }
+      if (this.email.includes('%')) {
+        const decoded = decodeURIComponent(this.email);
+        if (decoded !== this.email) {
+          this.email = decoded;
+        }
+      }
+    } catch (e) {
+      if (isPlatformBrowser(this.platformId)) {
+        console.error('Error processing URL parameters:', e);
+      }
+      // Continue with original values if decoding fails
+    }
+    
+    if (isPlatformBrowser(this.platformId)) {
+      console.log('Reset password params processed:', { 
+        hasToken: !!this.token, 
+        hasEmail: !!this.email,
+        tokenLength: this.token?.length,
+        email: this.email 
+      });
+    }
   }
 
   initializeForm() {

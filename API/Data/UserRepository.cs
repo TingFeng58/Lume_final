@@ -361,6 +361,18 @@ namespace API.Data
                 .SingleOrDefaultAsync(x => x.UserName == username);
         }
 
+        /// <summary>
+        /// Gets a user with ALL photos, including unapproved ones.
+        /// Use this when a user is managing their own photos.
+        /// </summary>
+        public async Task<AppUser> GetUserWithAllPhotosAsync(string username)
+        {
+            return await _context.Users
+                .Include(p => p.Photos)
+                .IgnoreQueryFilters()
+                .SingleOrDefaultAsync(x => x.UserName == username);
+        }
+
         public async Task<IEnumerable<AppUser>> GetUsersAsync()
         {
             return await _context.Users

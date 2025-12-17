@@ -86,7 +86,7 @@ export class LoginComponent implements OnInit, AfterViewInit {
         client_id: this.googleClientId,
         callback: (response: any) => this.handleGoogleSignIn(response)
       });
-      
+
       // Render the button
       const buttonElement = document.getElementById('google-signin-button');
       if (buttonElement) {
@@ -111,7 +111,7 @@ export class LoginComponent implements OnInit, AfterViewInit {
 
     // Decode the credential to get user info
     const payload = JSON.parse(atob(response.credential.split('.')[1]));
-    
+
     // Create GoogleUser object matching GoogleLoginDto structure
     const googleUser = {
       googleId: payload.sub,
@@ -119,12 +119,12 @@ export class LoginComponent implements OnInit, AfterViewInit {
       name: payload.name || payload.email.split('@')[0],
       imageUrl: payload.picture
     };
-    
+
     // Call the backend directly with the correct format
     this.accountService.googleLogin(googleUser).subscribe({
       next: (user: any) => {
         this.toastr.success('Successfully signed in with Google!');
-        
+
         // Redirect based on user role
         if (user?.roles?.includes('Admin')) {
           this.router.navigateByUrl('/admin');
@@ -149,15 +149,15 @@ export class LoginComponent implements OnInit, AfterViewInit {
         // Check if user is suspended - show suspension notice
         if (user?.status === 'Suspended') {
           // Store suspended user info and redirect to suspension notice
-          this.router.navigateByUrl('/suspended', { 
-            state: { 
+          this.router.navigateByUrl('/suspended', {
+            state: {
               suspendedUntil: user.suspendedUntil,
-              suspensionReason: user.suspensionReason 
-            } 
+              suspensionReason: user.suspensionReason
+            }
           });
           return;
         }
-        
+
         // Redirect based on user role
         if (user?.roles?.includes('Admin')) {
           this.router.navigateByUrl('/admin');
@@ -168,6 +168,7 @@ export class LoginComponent implements OnInit, AfterViewInit {
       },
       error: error => {
         // Handle banned user error - show modal popup
+        // Note: For banned users, backend returns 400 with status='banned'
         if (error.error?.status === 'banned') {
           const modalRef = this.modalService.show(BannedAccountModalComponent, {
             class: 'modal-dialog-centered',
@@ -176,10 +177,9 @@ export class LoginComponent implements OnInit, AfterViewInit {
               title: 'Account Banned'
             }
           });
-        } else {
-          const errorMessage = error.error?.message || error.error || 'Login failed. Please check your credentials.';
-          this.toastr.error(errorMessage);
         }
+        // For other errors (401, etc.), the error interceptor already shows the toast
+        // So we don't need to show it again here to avoid duplicate messages
       }
     });
   }

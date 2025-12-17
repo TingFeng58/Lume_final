@@ -12,7 +12,7 @@
   "private": true,
   "dependencies": {
     "@angular/animations": "^17.3.7",
-    "@angular/cdk": "^17.3.10",
+    "@angular/cdk": "^17.3.7",
     "@angular/common": "^17.3.7",
     "@angular/compiler": "^17.3.7",
     "@angular/core": "^17.3.7",
@@ -21,7 +21,7 @@
     "@angular/platform-browser-dynamic": "^17.3.7",
     "@angular/platform-server": "^17.3.7",
     "@angular/router": "^17.3.7",
-    "@angular/ssr": "^17.3.6",
+    "@angular/ssr": "^17.3.7",
     "@fortawesome/fontawesome-free": "^6.5.2",
     "@microsoft/signalr": "^8.0.7",
     "bootstrap": "^5.3.3",
@@ -29,10 +29,10 @@
     "date-fns": "^4.1.0",
     "express": "^4.18.2",
     "ng-gallery": "^10.0.0",
-    "ng2-file-upload": "^6.0.0",
+    "ng2-file-upload": "^9.0.0",
     "ngx-bootstrap": "^12.0.0",
-    "ngx-image-cropper": "^9.1.5",
-    "ngx-spinner": "^17.0.0",
+    "ngx-image-cropper": "^8.0.0",
+    "ngx-spinner": "^16.0.2",
     "ngx-timeago": "^3.0.0",
     "ngx-toastr": "^18.0.0",
     "rxjs": "~7.8.0",
@@ -40,8 +40,8 @@
     "zone.js": "~0.14.2"
   },
   "devDependencies": {
-    "@angular-devkit/build-angular": "^17.3.6",
-    "@angular/cli": "^17.3.6",
+    "@angular-devkit/build-angular": "^17.3.7",
+    "@angular/cli": "^17.3.7",
     "@angular/compiler-cli": "^17.3.7",
     "@types/express": "^4.17.17",
     "@types/jasmine": "~5.1.0",
@@ -52,6 +52,6 @@
     "karma-coverage": "~2.2.0",
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.1.0",
-    "typescript": "~5.2.2"
+    "typescript": "~5.4.2"
   }
 }

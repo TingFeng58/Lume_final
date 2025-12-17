@@ -155,14 +155,14 @@ namespace API.Controllers
             
             foreach(var photo in recentPhotos)
             {
-                // Use UploadedAt from the photo
+                // Use UploadedAt from the photo and ensure it's treated as UTC
                 var uploadDate = photo.UploadedAt ?? DateTime.UtcNow;
                 activities.Add(new UserActivityDto
                 {
                     ActivityType = "PhotoUpload",
                     Username = photo.Username,
                     Description = $"{photo.Username} uploaded a new photo",
-                    Created = uploadDate,
+                    Created = new DateTimeOffset(DateTime.SpecifyKind(uploadDate, DateTimeKind.Utc)),
                     Icon = "fas fa-image"
                 });
             }
@@ -181,7 +181,7 @@ namespace API.Controllers
                     ActivityType = "UserRegistered",
                     Username = user.UserName,
                     Description = $"{user.UserName} joined the platform",
-                    Created = user.Created,
+                    Created = new DateTimeOffset(DateTime.SpecifyKind(user.Created, DateTimeKind.Utc)),
                     Icon = "fas fa-user-plus"
                 });
             }
@@ -199,7 +199,7 @@ namespace API.Controllers
                     ActivityType = "ReportCreated",
                     Username = report.ReportedUserUsername,
                     Description = $"{report.ReporterUsername} reported {report.ReportedUserUsername}",
-                    Created = report.Created,
+                    Created = new DateTimeOffset(DateTime.SpecifyKind(report.Created, DateTimeKind.Utc)),
                     Icon = "fas fa-flag",
                     ReferenceId = report.Id
                 });
@@ -216,7 +216,7 @@ namespace API.Controllers
                     ActivityType = "UnsuspendRequest",
                     Username = request.Username,
                     Description = $"{request.Username} requested account unsuspension",
-                    Created = request.RequestedAt,
+                    Created = new DateTimeOffset(DateTime.SpecifyKind(request.RequestedAt, DateTimeKind.Utc)),
                     Icon = "fas fa-unlock",
                     ReferenceId = request.Id,
                     Metadata = new

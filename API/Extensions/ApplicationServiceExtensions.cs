@@ -52,6 +52,10 @@ namespace API.Extensions
             services.Configure<SpotifySettings>(config.GetSection("SpotifySettings"));
             services.AddScoped<ISpotifyService, SpotifyService>();
 
+            // Add Face Verification service
+            services.AddHttpClient("FaceVerification");
+            services.AddScoped<IFaceVerificationService, FaceVerificationService>();
+
             // Return the service collection to allow for method chaining
             return services;
         }

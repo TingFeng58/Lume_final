@@ -20,7 +20,7 @@ export const errorsInterceptor: HttpInterceptorFn = (req, next) => {
       if (error) {
         // Check if this is a login error (used in multiple cases)
         const isLoginError = req.url.includes('/account/login');
-        
+
         // Handle different HTTP status codes
         switch (error.status) {
           case 400:
@@ -29,20 +29,20 @@ export const errorsInterceptor: HttpInterceptorFn = (req, next) => {
               // Don't show toast here - let login component handle it
               break;
             }
-            
+
             // Check if this is a photo-related or user update endpoint - don't show errors for these
-            const isPhotoEndpoint = req.url.includes('/add-photo') || 
-                                   req.url.includes('/delete-photo') || 
-                                   req.url.includes('/set-main-photo');
+            const isPhotoEndpoint = req.url.includes('/add-photo') ||
+              req.url.includes('/delete-photo') ||
+              req.url.includes('/set-main-photo');
             const isUserUpdateEndpoint = req.url.includes('/users') && req.method === 'PUT';
             const isUnsuspendRequest = req.url.includes('/request-unsuspend');
-            
+
             if (isPhotoEndpoint || isUserUpdateEndpoint || isUnsuspendRequest) {
               // Silently handle these errors - component handles them
               console.warn('Operation error (handled by component):', error);
               break;
             }
-            
+
             // If the error response has validation errors
             if (error.error?.errors) {
               const modelStateErrors = [];
@@ -65,10 +65,10 @@ export const errorsInterceptor: HttpInterceptorFn = (req, next) => {
               } else if (typeof error.error === 'string') {
                 // Check if it's a plain text error that starts with "Failed to" or "Error"
                 const errorText = error.error.trim();
-                if (errorText.startsWith('Failed to') || 
-                    errorText.startsWith('Error') ||
-                    errorText.startsWith('Bad Request') ||
-                    errorText.startsWith('This is already')) {
+                if (errorText.startsWith('Failed to') ||
+                  errorText.startsWith('Error') ||
+                  errorText.startsWith('Bad Request') ||
+                  errorText.startsWith('This is already')) {
                   errorMessage = errorText;
                 } else {
                   // Try to parse as JSON only if it looks like JSON
@@ -85,13 +85,13 @@ export const errorsInterceptor: HttpInterceptorFn = (req, next) => {
             }
             break;
           case 401:
-            // Check if this is a login error with banned status
-            // Note: Banned account modal is handled in login component, not here
-            if (isLoginError && error.error?.status === 'banned') {
-              // Don't show toast here - let login component handle the modal
-              // toastr.error(error.error?.message || 'Your account has been banned. Please contact support.', 'Account Banned');
+            // Check if this is a login error - show the actual error message
+            if (isLoginError) {
+              // For login errors, show the backend's message or a generic one
+              const loginErrorMessage = error.error?.message || 'Invalid credentials';
+              toastr.error(loginErrorMessage);
             } else {
-              // Show an Unauthorized error message
+              // For other 401 errors, show unauthorized message
               toastr.error('Unauthorized', error.status.toString());
             }
             break;
@@ -102,6 +102,10 @@ export const errorsInterceptor: HttpInterceptorFn = (req, next) => {
             const isLikesLookup = req.url.includes('/likes');
             const isBlockReportHide = req.url.includes('/block/') || req.url.includes('/report/') || req.url.includes('/hide/');
             const isMessageThread = req.url.includes('/messages/thread/');
+            const isSpotifyApi = req.url.includes('/spotify');
+            const isFaceVerification = req.url.includes('/faceverification') || req.url.includes('/face');
+            const isAdminSettings = req.url.includes('/admin/settings');
+            const isMemberEdit = req.url.includes('/member/edit');
 
             // For message thread 404s, don't show error - might be new conversation
             if (isMessageThread) {
@@ -109,7 +113,13 @@ export const errorsInterceptor: HttpInterceptorFn = (req, next) => {
               break;
             }
 
-            if (isUserLookup || isMessageLookup || isLikesLookup || isBlockReportHide) {
+            // Silently handle Spotify 404s - track might not exist
+            if (isSpotifyApi) {
+              console.warn('Spotify API 404 (track not found):', error);
+              break;
+            }
+
+            if (isUserLookup || isMessageLookup || isLikesLookup || isBlockReportHide || isFaceVerification || isAdminSettings || isMemberEdit) {
               // Show error message but don't redirect - let component handle it
               const errorMessage = error.error?.message || 'Not found';
               toastr.error(errorMessage, '404');
@@ -127,10 +137,10 @@ export const errorsInterceptor: HttpInterceptorFn = (req, next) => {
             const isChatError = req.url.includes('/message') || req.url.includes('/hub');
             const isSentimentError = req.url.includes('/sentiment/') || req.url.includes('/api/sentiment/');
             const isMemberLoadError = req.url.includes('/users') && req.method === 'GET';
-            const isExternalApiCall = req.url.includes('ipapi.co') || 
-                                      req.url.includes('maps.googleapis.com') || 
-                                      req.url.includes('googleapis.com');
-            
+            const isExternalApiCall = req.url.includes('ipapi.co') ||
+              req.url.includes('maps.googleapis.com') ||
+              req.url.includes('googleapis.com');
+
             if (isExternalApiCall) {
               // Silently handle external API errors - component handles fallback
               console.warn('External API error (handled by component):', error);

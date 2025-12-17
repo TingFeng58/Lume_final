@@ -1,0 +1,88 @@
+<div class="face-capture-modal">
+    <div class="modal-header">
+        <h4 class="modal-title">
+            <i class="fas fa-user-shield me-2"></i>
+            Face Verification
+        </h4>
+        <button type="button" class="btn-close" (click)="close()"></button>
+    </div>
+
+    <div class="modal-body">
+        <!-- Instructions -->
+        <div class="face-instructions" *ngIf="!isCapturing">
+            <div class="instruction-icon">
+                <i class="fas fa-camera"></i>
+            </div>
+            <h5>Verify Your Identity</h5>
+            <p class="text-muted">
+                Take a clear photo of your face. This helps us ensure all profiles are authentic.
+                Your photos will be compared against this reference to verify they are of you.
+            </p>
+            <ul class="instruction-list">
+                <li><i class="fas fa-check text-success me-2"></i>Look directly at the camera</li>
+                <li><i class="fas fa-check text-success me-2"></i>Ensure good lighting</li>
+                <li><i class="fas fa-check text-success me-2"></i>Remove sunglasses or masks</li>
+            </ul>
+        </div>
+
+        <!-- Error Message -->
+        <div class="alert alert-danger" *ngIf="errorMessage">
+            <i class="fas fa-exclamation-circle me-2"></i>
+            {{ errorMessage }}
+        </div>
+
+        <!-- Camera View -->
+        <div class="camera-container" *ngIf="!capturedImage">
+            <video #videoElement autoplay playsinline [class.hidden]="!isCameraReady">
+            </video>
+            <div class="camera-loading" *ngIf="!isCameraReady && !errorMessage">
+                <i class="fas fa-spinner fa-spin fa-2x"></i>
+                <p>Starting camera...</p>
+            </div>
+            <div class="face-overlay" *ngIf="isCameraReady">
+                <div class="face-guide"></div>
+            </div>
+        </div>
+
+        <!-- Captured Image Preview -->
+        <div class="captured-preview" *ngIf="capturedImage">
+            <img [src]="capturedImage" alt="Captured face">
+            <div class="preview-overlay">
+                <p class="text-white mb-0">Is this a clear photo of your face?</p>
+            </div>
+        </div>
+
+        <!-- Hidden Canvas for Capture -->
+        <canvas #canvasElement style="display: none;"></canvas>
+    </div>
+
+    <div class="modal-footer">
+        <ng-container *ngIf="!capturedImage">
+            <button type="button" class="btn btn-outline-secondary" (click)="skipVerification()">
+                Skip for now
+            </button>
+            <button type="button" class="btn btn-primary" [disabled]="!isCameraReady || isLoading"
+                (click)="capturePhoto()">
+                <i class="fas fa-camera me-2"></i>
+                Capture Photo
+            </button>
+        </ng-container>
+
+        <ng-container *ngIf="capturedImage">
+            <button type="button" class="btn btn-outline-secondary" [disabled]="isLoading" (click)="retakePhoto()">
+                <i class="fas fa-redo me-2"></i>
+                Retake
+            </button>
+            <button type="button" class="btn btn-success" [disabled]="isLoading" (click)="submitCapture()">
+                <span *ngIf="isLoading">
+                    <i class="fas fa-spinner fa-spin me-2"></i>
+                    Verifying...
+                </span>
+                <span *ngIf="!isLoading">
+                    <i class="fas fa-check me-2"></i>
+                    Confirm & Submit
+                </span>
+            </button>
+        </ng-container>
+    </div>
+</div>

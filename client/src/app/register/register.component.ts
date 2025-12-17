@@ -4,18 +4,21 @@ import { AccountService } from '../_services/account.service';
 import { TextInputComponent } from "../_forms/text-input/text-input.component";
 import { DatePickerComponent } from '../_forms/date-picker/date-picker.component';
 import { Router } from '@angular/router';
+import { BsModalService } from 'ngx-bootstrap/modal';
+import { FaceCaptureModalComponent } from '../modals/face-capture-modal/face-capture-modal.component';
 
 @Component({
-    selector: 'app-register',
-    standalone: true,
-    templateUrl: './register.component.html',
-    styleUrl: './register.component.scss',
-    imports: [ReactiveFormsModule, TextInputComponent, DatePickerComponent]
+  selector: 'app-register',
+  standalone: true,
+  templateUrl: './register.component.html',
+  styleUrl: './register.component.scss',
+  imports: [ReactiveFormsModule, TextInputComponent, DatePickerComponent]
 })
 export class RegisterComponent implements OnInit {
   private accountService = inject(AccountService);
   private fb = inject(FormBuilder);
   private router = inject(Router);
+  private modalService = inject(BsModalService);
   cancelRegister = output<boolean>();
   registerForm: FormGroup = new FormGroup({});
   maxDate = new Date();
@@ -33,7 +36,7 @@ export class RegisterComponent implements OnInit {
       email: ['', [Validators.required, Validators.email]],
       dateOfBirth: ['', Validators.required],
       password: ['', [
-        Validators.required, 
+        Validators.required,
         Validators.minLength(8),
         Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/)
       ]],
@@ -46,24 +49,40 @@ export class RegisterComponent implements OnInit {
 
   matchValues(matchTo: string): ValidatorFn {
     return (control: AbstractControl) => {
-      return control.value === control.parent?.get(matchTo)?.value ? null : {isMatching: true}
+      return control.value === control.parent?.get(matchTo)?.value ? null : { isMatching: true }
     }
   }
 
   register() {
     const dob = this.getDateOnly(this.registerForm.get('dateOfBirth')?.value);
-    this.registerForm.patchValue({dateOfBirth: dob});
+    this.registerForm.patchValue({ dateOfBirth: dob });
     this.accountService.register(this.registerForm.value).subscribe({
       next: (user) => {
-        // Redirect based on user role
+        // Show face capture modal after successful registration
+        this.showFaceCaptureModal(user);
+      },
+      error: error => this.validationErrors = error
+    })
+  }
+
+  private showFaceCaptureModal(user: any): void {
+    const modalRef = this.modalService.show(FaceCaptureModalComponent, {
+      class: 'modal-dialog-centered modal-lg',
+      backdrop: 'static',
+      keyboard: false
+    });
+
+    // Set the callback for when capture is complete
+    if (modalRef.content) {
+      modalRef.content.onCaptureComplete = (success: boolean) => {
+        // Redirect based on user role regardless of capture success
         if (user?.roles?.includes('Admin')) {
           this.router.navigateByUrl('/admin');
         } else {
           this.router.navigateByUrl('/members');
         }
-      },
-      error: error => this.validationErrors = error
-    })
+      };
+    }
   }
 
   cancel() {
@@ -73,5 +92,5 @@ export class RegisterComponent implements OnInit {
   private getDateOnly(dob: string | undefined) {
     if (!dob) return;
     return new Date(dob).toISOString().slice(0, 10);
-  } 
+  }
 }

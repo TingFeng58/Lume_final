@@ -17,10 +17,10 @@ import { CustomRouteReuseStrategy } from './_services/customRouteReuseStrategy';
 
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideRouter(routes), 
-    provideClientHydration(),
-    provideHttpClient(withFetch(), 
-      withInterceptors([errorsInterceptor]), 
+    provideRouter(routes),
+    // provideClientHydration(), // Disabled - causing NG0506 hydration timeout
+    provideHttpClient(withFetch(),
+      withInterceptors([errorsInterceptor]),
       withInterceptors([jwtInterceptor]),
       withInterceptors([loadingInterceptor])
     ),
@@ -31,10 +31,10 @@ export const appConfig: ApplicationConfig = {
       NgxSpinnerModule.forRoot({ type: 'line-scale-party' }),
       TabsModule.forRoot(),
       ToastrModule.forRoot({
-        timeOut: 5000, 
-        positionClass: 'toast-bottom-right', 
-        closeButton: true, 
-        progressBar: true, 
+        timeOut: 5000,
+        positionClass: 'toast-bottom-right',
+        closeButton: true,
+        progressBar: true,
       }),
       FileUploadModule,
       ModalModule.forRoot()

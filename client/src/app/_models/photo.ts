@@ -7,4 +7,10 @@ export interface Photo {
     userId?: number;
     userPhotoUrl?: string;
     uploadedAt?: Date;
+
+    // Face verification fields
+    faceSimilarityScore?: number;
+    verificationStatus?: string;
+    hasFaceDetected?: boolean;
+    referenceFaceUrl?: string;
 }

@@ -10,12 +10,15 @@ namespace API.Helpers
         {
             var resultContext = await next();
 
-            if (!resultContext.HttpContext.User.Identity.IsAuthenticated) return;
+            if (resultContext.HttpContext.User.Identity?.IsAuthenticated != true) return;
 
             var userId = resultContext.HttpContext.User.GetUserId();
 
             var uow = resultContext.HttpContext.RequestServices.GetRequiredService<IUnitOfWork>();
             var user = await uow.UserRepository.GetUserByIdAsync(userId);
+            
+            if (user == null) return;
+            
             user.LastActive = DateTime.UtcNow;
             await uow.Complete();
         }

@@ -67,8 +67,17 @@ namespace API.Data.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("EmailNotificationsJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("EnableDiscovery")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("FaceEmbedding")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("FaceVerifiedAt")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("FamilyPlans")
                         .HasColumnType("TEXT");
@@ -96,6 +105,9 @@ namespace API.Data.Migrations
 
                     b.Property<string>("Introduction")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsFaceVerified")
+                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsVerified")
                         .HasColumnType("INTEGER");
@@ -159,6 +171,15 @@ namespace API.Data.Migrations
                     b.Property<string>("PromptsJson")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PushNotificationsJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReferenceFacePublicId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReferenceFaceUrl")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("RelationshipGoal")
                         .HasColumnType("TEXT");
 
@@ -185,6 +206,15 @@ namespace API.Data.Migrations
 
                     b.Property<int>("Status")
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("SuspendedUntil")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SuspensionReason")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ThemePreference")
+                        .HasColumnType("TEXT");
 
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("INTEGER");
@@ -296,6 +326,12 @@ namespace API.Data.Migrations
                     b.Property<DateTime>("MessageSent")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PhotoUrl")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PublicId")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("RecipientDeleted")
                         .HasColumnType("INTEGER");
 
@@ -332,6 +368,15 @@ namespace API.Data.Migrations
                     b.Property<int>("AppUserId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime>("DateAdded")
+                        .HasColumnType("TEXT");
+
+                    b.Property<float?>("FaceSimilarityScore")
+                        .HasColumnType("REAL");
+
+                    b.Property<bool>("HasFaceDetected")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsApproved")
                         .HasColumnType("INTEGER");
 
@@ -342,6 +387,9 @@ namespace API.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Url")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("VerificationStatus")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -390,6 +438,92 @@ namespace API.Data.Migrations
                     b.HasIndex("ResolvedById");
 
                     b.ToTable("Reports");
+                });
+
+            modelBuilder.Entity("API.Entities.UnsuspendRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReviewNotes")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ReviewedById")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("UnsuspendRequests");
+                });
+
+            modelBuilder.Entity("API.Entities.UserBlock", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("BlockedUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("BlockerId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BlockedUserId");
+
+                    b.HasIndex("BlockerId", "BlockedUserId")
+                        .IsUnique();
+
+                    b.ToTable("UserBlocks");
+                });
+
+            modelBuilder.Entity("API.Entities.UserHide", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("HiddenUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HiddenUserId");
+
+                    b.HasIndex("UserId", "HiddenUserId")
+                        .IsUnique();
+
+                    b.ToTable("UserHides");
                 });
 
             modelBuilder.Entity("API.Entities.UserLike", b =>
@@ -573,6 +707,62 @@ namespace API.Data.Migrations
                     b.Navigation("ResolvedBy");
                 });
 
+            modelBuilder.Entity("API.Entities.UnsuspendRequest", b =>
+                {
+                    b.HasOne("API.AppUser", "ReviewedBy")
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("API.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ReviewedBy");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("API.Entities.UserBlock", b =>
+                {
+                    b.HasOne("API.AppUser", "BlockedUser")
+                        .WithMany("BlockedByUsers")
+                        .HasForeignKey("BlockedUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("API.AppUser", "Blocker")
+                        .WithMany("BlockedUsers")
+                        .HasForeignKey("BlockerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BlockedUser");
+
+                    b.Navigation("Blocker");
+                });
+
+            modelBuilder.Entity("API.Entities.UserHide", b =>
+                {
+                    b.HasOne("API.AppUser", "HiddenUser")
+                        .WithMany()
+                        .HasForeignKey("HiddenUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("API.AppUser", "User")
+                        .WithMany("HiddenUsers")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("HiddenUser");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("API.Entities.UserLike", b =>
                 {
                     b.HasOne("API.AppUser", "SourceUser")
@@ -630,6 +820,12 @@ namespace API.Data.Migrations
 
             modelBuilder.Entity("API.AppUser", b =>
                 {
+                    b.Navigation("BlockedByUsers");
+
+                    b.Navigation("BlockedUsers");
+
+                    b.Navigation("HiddenUsers");
+
                     b.Navigation("LikedByUsers");
 
                     b.Navigation("LikedUsers");

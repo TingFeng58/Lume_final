@@ -3,59 +3,45 @@
     <!-- Photo Grid - 3x3 (max 9 photos) -->
     <div class="photos-grid">
         @for(photo of member.photos; track photo.id; let i = $index) {
-            <div class="photo-slot filled">
-                <img [src]="photo.url" [alt]="'Photo ' + (i + 1)" class="photo-image">
-                @if(photo.isMain) {
-                    <div class="main-badge">MAIN</div>
-                }
-                @if(!photo.isApproved) {
-                    <div class="approval-badge">Awaiting approval</div>
-                }
-                <div class="photo-actions">
-                    @if(!photo.isMain) {
-                        <button class="btn-main" (click)="setMainPhoto(photo)" [disabled]="!photo.isApproved">
-                            MAIN
-                        </button>
-                    }
-                    <button class="btn-delete" (click)="deletePhoto(photo.id)" [disabled]="member.photos.length <= 1">
-                        <i class="fas fa-trash"></i>
-                    </button>
-                </div>
+        <div class="photo-slot filled">
+            <img [src]="photo.url" [alt]="'Photo ' + (i + 1)" class="photo-image">
+            @if(photo.isMain) {
+            <div class="main-badge">MAIN</div>
+            }
+            @if(!photo.isApproved) {
+            <div class="approval-badge">Awaiting approval</div>
+            }
+            <div class="photo-actions">
                 @if(!photo.isMain) {
-                    <button class="btn-edit" (click)="editPhoto(photo)">
-                        <i class="fas fa-pencil"></i>
-                    </button>
+                <button class="btn-main" (click)="setMainPhoto(photo)" [disabled]="!photo.isApproved">
+                    MAIN
+                </button>
+                <button class="btn-delete" (click)="deletePhoto(photo.id)" [disabled]="member.photos.length <= 1">
+                    <i class="fas fa-trash"></i>
+                </button>
                 }
             </div>
+            <button class="btn-edit" (click)="editPhoto(photo)">
+                <i class="fas fa-pencil"></i>
+            </button>
+        </div>
         }
-        @if(member.photos.length < 9) {
-            @for(emptySlot of getEmptySlots(); track emptySlot) {
-                <div class="photo-slot empty" 
-                     [class.drag-over]="hasBaseDropZoneOver"
-                     (dragover)="onDragOver($event)"
-                     (dragleave)="onDragLeave($event)"
-                     (drop)="onDrop($event)">
-                    <div class="upload-area">
-                        <i class="fas fa-plus"></i>
-                        <p class="upload-text">Click to add photo</p>
-                    </div>
-                    <input type="file" 
-                           accept="image/*"
-                           class="file-input"
-                           (change)="onFileSelected($event)">
-                </div>
-            }
-        }
+        @if(member.photos.length < 9) { @for(emptySlot of getEmptySlots(); track emptySlot; let slotIdx=$index) { <div
+            class="photo-slot empty" [class.drag-over]="hasBaseDropZoneOver" (click)="onAddPhotoClick($event, slotIdx)"
+            (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)">
+            <div class="upload-area">
+                <i class="fas fa-plus"></i>
+                <p class="upload-text">Click to add photo</p>
+            </div>
+            <input #fileInputRef type="file" accept="image/*" class="file-input" (change)="onFileSelected($event)">
     </div>
-    
-    <!-- Photo Cropper Modal -->
-    <app-photo-cropper
-        [imageFile]="cropperImageFile"
-        [imageUrl]="cropperImageUrl"
-        [showCropper]="showCropper"
-        [isEditing]="editingPhoto !== null"
-        (croppedImage)="onImageCropped($event)"
-        (cancel)="onCropperCancel()">
-    </app-photo-cropper>
+    }
+    }
+</div>
+
+<!-- Photo Cropper Modal -->
+<app-photo-cropper [imageFile]="cropperImageFile" [imageUrl]="cropperImageUrl" [showCropper]="showCropper"
+    [isEditing]="editingPhoto !== null" (croppedImage)="onImageCropped($event)" (cancel)="onCropperCancel()">
+</app-photo-cropper>
 </div>
 }

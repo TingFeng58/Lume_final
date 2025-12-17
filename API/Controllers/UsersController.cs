@@ -7,6 +7,8 @@ using API.Interfaces;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Identity;
+using System.Text.Json;
 
 namespace API.Controllers
 {
@@ -16,12 +18,27 @@ namespace API.Controllers
         private readonly IUnitOfWork _uow;
         private readonly IMapper _mapper;
         private readonly IPhotoService _photoService;
+        private readonly IFaceVerificationService _faceService;
+        private readonly UserManager<AppUser> _userManager;
+        private readonly IConfiguration _config;
+        private readonly ILogger<UsersController> _logger;
 
-        public UsersController(IUnitOfWork uow, IMapper mapper, IPhotoService photoService)
+        public UsersController(
+            IUnitOfWork uow, 
+            IMapper mapper, 
+            IPhotoService photoService,
+            IFaceVerificationService faceService,
+            UserManager<AppUser> userManager,
+            IConfiguration config,
+            ILogger<UsersController> logger)
         {
             _uow = uow;
             _mapper = mapper;
             _photoService = photoService;
+            _faceService = faceService;
+            _userManager = userManager;
+            _config = config;
+            _logger = logger;
         }
 
         [HttpGet]
@@ -86,7 +103,8 @@ namespace API.Controllers
         [HttpPost("add-photo")]
         public async Task<ActionResult<PhotoDto>> AddPhoto(IFormFile file)
         {
-            var user = await _uow.UserRepository.GetUserByUsernameAsync(User.GetUsername());
+            // Use GetUserWithAllPhotosAsync to include unapproved photos
+            var user = await _uow.UserRepository.GetUserWithAllPhotosAsync(User.GetUsername());
 
             if(user == null) return NotFound();
 
@@ -94,20 +112,102 @@ namespace API.Controllers
 
             if(result.Error != null) return BadRequest(result.Error.Message);
 
+            // Create photo with initial pending status
             var photo = new Photo
             {
                 Url = result.SecureUrl.AbsoluteUri,
-                PublicId = result.PublicId
+                PublicId = result.PublicId,
+                DateAdded = DateTime.UtcNow,
+                VerificationStatus = "pending",
+                IsApproved = false
             };
+
+            // If user has face verification, attempt automatic verification
+            var fullUser = await _userManager.FindByNameAsync(User.GetUsername());
+            _logger.LogInformation("Photo upload: Checking face verification for user. IsFaceVerified={IsFaceVerified}, HasEmbedding={HasEmbedding}",
+                fullUser?.IsFaceVerified ?? false, 
+                !string.IsNullOrEmpty(fullUser?.FaceEmbedding));
+                
+            if (fullUser != null && fullUser.IsFaceVerified && !string.IsNullOrEmpty(fullUser.FaceEmbedding))
+            {
+                try
+                {
+                    _logger.LogInformation("User has face verification. Attempting auto-approval...");
+                    
+                    // Download the uploaded photo and convert to base64 for comparison
+                    using var httpClient = new HttpClient();
+                    var imageBytes = await httpClient.GetByteArrayAsync(result.SecureUrl.AbsoluteUri);
+                    var imageBase64 = Convert.ToBase64String(imageBytes);
+                    _logger.LogInformation("Downloaded photo for comparison. Size: {Size} bytes", imageBytes.Length);
+
+                    // Get reference embedding (stored as double precision)
+                    var referenceEmbedding = JsonSerializer.Deserialize<List<double>>(fullUser.FaceEmbedding);
+                    _logger.LogInformation("Reference embedding loaded. Dimension: {Dim}", referenceEmbedding?.Count ?? 0);
+                    
+                    var compareResult = await _faceService.CompareWithEmbeddingAsync(referenceEmbedding, imageBase64);
+                    _logger.LogInformation("Comparison result: Success={Success}, Similarity={Similarity}, Action={Action}", 
+                        compareResult.Success, compareResult.Similarity, compareResult.Action);
+
+                    if (compareResult.Success)
+                    {
+                        photo.FaceSimilarityScore = compareResult.Similarity;
+                        photo.HasFaceDetected = true;
+
+                        // Trust the Python service's action decision
+                        _logger.LogInformation("Python service action: {Action}, Similarity: {Similarity}", 
+                            compareResult.Action, compareResult.Similarity);
+                        
+                        if (compareResult.Action == "auto_approve")
+                        {
+                            photo.IsApproved = true;
+                            photo.VerificationStatus = "auto_approved";
+                            _logger.LogInformation("Photo AUTO-APPROVED by Python service! Similarity: {Similarity}", 
+                                compareResult.Similarity);
+                        }
+                        else if (compareResult.Action == "auto_reject")
+                        {
+                            photo.IsApproved = false;
+                            photo.VerificationStatus = "auto_rejected";
+                            _logger.LogInformation("Photo AUTO-REJECTED by Python service");
+                        }
+                        else
+                        {
+                            photo.IsApproved = false;
+                            photo.VerificationStatus = "manual_review";
+                            _logger.LogInformation("Photo sent for MANUAL REVIEW. Similarity: {Similarity}", 
+                                compareResult.Similarity);
+                        }
+                    }
+                    else
+                    {
+                        // Face service unavailable or comparison failed - send to manual review
+                        photo.VerificationStatus = "manual_review";
+                        _logger.LogWarning("Face comparison failed. Error: {Error}", compareResult.Error);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // If face verification fails, still allow upload but send to manual review
+                    photo.VerificationStatus = "manual_review";
+                    _logger.LogError(ex, "Exception during face comparison. Sending to manual review.");
+                }
+            }
+            else
+            {
+                // User hasn't completed face verification - send to manual review
+                photo.VerificationStatus = "manual_review";
+                _logger.LogInformation("User has NOT completed face verification. Sending to manual review.");
+            }
 
             user.Photos.Add(photo);
 
             if( await _uow.Complete() == true) 
             {
+                var photoDto = _mapper.Map<PhotoDto>(photo);
                 return CreatedAtAction(
                     nameof(GetUser), 
                     new {username = user.UserName},
-                    _mapper.Map<PhotoDto>(photo)
+                    photoDto
                 );
             }
 
@@ -117,7 +217,8 @@ namespace API.Controllers
         [HttpPut("set-main-photo/{photoId}")]
         public async Task<ActionResult> SetMainPhoto(int photoId)
         {
-            var user = await _uow.UserRepository.GetUserByUsernameAsync(User.GetUsername());
+            // Use GetUserWithAllPhotosAsync to include unapproved photos
+            var user = await _uow.UserRepository.GetUserWithAllPhotosAsync(User.GetUsername());
 
             if(user == null) return NotFound();
 
@@ -141,10 +242,13 @@ namespace API.Controllers
         [HttpDelete("delete-photo/{photoId:int}")]
         public async Task<ActionResult> DeletePhoto(int photoId)
         {
+            // Use GetUserWithAllPhotosAsync to include unapproved photos
             var user = await
-            _uow.UserRepository.GetUserByUsernameAsync(User.GetUsername());
+            _uow.UserRepository.GetUserWithAllPhotosAsync(User.GetUsername());
             if (user == null) return BadRequest("User not found");
-            var photo = await _uow.PhotoRepository.GetPhotoById(photoId);
+            
+            // Find photo in user's photos (including unapproved)
+            var photo = user.Photos.FirstOrDefault(p => p.Id == photoId);
             if (photo == null || photo.IsMain) return BadRequest("This photo cannot be deleted");
             if (photo.PublicId != null)
             {

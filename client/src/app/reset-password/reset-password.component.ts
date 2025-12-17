@@ -29,15 +29,15 @@ export class ResetPasswordComponent implements OnInit {
   ngOnInit(): void {
     // Initialize form first to prevent template errors
     this.initializeForm();
-    
+
     // Get token and email from query params synchronously first
     const snapshot = this.route.snapshot;
     const queryParams = snapshot.queryParams;
-    
+
     // Also try to get from URL directly as fallback (only in browser)
     let urlParams: URLSearchParams | null = null;
     let currentUrl = '';
-    
+
     if (isPlatformBrowser(this.platformId)) {
       try {
         currentUrl = window.location.href;
@@ -46,13 +46,13 @@ export class ResetPasswordComponent implements OnInit {
         console.warn('Could not access window object:', e);
       }
     }
-    
+
     this.token = queryParams['token'] || (urlParams?.get('token') || '');
     this.email = queryParams['email'] || (urlParams?.get('email') || '');
-    
+
     // Log for debugging (only in browser)
     if (isPlatformBrowser(this.platformId)) {
-      console.log('Reset password component initialized:', { 
+      console.log('Reset password component initialized:', {
         routerUrl: this.router.url,
         windowUrl: currentUrl,
         queryParams: queryParams,
@@ -72,12 +72,12 @@ export class ResetPasswordComponent implements OnInit {
 
     // Check if token/email are missing
     if (!this.token || !this.email) {
-      const errorInfo: any = { 
-        token: this.token ? 'present' : 'missing', 
+      const errorInfo: any = {
+        token: this.token ? 'present' : 'missing',
         email: this.email ? 'present' : 'missing',
         allQueryParams: queryParams
       };
-      
+
       if (isPlatformBrowser(this.platformId)) {
         try {
           errorInfo.fullUrl = window.location.href;
@@ -85,7 +85,7 @@ export class ResetPasswordComponent implements OnInit {
           // Ignore if window is not available
         }
       }
-      
+
       if (isPlatformBrowser(this.platformId)) {
         console.error('Reset password: Missing required parameters', errorInfo);
         this.toastr.error('Invalid reset link. Missing token or email. Please request a new password reset.');
@@ -97,36 +97,16 @@ export class ResetPasswordComponent implements OnInit {
       return;
     }
 
-    // Angular automatically decodes URL-encoded query params, but handle edge cases
-    // The token might need additional decoding in some cases
-    try {
-      // Only decode if it looks URL-encoded (contains %)
-      if (this.token.includes('%')) {
-        const decoded = decodeURIComponent(this.token);
-        // Only use decoded if it's different (was actually encoded)
-        if (decoded !== this.token) {
-          this.token = decoded;
-        }
-      }
-      if (this.email.includes('%')) {
-        const decoded = decodeURIComponent(this.email);
-        if (decoded !== this.email) {
-          this.email = decoded;
-        }
-      }
-    } catch (e) {
-      if (isPlatformBrowser(this.platformId)) {
-        console.error('Error processing URL parameters:', e);
-      }
-      // Continue with original values if decoding fails
-    }
-    
+    // Note: Angular's queryParams and URLSearchParams already decode URL-encoded values
+    // No additional decoding needed here - just use the token as-is
+    // The backend will handle any remaining encoding if needed
+
     if (isPlatformBrowser(this.platformId)) {
-      console.log('Reset password params processed:', { 
-        hasToken: !!this.token, 
+      console.log('Reset password params processed:', {
+        hasToken: !!this.token,
         hasEmail: !!this.email,
         tokenLength: this.token?.length,
-        email: this.email 
+        email: this.email
       });
     }
   }
@@ -148,7 +128,7 @@ export class ResetPasswordComponent implements OnInit {
 
   matchValues(matchTo: string): ValidatorFn {
     return (control: AbstractControl) => {
-      return control.value === control.parent?.get(matchTo)?.value ? null : {isMatching: true};
+      return control.value === control.parent?.get(matchTo)?.value ? null : { isMatching: true };
     };
   }
 
@@ -173,7 +153,7 @@ export class ResetPasswordComponent implements OnInit {
       next: (user) => {
         this.isSubmitting = false;
         this.toastr.success('Password reset successfully! You are now logged in.');
-        
+
         // Auto-login - user is already set in AccountService
         // Redirect based on role
         if (user?.roles?.includes('Admin')) {
@@ -184,7 +164,24 @@ export class ResetPasswordComponent implements OnInit {
       },
       error: (error) => {
         this.isSubmitting = false;
-        const errorMessage = error.error?.message || error.error || 'Failed to reset password. The link may have expired.';
+
+        // Handle various error response formats
+        let errorMessage = 'Failed to reset password. The link may have expired.';
+
+        if (error.error) {
+          if (typeof error.error === 'string') {
+            errorMessage = error.error;
+          } else if (error.error.message) {
+            errorMessage = error.error.message;
+          } else if (Array.isArray(error.error)) {
+            // Handle array of error objects (e.g., from ASP.NET Identity)
+            errorMessage = error.error.map((e: any) => e.description || e.message || e).join(' ');
+          } else if (typeof error.error === 'object') {
+            // Try to extract any useful message from the object
+            errorMessage = error.error.title || JSON.stringify(error.error);
+          }
+        }
+
         this.toastr.error(errorMessage);
       }
     });

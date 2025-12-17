@@ -83,6 +83,13 @@ namespace API
         
         // Theme preference
         public string ThemePreference { get; set; } = "system";
+        
+        // Face Verification Fields
+        public string? ReferenceFaceUrl { get; set; }           // Cloudinary URL of captured face
+        public string? ReferenceFacePublicId { get; set; }      // Cloudinary public ID
+        public string? FaceEmbedding { get; set; }              // JSON array of face embedding (512 floats)
+        public bool IsFaceVerified { get; set; } = false;       // Whether face capture is completed
+        public DateTime? FaceVerifiedAt { get; set; }           // When face was captured
     }
 
     public enum UserStatus

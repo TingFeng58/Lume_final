@@ -8,4 +8,10 @@ public class PhotoForApprovalDto
     public int UserId { get; set; }
     public bool IsApproved { get; set; }
     public DateTime? UploadedAt { get; set; }
+    
+    // Face verification fields
+    public float? FaceSimilarityScore { get; set; }
+    public string? VerificationStatus { get; set; }
+    public bool HasFaceDetected { get; set; }
+    public string? ReferenceFaceUrl { get; set; }  // User's reference face for comparison view
 }

@@ -26,7 +26,11 @@ public class PhotoRepository(DataContext context) : IPhotoRepository
                     Url = u.Url,
                     UserPhotoUrl = u.AppUser.Photos.Where(p => p.IsMain && p.IsApproved).Select(p => p.Url).FirstOrDefault(),
                     IsApproved = u.IsApproved,
-                    UploadedAt = u.DateAdded
+                    UploadedAt = u.DateAdded,
+                    FaceSimilarityScore = u.FaceSimilarityScore,
+                    VerificationStatus = u.VerificationStatus,
+                    HasFaceDetected = u.HasFaceDetected,
+                    ReferenceFaceUrl = u.AppUser.ReferenceFaceUrl
                 }).ToListAsync();
     }
 

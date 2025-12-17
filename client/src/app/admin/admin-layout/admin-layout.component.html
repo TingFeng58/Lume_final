@@ -12,8 +12,8 @@
           </a>
           <ul class="dropdown-menu dropdown-menu-end" [class.show]="showDropdown">
             <li><a class="dropdown-item" (click)="logout()" style="cursor: pointer;">
-              <i class="fas fa-sign-out-alt me-2"></i>Logout
-            </a></li>
+                <i class="fas fa-sign-out-alt me-2"></i>Logout
+              </a></li>
           </ul>
         </div>
       </div>
@@ -31,36 +31,37 @@
           </div>
           <ul class="nav flex-column">
             <li class="nav-item">
-              <a class="nav-link" 
-                 [class.active]="isActiveRoute('/admin') && currentRoute === '/admin'"
-                 routerLink="/admin" 
-                 routerLinkActive="active"
-                 [routerLinkActiveOptions]="{exact: true}">
+              <a class="nav-link" [class.active]="isActiveRoute('/admin') && currentRoute === '/admin'"
+                routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}">
                 <i class="fas fa-chart-line me-2"></i>Dashboard
               </a>
             </li>
             <li class="nav-item" *appHasRole="['Admin']">
-              <a class="nav-link" 
-                 [class.active]="isActiveRoute('/admin/users')"
-                 routerLink="/admin/users" 
-                 routerLinkActive="active">
+              <a class="nav-link" [class.active]="isActiveRoute('/admin/users')" routerLink="/admin/users"
+                routerLinkActive="active">
                 <i class="fas fa-users me-2"></i>User Management
               </a>
             </li>
             <li class="nav-item" *appHasRole="['Admin']">
-              <a class="nav-link" 
-                 [class.active]="isActiveRoute('/admin/photos')"
-                 routerLink="/admin/photos" 
-                 routerLinkActive="active">
-                <i class="fas fa-images me-2"></i>Photo Moderation
+              <a class="nav-link nav-link-with-badge" [class.active]="isActiveRoute('/admin/photos')"
+                routerLink="/admin/photos" routerLinkActive="active">
+                <span class="nav-link-content">
+                  <i class="fas fa-images me-2"></i>Photo Moderation
+                </span>
+                @if(pendingPhotosCount > 0) {
+                <span class="notification-badge">{{ pendingPhotosCount }}</span>
+                }
               </a>
             </li>
             <li class="nav-item" *appHasRole="['Admin']">
-              <a class="nav-link" 
-                 [class.active]="isActiveRoute('/admin/reports')"
-                 routerLink="/admin/reports" 
-                 routerLinkActive="active">
-                <i class="fas fa-flag me-2"></i>Reports
+              <a class="nav-link nav-link-with-badge" [class.active]="isActiveRoute('/admin/reports')"
+                routerLink="/admin/reports" routerLinkActive="active">
+                <span class="nav-link-content">
+                  <i class="fas fa-flag me-2"></i>Reports
+                </span>
+                @if(pendingReportsCount > 0) {
+                <span class="notification-badge">{{ pendingReportsCount }}</span>
+                }
               </a>
             </li>
           </ul>
@@ -76,4 +77,3 @@
     </div>
   </div>
 </div>
-

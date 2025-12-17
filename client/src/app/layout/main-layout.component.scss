@@ -49,10 +49,10 @@
   position: relative;
   overflow: visible;
   z-index: 1001;
-  
+
   &.clickable {
     cursor: pointer;
-    
+
     &:hover {
       opacity: 0.9;
     }
@@ -159,13 +159,26 @@
 
 .settings-sections .settings-control {
   margin-bottom: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
 .settings-sections .settings-control label {
-  display: block;
   font-weight: 600;
-  margin-bottom: 0.5rem;
   color: var(--dark-color);
+  flex-shrink: 0;
+}
+
+.settings-sections .settings-control .toggle-switch {
+  flex-shrink: 0;
+}
+
+.settings-sections .settings-control .settings-note {
+  flex-basis: 100%;
+  margin-top: 0.75rem;
 }
 
 .settings-sections .form-range {
@@ -192,11 +205,11 @@
   height: 0;
 }
 
-.settings-sections .toggle-switch input:checked + .toggle-label {
-  background: var(--primary-color);
+.settings-sections .toggle-switch input:checked+.toggle-label {
+  background: var(--gradient-secondary);
 }
 
-.settings-sections .toggle-switch input:checked + .toggle-label:before {
+.settings-sections .toggle-switch input:checked+.toggle-label:before {
   transform: translateX(24px);
 }
 
@@ -369,7 +382,7 @@
 // Notification Section Styles
 .notification-subsection {
   margin-bottom: 2rem;
-  
+
   &:last-child {
     margin-bottom: 0;
   }
@@ -390,7 +403,7 @@
   justify-content: space-between;
   padding: 1rem 0;
   border-bottom: 1px solid var(--border-color);
-  
+
   &:last-child {
     border-bottom: none;
   }
@@ -424,14 +437,8 @@
   border-top: 1px solid var(--border-color);
 }
 
-// Override toggle switch for notifications to match design (red when on)
-.notification-item .toggle-switch input:checked + .toggle-label {
-  background-color: #fe3c72; // Red color matching design
-}
-
-.notification-item .toggle-switch input:checked + .toggle-label:before {
-  transform: translateX(20px);
-}
+// Note: Toggle switch colors are now consistent - all use #fe3c72 coral/pink
+// The general .settings-sections .toggle-switch styles apply to all toggles
 
 .settings-sections .tinder-logo {
   font-size: 1.2rem;
@@ -1075,4 +1082,3 @@
     width: 100%;
   }
 }
-

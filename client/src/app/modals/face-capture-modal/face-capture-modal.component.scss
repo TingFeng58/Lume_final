@@ -1,0 +1,185 @@
+.face-capture-modal {
+    .modal-header {
+        background: linear-gradient(135deg, #3060c0 0%, #703aa0 100%);
+        color: white;
+        border-radius: 8px 8px 0 0;
+
+        .btn-close {
+            filter: brightness(0) invert(1);
+        }
+    }
+
+    .modal-body {
+        padding: 1.5rem;
+    }
+
+    .face-instructions {
+        text-align: center;
+        margin-bottom: 1.5rem;
+
+        .instruction-icon {
+            width: 70px;
+            height: 70px;
+            background: linear-gradient(135deg, #3060c0 0%, #703aa0 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem;
+
+            i {
+                font-size: 2rem;
+                color: white;
+            }
+        }
+
+        h5 {
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+        }
+
+        p {
+            font-size: 0.9rem;
+            max-width: 400px;
+            margin: 0 auto 1rem;
+        }
+
+        .instruction-list {
+            list-style: none;
+            padding: 0;
+            text-align: left;
+            max-width: 280px;
+            margin: 0 auto;
+
+            li {
+                padding: 0.5rem 0;
+                font-size: 0.9rem;
+                color: #555;
+            }
+        }
+    }
+
+    .camera-container {
+        position: relative;
+        width: 100%;
+        max-width: 400px;
+        margin: 0 auto;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #000;
+        aspect-ratio: 4/3;
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1); // Mirror the video
+
+            &.hidden {
+                opacity: 0;
+            }
+        }
+
+        .camera-loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            text-align: center;
+
+            p {
+                margin-top: 0.5rem;
+                font-size: 0.9rem;
+            }
+        }
+
+        .face-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+
+            .face-guide {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                width: 200px;
+                height: 250px;
+                border: 3px solid rgba(255, 255, 255, 0.7);
+                border-radius: 50%;
+                box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.3);
+            }
+        }
+    }
+
+    .captured-preview {
+        position: relative;
+        width: 100%;
+        max-width: 400px;
+        margin: 0 auto;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #000;
+
+        img {
+            width: 100%;
+            display: block;
+            transform: scaleX(-1); // Mirror to match video
+        }
+
+        .preview-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
+            padding: 1.5rem 1rem 1rem;
+            text-align: center;
+        }
+    }
+
+    .modal-footer {
+        padding: 1rem 1.5rem;
+        border-top: 1px solid #eee;
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.75rem;
+    }
+
+    .btn-primary {
+        background: linear-gradient(135deg, #3060c0 0%, #703aa0 100%);
+        border: none;
+
+        &:hover:not(:disabled) {
+            background: linear-gradient(135deg, #2550a0 0%, #602890 100%);
+        }
+
+        &:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+    }
+
+    .btn-success {
+        background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+        border: none;
+
+        &:hover:not(:disabled) {
+            background: linear-gradient(135deg, #218838 0%, #1ab887 100%);
+        }
+    }
+
+    .alert-danger {
+        background: #f8d7da;
+        border-color: #f5c6cb;
+        color: #721c24;
+        border-radius: 8px;
+        padding: 0.75rem 1rem;
+        margin-bottom: 1rem;
+    }
+}

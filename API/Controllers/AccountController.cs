@@ -477,14 +477,38 @@ namespace API.Controllers
                 return BadRequest(new { message = "Invalid email address." });
             }
 
-            var decodedToken = WebUtility.UrlDecode(resetPasswordDto.Token);
-            var result = await _userManager.ResetPasswordAsync(user, decodedToken, resetPasswordDto.NewPassword);
+            // The token comes from the frontend which already decodes URL params
+            // Only decode if the token still contains URL-encoded characters
+            var token = resetPasswordDto.Token;
+            if (token.Contains("%"))
+            {
+                try
+                {
+                    token = WebUtility.UrlDecode(token);
+                }
+                catch
+                {
+                    // If decoding fails, use the original token
+                }
+            }
+            
+            _logger.LogInformation("Attempting password reset for user: {Email}, Token length: {Length}", 
+                resetPasswordDto.Email, token?.Length ?? 0);
+            
+            var result = await _userManager.ResetPasswordAsync(user, token, resetPasswordDto.NewPassword);
 
             if (!result.Succeeded)
             {
-                return BadRequest(result.Errors);
+                // Format error messages properly instead of returning raw IdentityError objects
+                var errorMessages = result.Errors.Select(e => e.Description).ToList();
+                var errorMessage = string.Join(" ", errorMessages);
+                _logger.LogWarning("Password reset failed for user {Email}: {Errors}", 
+                    resetPasswordDto.Email, errorMessage);
+                return BadRequest(new { message = errorMessage });
             }
 
+            _logger.LogInformation("Password reset successful for user: {Email}", resetPasswordDto.Email);
+            
             // Auto-login after successful password reset
             return Ok(new UserDTO
             {

@@ -25,10 +25,17 @@ export class AppComponent implements OnInit{
     // Redirect to login if not authenticated, or appropriate page based on role
     if (isPlatformBrowser(this.platformId)) {
       const userString = localStorage.getItem("user");
-      const url = this.router.url;
       
-      // Only redirect if on root path
-      if (url === '/' || url === '') {
+      // Use window.location.pathname instead of this.router.url
+      // because router.url may not be initialized correctly during ngOnInit
+      const currentPath = window.location.pathname;
+      
+      // List of public routes that don't require authentication
+      const publicRoutes = ['/login', '/forgot-password', '/reset-password', '/verify-email', '/suspended'];
+      const isPublicRoute = publicRoutes.some(route => currentPath.startsWith(route));
+      
+      // Only redirect if on root path AND not on a public route
+      if ((currentPath === '/' || currentPath === '') && !isPublicRoute) {
         if (!userString) {
           this.router.navigateByUrl('/login');
         } else {

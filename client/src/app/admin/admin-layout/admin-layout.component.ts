@@ -1,11 +1,13 @@
-import { Component, OnInit, inject, HostListener } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive, NavigationEnd } from '@angular/router';
 import { AccountService } from '../../_services/account.service';
+import { AdminService } from '../../_services/admin.service';
 import { User } from '../../_models/user';
 import { filter } from 'rxjs/operators';
 import { RouterOutlet } from '@angular/router';
 import { HasRoleDirective } from '../../_directives/has-role.directive';
+import { interval, Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-admin-layout',
@@ -14,12 +16,18 @@ import { HasRoleDirective } from '../../_directives/has-role.directive';
   templateUrl: './admin-layout.component.html',
   styleUrl: './admin-layout.component.scss'
 })
-export class AdminLayoutComponent implements OnInit {
+export class AdminLayoutComponent implements OnInit, OnDestroy {
   currentUser: User | null = null;
   currentRoute = '';
   showDropdown = false;
 
+  // Notification counts for badges
+  pendingPhotosCount = 0;
+  pendingReportsCount = 0;
+  private refreshSubscription?: Subscription;
+
   private accountService: AccountService = inject(AccountService);
+  private adminService: AdminService = inject(AdminService);
   private router: Router = inject(Router);
 
   constructor() {
@@ -37,6 +45,31 @@ export class AdminLayoutComponent implements OnInit {
 
   ngOnInit(): void {
     this.currentRoute = this.router.url;
+    this.loadNotificationCounts();
+
+    // Refresh notification counts every 30 seconds
+    this.refreshSubscription = interval(30000).subscribe(() => {
+      this.loadNotificationCounts();
+    });
+  }
+
+  ngOnDestroy(): void {
+    if (this.refreshSubscription) {
+      this.refreshSubscription.unsubscribe();
+    }
+  }
+
+  loadNotificationCounts(): void {
+    // Get dashboard stats which includes pending photos and reports
+    this.adminService.getDashboardStats().subscribe({
+      next: (stats) => {
+        this.pendingPhotosCount = stats?.pendingPhotos || 0;
+        this.pendingReportsCount = stats?.pendingReports || 0;
+      },
+      error: (err) => {
+        console.warn('Failed to load notification counts:', err);
+      }
+    });
   }
 
   isActiveRoute(route: string): boolean {
@@ -63,4 +96,3 @@ export class AdminLayoutComponent implements OnInit {
     this.router.navigateByUrl('/login');
   }
 }
-

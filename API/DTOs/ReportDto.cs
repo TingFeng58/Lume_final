@@ -9,6 +9,7 @@ namespace API.DTOs
         public string ReportedUserId { get; set; }
         public string Reason { get; set; }
         public string Description { get; set; }
+        public string ScreenshotUrl { get; set; }
         public string Status { get; set; }
         public DateTime Created { get; set; }
         public DateTime? ResolvedAt { get; set; }

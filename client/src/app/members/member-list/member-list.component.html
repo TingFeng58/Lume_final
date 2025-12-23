@@ -1,255 +1,120 @@
 <div class="discover-content">
     <div class="swipe-area">
-                @if(currentMember) {
-                    <div class="swipe-card" [@cardAnimation]="cardState">
-                        <div class="card-image-container">
-                            <img [src]="getCurrentPhotoUrl()" 
-                                 [alt]="currentMember.knownAs" 
-                                 class="card-image">
-                            
-                            <!-- Photo Navigation Arrows -->
-                            @if(getTotalPhotos() > 1) {
-                                <button class="photo-nav-btn photo-nav-prev" (click)="prevPhoto($event)" (mousedown)="$event.stopPropagation()">
-                                    <i class="fas fa-chevron-left"></i>
-                                </button>
-                                <button class="photo-nav-btn photo-nav-next" (click)="nextPhoto($event)" (mousedown)="$event.stopPropagation()">
-                                    <i class="fas fa-chevron-right"></i>
-                                </button>
-                                
-                                <!-- Photo Indicators -->
-                                <div class="photo-indicators" (mousedown)="$event.stopPropagation()">
-                                    @for(photo of currentMember.photos; track $index) {
-                                        <button 
-                                            class="photo-indicator" 
-                                            [class.active]="$index === currentPhotoIndex"
-                                            (click)="goToPhoto($index, $event)">
-                                        </button>
-                                    }
-                                </div>
-                            }
-                            
-                            <div class="card-overlay">
-                                <div class="status-indicator">
-                                    <span class="status-dot"></span>
-                                    <span class="status-text">Recently Active</span>
-                                </div>
-                                <div class="card-info">
-                                    <h2 class="card-name">
-                                        {{ currentMember.knownAs.toUpperCase() }}, {{ currentMember.age }}
-                                        @if(currentMember.isVerified === true) {
-                                            <i class="fas fa-check-circle verified-badge" title="Verified User"></i>
-                                        }
-                                    </h2>
-                                    
-                                    @if(getDetailsForPhoto(); as details) {
-                                        <!-- Photo 0: Location -->
-                                        @if(details.section === 'location') {
-                                            <div class="card-location">
-                                                <i class="fas fa-map-marker-alt"></i>
-                                                <span>{{ details.distance || 'Location not specified' }}</span>
-                                            </div>
-                                        }
-                                        
-                                        <!-- Photo 1: Relationship Goal -->
-                                        @if(details.section === 'goal') {
-                                            <div class="section-label"><i class="fas fa-heart"></i> Looking for</div>
-                                            <div class="card-detail-single">
-                                                <span>{{ details.relationshipGoal || 'Not specified' }}</span>
-                                            </div>
-                                        }
-                                        
-                                        <!-- Photo 2: Interests/Passions (bubble display) -->
-                                        @if(details.section === 'interests') {
-                                            <div class="section-label"><i class="fas fa-star"></i> Interests</div>
-                                            @if(details.passions && details.passions.length > 0) {
-                                                <div class="bubble-container">
-                                                    @for(passion of details.passions; track passion) {
-                                                        <span class="bubble-tag">{{ passion }}</span>
-                                                    }
-                                                </div>
-                                            } @else {
-                                                <div class="card-detail-single">No interests listed</div>
-                                            }
-                                        }
-                                        
-                                        <!-- Photo 3: Basics (bubble display) -->
-                                        @if(details.section === 'basics') {
-                                            <div class="section-label"><i class="fas fa-user"></i> Basics &amp; Lifestyle</div>
-                                            <div class="bubble-container">
-                                                @if(details.languages && details.languages.length > 0) {
-                                                    <span class="bubble-tag"><i class="fas fa-globe"></i> {{ details.languages[0] }}</span>
-                                                }
-                                                @if(details.zodiac) {
-                                                    <span class="bubble-tag"><i class="fas fa-star"></i> {{ details.zodiac }}</span>
-                                                }
-                                                @if(details.education) {
-                                                    <span class="bubble-tag"><i class="fas fa-graduation-cap"></i> {{ details.education }}</span>
-                                                }
-                                                @if(!details.languages?.length && !details.zodiac && !details.education) {
-                                                    <span class="bubble-tag muted">No basics info</span>
-                                                }
-                                            </div>
-                                        }
-                                        
-                                        <!-- Photo 4: Lifestyle (bubble display) -->
-                                        @if(details.section === 'lifestyle') {
-                                            <div class="section-label"><i class="fas fa-heart"></i> Lifestyle</div>
-                                            <div class="bubble-container">
-                                                @if(details.drinking) {
-                                                    <span class="bubble-tag"><i class="fas fa-wine-glass"></i> {{ details.drinking }}</span>
-                                                }
-                                                @if(details.smoking) {
-                                                    <span class="bubble-tag"><i class="fas fa-smoking"></i> {{ details.smoking }}</span>
-                                                }
-                                                @if(details.workout) {
-                                                    <span class="bubble-tag"><i class="fas fa-dumbbell"></i> {{ details.workout }}</span>
-                                                }
-                                                @if(details.pets) {
-                                                    <span class="bubble-tag"><i class="fas fa-paw"></i> {{ details.pets }}</span>
-                                                }
-                                                @if(!details.drinking && !details.smoking && !details.workout && !details.pets) {
-                                                    <span class="bubble-tag muted">No lifestyle info</span>
-                                                }
-                                            </div>
-                                        }
-                                        
-                                        <!-- Photo 5+: More Info -->
-                                        @if(details.section === 'more') {
-                                            <div class="section-label"><i class="fas fa-info-circle"></i> More Info</div>
-                                            <div class="bubble-container">
-                                                @if(details.height) {
-                                                    <span class="bubble-tag"><i class="fas fa-ruler-vertical"></i> {{ details.height }}</span>
-                                                }
-                                                @if(details.jobTitle) {
-                                                    <span class="bubble-tag"><i class="fas fa-briefcase"></i> {{ details.jobTitle }}</span>
-                                                }
-                                                @if(details.personalityType) {
-                                                    <span class="bubble-tag"><i class="fas fa-brain"></i> {{ details.personalityType }}</span>
-                                                }
-                                                @if(!details.height && !details.jobTitle && !details.personalityType) {
-                                                    <span class="bubble-tag muted">Show more info</span>
-                                                }
-                                            </div>
-                                        }
-                                    }
-                                </div>
-                                
-                                <!-- View Profile Button (bottom right) -->
-                                <button class="view-profile-btn" (click)="openProfileModal()" title="View Profile">
-                                    <i class="fas fa-chevron-up"></i>
-                                </button>
-                            </div>
-                        </div>
+        @if(currentMember) {
+        <div [@cardAnimation]="cardState">
+            <app-swipe-card [member]="currentMember" [showExpandButton]="true" [showOnlineStatus]="true"
+                (expandClick)="openProfileModal()" (cardClick)="handleCardClick()">
+            </app-swipe-card>
+        </div>
 
-                        <!-- Expanded Profile Info -->
-                        @if (profileExpanded) {
-                            <div class="expanded-profile">
-                                @if(currentMember.relationshipGoal) {
-                                    <div class="profile-section">
-                                        <h4>Relationship Goal</h4>
-                                        <p class="goal-text">{{ currentMember.relationshipGoal }}</p>
-                                    </div>
-                                }
-                                <div class="profile-section">
-                                    <h4>About</h4>
-                                    <p>{{ currentMember.introduction || 'No introduction provided' }}</p>
-                                </div>
-                                <div class="profile-section">
-                                    <h4>Looking For</h4>
-                                    <p>{{ currentMember.lookingFor || 'Not specified' }}</p>
-                                </div>
-                                @if(currentMember.height) {
-                                    <div class="profile-section">
-                                        <h4>Height</h4>
-                                        <p>{{ currentMember.height }}cm</p>
-                                    </div>
-                                }
-                                @if(currentMember.jobTitle) {
-                                    <div class="profile-section">
-                                        <h4>Job</h4>
-                                        <p>{{ currentMember.jobTitle }}{{ currentMember.company ? ' at ' + currentMember.company : '' }}</p>
-                                    </div>
-                                }
-                                @if(currentMember.education) {
-                                    <div class="profile-section">
-                                        <h4>Education</h4>
-                                        <p>{{ currentMember.education }}</p>
-                                    </div>
-                                }
-                                @if(currentMember.passions && currentMember.passions.length > 0) {
-                                    <div class="profile-section">
-                                        <h4>Passions</h4>
-                                        <div class="interests-tags">
-                                            @for(passion of currentMember.passions; track passion) {
-                                                <span class="tag">{{ passion }}</span>
-                                            }
-                                        </div>
-                                    </div>
-                                }
-                                @if(currentMember.interests) {
-                                    <div class="profile-section">
-                                        <h4>Interests</h4>
-                                        <div class="interests-tags">
-                                            @for(interest of getInterestsArray(); track interest) {
-                                                <span class="tag">{{ interest }}</span>
-                                            }
-                                        </div>
-                                    </div>
-                                }
-                                @if(currentMember.drinking || currentMember.smoking || currentMember.workout || currentMember.pets) {
-                                    <div class="profile-section">
-                                        <h4>Lifestyle</h4>
-                                        <div class="lifestyle-details">
-                                            @if(currentMember.pets) {
-                                                <span class="lifestyle-item"><i class="fas fa-paw"></i> {{ currentMember.pets }}</span>
-                                            }
-                                            @if(currentMember.drinking) {
-                                                <span class="lifestyle-item"><i class="fas fa-wine-glass"></i> Drinking: {{ currentMember.drinking }}</span>
-                                            }
-                                            @if(currentMember.smoking) {
-                                                <span class="lifestyle-item"><i class="fas fa-smoking"></i> Smoking: {{ currentMember.smoking }}</span>
-                                            }
-                                            @if(currentMember.workout) {
-                                                <span class="lifestyle-item"><i class="fas fa-dumbbell"></i> Workout: {{ currentMember.workout }}</span>
-                                            }
-                                        </div>
-                                    </div>
-                                }
-                            </div>
-                        }
-                    </div>
-                } @else {
-                    <div class="no-more-cards">
-                        <i class="fas fa-heart-broken fa-4x text-muted mb-3"></i>
-                        <h3>No more profiles</h3>
-                        <p class="text-muted">Try adjusting your filters or check back later!</p>
-                        <button class="btn btn-primary mt-3" (click)="resetFilters()">
-                            <i class="fas fa-redo me-2"></i>Refresh
-                        </button>
-                    </div>
-                }
+        <!-- Expanded Profile Info -->
+        @if (profileExpanded) {
+        <div class="expanded-profile">
+            @if(currentMember.relationshipGoal) {
+            <div class="profile-section">
+                <h4>Relationship Goal</h4>
+                <p class="goal-text">{{ currentMember.relationshipGoal }}</p>
+            </div>
+            }
+            <div class="profile-section">
+                <h4>About</h4>
+                <p>{{ currentMember.introduction || 'No introduction provided' }}</p>
+            </div>
+            <div class="profile-section">
+                <h4>Looking For</h4>
+                <p>{{ currentMember.lookingFor || 'Not specified' }}</p>
+            </div>
+            @if(currentMember.height) {
+            <div class="profile-section">
+                <h4>Height</h4>
+                <p>{{ currentMember.height }}cm</p>
+            </div>
+            }
+            @if(currentMember.jobTitle) {
+            <div class="profile-section">
+                <h4>Job</h4>
+                <p>{{ currentMember.jobTitle }}{{ currentMember.company ? ' at ' + currentMember.company : '' }}</p>
+            </div>
+            }
+            @if(currentMember.education) {
+            <div class="profile-section">
+                <h4>Education</h4>
+                <p>{{ currentMember.education }}</p>
+            </div>
+            }
+            @if(currentMember.passions && currentMember.passions.length > 0) {
+            <div class="profile-section">
+                <h4>Passions</h4>
+                <div class="interests-tags">
+                    @for(passion of currentMember.passions; track passion) {
+                    <span class="tag">{{ passion }}</span>
+                    }
+                </div>
+            </div>
+            }
+            @if(currentMember.interests) {
+            <div class="profile-section">
+                <h4>Interests</h4>
+                <div class="interests-tags">
+                    @for(interest of getInterestsArray(); track interest) {
+                    <span class="tag">{{ interest }}</span>
+                    }
+                </div>
+            </div>
+            }
+            @if(currentMember.drinking || currentMember.smoking || currentMember.workout || currentMember.pets) {
+            <div class="profile-section">
+                <h4>Lifestyle</h4>
+                <div class="lifestyle-details">
+                    @if(currentMember.pets) {
+                    <span class="lifestyle-item"><i class="fas fa-paw"></i> {{ currentMember.pets }}</span>
+                    }
+                    @if(currentMember.drinking) {
+                    <span class="lifestyle-item"><i class="fas fa-wine-glass"></i> Drinking: {{
+                        currentMember.drinking }}</span>
+                    }
+                    @if(currentMember.smoking) {
+                    <span class="lifestyle-item"><i class="fas fa-smoking"></i> Smoking: {{ currentMember.smoking
+                        }}</span>
+                    }
+                    @if(currentMember.workout) {
+                    <span class="lifestyle-item"><i class="fas fa-dumbbell"></i> Workout: {{ currentMember.workout
+                        }}</span>
+                    }
+                </div>
+            </div>
+            }
+        </div>
+        }
 
-                <!-- Action Buttons -->
-                @if(currentMember) {
-                    <div class="action-buttons">
-                        <button class="action-btn btn-refresh" (click)="undoSwipe()" title="Undo (Ctrl+Z)">
-                            <i class="fas fa-redo"></i>
-                        </button>
-                        <button class="action-btn btn-nope" (click)="swipeLeft()" title="Pass (← Left Arrow)">
-                            <i class="fas fa-times"></i>
-                        </button>
-                        <button class="action-btn btn-like" (click)="swipeRight()" title="Like (→ Right Arrow)">
-                            <i class="fas fa-heart"></i>
-                        </button>
-                        <button class="action-btn btn-message" (click)="sendMessage()" title="Send Message">
-                            <i class="fas fa-paper-plane"></i>
-                        </button>
-                    </div>
-                }
-    </div>
+        <!-- Action Buttons -->
+        <div class="action-buttons">
+            <button class="action-btn btn-refresh" (click)="undoSwipe()" title="Undo (Ctrl+Z)">
+                <i class="fas fa-redo"></i>
+            </button>
+            <button class="action-btn btn-nope" (click)="swipeLeft()" title="Pass (← Left Arrow)">
+                <i class="fas fa-times"></i>
+            </button>
+            <button class="action-btn btn-like" (click)="swipeRight()" title="Like (→ Right Arrow)">
+                <i class="fas fa-heart"></i>
+            </button>
+            <button class="action-btn btn-message" (click)="sendMessage()" title="Send Message">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+        </div>
+        } @else {
+        <div class="no-more-cards">
+            <i class="fas fa-heart-broken fa-4x text-muted mb-3"></i>
+            <h3>No more profiles</h3>
+            <p class="text-muted">Try adjusting your filters or check back later!</p>
+            <button class="btn btn-primary mt-3" (click)="resetFilters()">
+                <i class="fas fa-redo me-2"></i>Refresh
+            </button>
+        </div>
+        }
 
-    <!-- Tips Panel -->
-    @if(showTips) {
+        <!-- Tips Panel -->
+        @if(showTips) {
         <div class="tips-panel">
             <button class="tips-close" (click)="dismissTips()" title="Close tips">
                 <i class="fas fa-times"></i>
@@ -290,18 +155,70 @@
                 </div>
             </div>
         </div>
-    }
+        }
+    </div>
 
     <!-- Profile Preview Modal -->
-    <app-profile-preview
-        [member]="selectedMember"
-        [showModal]="showProfileModal"
-        [hasLiked]="hasLikedSelectedMember"
-        (closeModal)="closeProfileModal()"
-        (sendMessage)="onSendMessage($event)"
-        (removeLike)="onRemoveLike($event)"
-        (blockUser)="onBlockUser($event)"
-        (reportUser)="onReportUser($event)"
+    <app-profile-preview [member]="selectedMember" [showModal]="showProfileModal" [hasLiked]="hasLikedSelectedMember"
+        [currentUserLatitude]="currentUserLocation?.latitude" [currentUserLongitude]="currentUserLocation?.longitude"
+        (closeModal)="closeProfileModal()" (sendMessage)="onSendMessage($event)" (addLike)="onAddLike($event)"
+        (removeLike)="onRemoveLike($event)" (blockUser)="onBlockUser($event)" (reportUser)="onReportUser($event)"
         (hideUser)="onHideUser($event)">
     </app-profile-preview>
+
+    <!-- Report User Modal -->
+    @if(showReportModal && selectedMember) {
+    <div class="report-modal-backdrop" (click)="closeReportModal()"></div>
+    <div class="report-modal">
+        <div class="report-modal-content" (click)="$event.stopPropagation()">
+            <div class="report-modal-header">
+                <h5><i class="fas fa-flag me-2"></i>Report {{ selectedMember.knownAs }}</h5>
+                <button type="button" class="btn-close" (click)="closeReportModal()"></button>
+            </div>
+            <div class="report-modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Reason for reporting *</label>
+                    <select class="form-select" [(ngModel)]="selectedReportReason">
+                        <option value="">Select a reason...</option>
+                        @for(reason of reportReasons; track reason) {
+                            <option [value]="reason">{{ reason }}</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Additional details (optional)</label>
+                    <textarea class="form-control" [(ngModel)]="reportDescription" rows="3"
+                        placeholder="Provide more details..."></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Attach screenshot (optional)</label>
+                    @if(!reportScreenshotPreview) {
+                        <div class="screenshot-upload-area">
+                            <input type="file" id="reportScreenshotList" accept="image/*"
+                                (change)="onReportScreenshotSelected($event)" class="d-none">
+                            <label for="reportScreenshotList" class="screenshot-upload-btn">
+                                <i class="fas fa-camera me-2"></i>Add Screenshot
+                            </label>
+                        </div>
+                    } @else {
+                        <div class="screenshot-preview-area">
+                            <img [src]="reportScreenshotPreview" class="screenshot-preview-img">
+                            <button type="button" class="btn btn-sm btn-danger remove-screenshot-btn"
+                                (click)="removeReportScreenshot()">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="report-modal-footer">
+                <button type="button" class="btn btn-secondary" (click)="closeReportModal()">Cancel</button>
+                <button type="button" class="btn btn-danger" (click)="submitReport()"
+                    [disabled]="!selectedReportReason">
+                    <i class="fas fa-flag me-1"></i>Submit Report
+                </button>
+            </div>
+        </div>
+    </div>
+    }
 </div>

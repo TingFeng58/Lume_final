@@ -115,7 +115,7 @@
     width: 0;
     height: 0;
 
-    &:checked + .toggle-label {
+    &:checked+.toggle-label {
       background: var(--primary-color);
 
       &:before {
@@ -407,17 +407,17 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  
+
   &:hover:not(:disabled) {
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
   }
-  
+
   &:disabled {
     opacity: 0.6;
     cursor: not-allowed;
   }
-  
+
   i {
     font-size: 0.9rem;
   }
@@ -437,12 +437,12 @@
   align-items: center;
   gap: 0.4rem;
   margin-top: 0.5rem;
-  
+
   &:hover {
     background: var(--secondary-color);
     color: white;
   }
-  
+
   i {
     font-size: 0.75rem;
   }
@@ -462,17 +462,17 @@
   align-items: center;
   gap: 0.5rem;
   margin-top: 0.5rem;
-  
+
   &:hover:not(:disabled) {
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
   }
-  
+
   &:disabled {
     opacity: 0.6;
     cursor: not-allowed;
   }
-  
+
   i {
     font-size: 0.9rem;
   }
@@ -741,12 +741,23 @@
   }
 }
 
-// Preview Tab Styles - Matching Profile Preview Component
+// Preview Tab Styles - Discover Style Card
 .preview-content {
-  padding: 2rem;
-  max-width: 900px;
-  margin: 0 auto;
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
 }
+
+.preview-subtitle {
+  color: #6c757d;
+  font-size: 0.8rem;
+  text-align: center;
+  margin: 0 0 0.5rem 0;
+}
+
+
 
 .preview-card {
   background: white;
@@ -768,7 +779,7 @@
     width: 100%;
     border-radius: 14px;
     object-fit: cover;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
   }
 }
 
@@ -842,7 +853,7 @@
   align-items: center;
   gap: 0.75rem;
 
-  > i:first-child {
+  >i:first-child {
     color: var(--primary-color);
     font-size: 1.25rem;
   }
@@ -935,7 +946,7 @@
 
   &.error-hint {
     color: var(--warning-color);
-    
+
     i {
       color: var(--warning-color);
     }
@@ -1001,7 +1012,7 @@
   font-size: 0.85rem;
   color: var(--success-color);
   margin-top: 0.5rem;
-  
+
   i {
     font-size: 0.9rem;
   }
@@ -1017,7 +1028,7 @@
   padding: 0.5rem 0.75rem;
   background: rgba(255, 193, 7, 0.1);
   border-radius: 8px;
-  
+
   i {
     color: var(--warning-color);
   }
@@ -1055,7 +1066,7 @@
 .pac-icon {
   margin-right: 0.75rem;
   background-image: none !important;
-  
+
   &::before {
     content: '\f3c5';
     font-family: 'Font Awesome 6 Free';
@@ -1604,6 +1615,378 @@
     .btn-unblock {
       width: 100%;
       justify-content: center;
+    }
+  }
+}
+
+// Preview Card Styles - Discovery Card Style
+.preview-card-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.preview-card-wrapper {
+  width: 100%;
+  max-width: 400px;
+  aspect-ratio: 3/4;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+}
+
+.preview-image-wrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.preview-card-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+// Photo Navigation Arrows
+.preview-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 48px;
+  height: 48px;
+  background: rgba(255, 255, 255, 0.9);
+  border: none;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+  transition: all 0.2s ease;
+  z-index: 10;
+
+  i {
+    color: #333;
+    font-size: 1.2rem;
+  }
+
+  &:hover {
+    background: white;
+    transform: translateY(-50%) scale(1.05);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  }
+}
+
+.preview-nav-prev {
+  left: 12px;
+}
+
+.preview-nav-next {
+  right: 12px;
+}
+
+// Photo Indicators
+.preview-photo-indicators {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  z-index: 10;
+}
+
+.preview-photo-indicator {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &.active {
+    width: 24px;
+    border-radius: 4px;
+    background: white;
+  }
+
+  &:hover:not(.active) {
+    background: rgba(255, 255, 255, 0.75);
+  }
+}
+
+// Card Overlay - reduced height
+.preview-card-overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 1rem;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0.3) 60%, transparent 100%);
+  min-height: 100px;
+  max-height: 140px; // Limit shade height
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.preview-card-info {
+  color: white;
+}
+
+.preview-card-header {
+  margin-bottom: 0.25rem;
+}
+
+.preview-card-name {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+
+  .verified-badge {
+    color: #4f8cff;
+    font-size: 1rem;
+  }
+}
+
+.preview-card-detail {
+  margin: 0.15rem 0;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.95);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+
+  i {
+    font-size: 0.8rem;
+    opacity: 0.85;
+  }
+}
+
+// Section label styles
+.preview-section-label {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.7);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 0.2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+
+  i {
+    font-size: 0.65rem;
+  }
+}
+
+.preview-section-value {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+
+  i {
+    font-size: 0.8rem;
+    color: rgba(255, 255, 255, 0.8);
+  }
+}
+
+// Badges container with max 2 rows
+.preview-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  max-height: 52px; // ~2 rows of badges
+  overflow: hidden;
+}
+
+.preview-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 0.2rem 0.5rem;
+  border-radius: 10px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: white;
+
+  i {
+    font-size: 0.65rem;
+  }
+}
+
+// Passions display
+.preview-card-passions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.preview-passion-badge {
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+  padding: 0.35rem 0.75rem;
+  border-radius: 16px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+// Lifestyle display
+.preview-card-lifestyle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.preview-lifestyle-badge {
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+  padding: 0.35rem 0.75rem;
+  border-radius: 16px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+
+  i {
+    font-size: 0.8rem;
+    opacity: 0.8;
+  }
+}
+
+// Preview hint
+.preview-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #6c757d;
+  font-size: 0.9rem;
+  text-align: center;
+  max-width: 400px;
+
+  i {
+    color: var(--primary-color, #667eea);
+  }
+}
+
+// Spotify Section Styles for Edit Form
+.spotify-section {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+  border: 1px solid rgba(102, 126, 234, 0.2);
+  border-radius: 12px;
+  padding: 1rem;
+  margin-top: 0.5rem;
+
+  .profile-label {
+    color: var(--dark-color, #2c3e50);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+    font-weight: 700;
+
+    .spotify-label-icon {
+      width: 1.1rem;
+      height: 1.1rem;
+    }
+  }
+}
+
+.spotify-anthem {
+  margin-bottom: 1rem;
+
+  .anthem-label {
+    display: block;
+    color: #6c757d;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 0.5rem;
+  }
+
+  .spotify-embed {
+    border-radius: 8px;
+    overflow: hidden;
+  }
+}
+
+.spotify-artists {
+  .artists-label {
+    display: block;
+    color: #6c757d;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 0.5rem;
+  }
+
+  .artists-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .artist-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(102, 126, 234, 0.15);
+    border-radius: 20px;
+    padding: 0.35rem 0.75rem 0.35rem 0.35rem;
+    text-decoration: none;
+    transition: all 0.2s;
+
+    &:hover {
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.25), rgba(118, 75, 162, 0.25));
+      transform: translateY(-1px);
+    }
+
+    .artist-img {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    .artist-img-placeholder {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(102, 126, 234, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #667eea;
+      font-size: 0.75rem;
+    }
+
+    .artist-name {
+      color: var(--dark-color, #2c3e50);
+      font-size: 0.85rem;
+      font-weight: 500;
+      max-width: 100px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 }

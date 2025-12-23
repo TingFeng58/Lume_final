@@ -1,0 +1,43 @@
+<div class="verify-container">
+    <div class="verify-card">
+        <div class="verify-header">
+            <div class="logo">✨ Lumé</div>
+            <h1>Verify Your Email</h1>
+            <p class="subtitle">We've sent a verification code to</p>
+            <p class="email">{{email}}</p>
+        </div>
+
+        <div class="verify-content">
+            <p class="instruction">Enter the 6-digit code from your email:</p>
+
+            <div class="code-inputs" (paste)="onPaste($event)">
+                <input *ngFor="let digit of codeDigits; let i = index" type="text" maxlength="1" [id]="'code-' + i"
+                    [value]="digit" (input)="onDigitInput($event, i)" (keydown)="onKeyDown($event, i)"
+                    [class.filled]="digit" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code">
+            </div>
+
+            <button class="btn-verify" (click)="verifyCode()" [disabled]="verificationCode.length !== 6 || isLoading">
+                <span *ngIf="!isLoading">Verify Email</span>
+                <span *ngIf="isLoading" class="loading-spinner"></span>
+            </button>
+
+            <div class="divider">
+                <span>Didn't receive the code?</span>
+            </div>
+
+            <button class="btn-resend" (click)="resendCode()" [disabled]="isResending">
+                <span *ngIf="!isResending">Resend Verification Code</span>
+                <span *ngIf="isResending">Sending...</span>
+            </button>
+
+            <p class="mobile-hint">
+                📱 <strong>On mobile?</strong> You can find the code in the email we sent.
+                No need to click any links!
+            </p>
+        </div>
+
+        <div class="verify-footer">
+            <a (click)="backToLogin()" class="back-link">← Back to Login</a>
+        </div>
+    </div>
+</div>

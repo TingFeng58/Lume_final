@@ -1,7 +1,7 @@
-import { Component, OnInit, OnDestroy, inject, AfterViewInit, PLATFORM_ID } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, AfterViewInit, PLATFORM_ID, NgZone, ChangeDetectorRef } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { AccountService } from '../_services/account.service';
 import { GoogleAuthService } from '../_services/google-auth.service';
 import { ToastrService } from 'ngx-toastr';
@@ -22,15 +22,35 @@ export class LoginComponent implements OnInit, AfterViewInit {
   registerMode = false;
   showPassword = false;
   googleClientId = '';
+  googleButtonInitialized = false;
+
+  // Google signup data to pass to register component
+  googleSignupEmail: string | null = null;
+  googleSignupId: string | null = null;
+  googleSignupName: string | null = null;
 
   private accountService: AccountService = inject(AccountService);
   private googleAuthService: GoogleAuthService = inject(GoogleAuthService);
   private router: Router = inject(Router);
+  private route: ActivatedRoute = inject(ActivatedRoute);
   private toastr: ToastrService = inject(ToastrService);
   private platformId = inject(PLATFORM_ID);
   private modalService = inject(BsModalService);
+  private ngZone = inject(NgZone);
+  private cdr = inject(ChangeDetectorRef);
 
   ngOnInit(): void {
+    // Check for Google signup query params
+    this.route.queryParams.subscribe(params => {
+      if (params['googleId'] && params['email']) {
+        // Google signup - switch to register mode with pre-filled data
+        this.googleSignupEmail = params['email'];
+        this.googleSignupId = params['googleId'];
+        this.googleSignupName = params['name'] || '';
+        this.registerMode = true;
+      }
+    });
+
     // If user is already logged in, redirect based on role
     this.accountService.currentUser$.pipe(take(1)).subscribe(user => {
       if (user) {
@@ -47,9 +67,15 @@ export class LoginComponent implements OnInit, AfterViewInit {
       this.googleAuthService.getGoogleClientId().subscribe({
         next: (response: any) => {
           this.googleClientId = response.clientId || '';
+          // Initialize Google button once we have the client ID
+          if (this.googleClientId && !this.registerMode) {
+            // Use setTimeout to ensure DOM is ready
+            setTimeout(() => this.initializeGoogleButton(), 100);
+          }
         },
         error: () => {
           console.warn('Failed to load Google Client ID');
+          this.hideGoogleLoading();
         }
       });
     }
@@ -61,35 +87,72 @@ export class LoginComponent implements OnInit, AfterViewInit {
       return;
     }
 
-    // Wait for Google script to load and client ID to be fetched
-    setTimeout(() => {
-      if (this.googleClientId && typeof window !== 'undefined' && (window as any).google) {
-        this.initializeGoogleSignIn();
-      } else {
-        // Wait for Google script to load
-        this.googleAuthService.isGoogleLoaded().pipe(take(1)).subscribe(loaded => {
-          if (loaded && this.googleClientId) {
-            this.initializeGoogleSignIn();
-          }
-        });
-      }
-    }, 500);
+    // If we already have the client ID (rare case where API responded very fast), init now
+    if (this.googleClientId && !this.registerMode && !this.googleButtonInitialized) {
+      this.initializeGoogleButton();
+    }
   }
 
-  initializeGoogleSignIn(): void {
-    if (!this.googleClientId || typeof window === 'undefined' || !(window as any).google) {
+  private waitForGoogleAndInit(attempts = 0): void {
+    const maxAttempts = 20; // Increased max attempts
+    const retryDelay = 250; // Shorter delay
+
+    // Check if Google script is loaded
+    if (typeof window !== 'undefined' && (window as any).google?.accounts?.id) {
+      // Script loaded, now wait for Client ID
+      if (this.googleClientId) {
+        this.initializeGoogleButton();
+      } else {
+        // Client ID not yet fetched, wait a bit and try again
+        if (attempts < maxAttempts) {
+          setTimeout(() => this.waitForGoogleAndInit(attempts + 1), retryDelay);
+        } else {
+          this.hideGoogleLoading();
+          console.warn('Google Sign-In: Client ID not available after max attempts');
+        }
+      }
+    } else {
+      // Script not loaded yet, wait
+      if (attempts < maxAttempts) {
+        setTimeout(() => this.waitForGoogleAndInit(attempts + 1), retryDelay);
+      } else {
+        this.hideGoogleLoading();
+        console.warn('Google Sign-In script failed to load after maximum attempts');
+      }
+    }
+  }
+
+  private hideGoogleLoading(): void {
+    const loadingEl = document.querySelector('.google-signin-loading');
+    if (loadingEl) {
+      loadingEl.remove();
+    }
+  }
+
+  initializeGoogleButton(): void {
+    if (this.googleButtonInitialized) {
+      return; // Already initialized
+    }
+
+    if (!this.googleClientId || typeof window === 'undefined' || !(window as any).google?.accounts?.id) {
       return;
     }
 
     try {
       (window as any).google.accounts.id.initialize({
         client_id: this.googleClientId,
-        callback: (response: any) => this.handleGoogleSignIn(response)
+        callback: (response: any) => {
+          // Run inside Angular zone to trigger change detection
+          this.ngZone.run(() => this.handleGoogleSignIn(response));
+        }
       });
 
       // Render the button
       const buttonElement = document.getElementById('google-signin-button');
       if (buttonElement) {
+        // Clear the loading placeholder first
+        this.hideGoogleLoading();
+
         (window as any).google.accounts.id.renderButton(buttonElement, {
           type: 'standard',
           theme: 'outline',
@@ -97,9 +160,11 @@ export class LoginComponent implements OnInit, AfterViewInit {
           text: 'signin_with',
           width: 250
         });
+        this.googleButtonInitialized = true;
       }
     } catch (error) {
       console.error('Error initializing Google Sign-In:', error);
+      this.hideGoogleLoading();
     }
   }
 
@@ -122,18 +187,33 @@ export class LoginComponent implements OnInit, AfterViewInit {
 
     // Call the backend directly with the correct format
     this.accountService.googleLogin(googleUser).subscribe({
-      next: (user: any) => {
+      next: (response: any) => {
+        // Check if this is a new user that needs to complete registration
+        if (response.needsRegistration) {
+          // Directly switch to register mode with pre-filled data (no navigation needed)
+          this.googleSignupEmail = response.email;
+          this.googleSignupId = response.googleId;
+          this.googleSignupName = response.name || '';
+          this.registerMode = true;
+          // Manually trigger change detection to update the view
+          this.cdr.detectChanges();
+          return;
+        }
+
+        // Existing user - set current user and redirect
+        this.accountService.setCurrentUser(response);
         this.toastr.success('Successfully signed in with Google!');
 
         // Redirect based on user role
-        if (user?.roles?.includes('Admin')) {
+        if (response?.roles?.includes('Admin')) {
           this.router.navigateByUrl('/admin');
         } else {
           this.router.navigateByUrl('/members');
         }
       },
       error: (error: any) => {
-        const errorMessage = error.error?.message || 'Failed to sign in with Google. Please try again.';
+        console.error('Google login error:', error);
+        const errorMessage = error.error?.message || error.message || 'Failed to sign in with Google. Please try again.';
         this.toastr.error(errorMessage);
       }
     });
@@ -145,7 +225,21 @@ export class LoginComponent implements OnInit, AfterViewInit {
 
   login() {
     this.accountService.login(this.model).subscribe({
-      next: (user) => {
+      next: (response: any) => {
+        // Check if email verification is required
+        if (response?.emailVerificationRequired) {
+          this.toastr.info('Please verify your email to continue.');
+          this.router.navigate(['/verify-email-pending'], {
+            queryParams: {
+              email: response.email,
+              username: response.username
+            }
+          });
+          return;
+        }
+
+        const user = response as any;
+
         // Check if user is suspended - show suspension notice
         if (user?.status === 'Suspended') {
           // Store suspended user info and redirect to suspension notice

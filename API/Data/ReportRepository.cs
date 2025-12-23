@@ -39,6 +39,7 @@ namespace API.Data
                     ReportedUserId = r.ReportedUserId.ToString(),
                     Reason = r.Reason,
                     Description = r.Description,
+                    ScreenshotUrl = r.ScreenshotUrl,
                     Status = r.Status.ToString(),
                     Created = r.Created,
                     ResolvedAt = r.ResolvedAt,
@@ -63,6 +64,7 @@ namespace API.Data
                     ReportedUserId = r.ReportedUserId.ToString(),
                     Reason = r.Reason,
                     Description = r.Description,
+                    ScreenshotUrl = r.ScreenshotUrl,
                     Status = r.Status.ToString(),
                     Created = r.Created,
                     ResolvedAt = r.ResolvedAt,
@@ -73,12 +75,19 @@ namespace API.Data
 
         public async Task<Report> CreateReportAsync(int reporterId, int reportedUserId, string reason, string description)
         {
+            return await CreateReportAsync(reporterId, reportedUserId, reason, description, null, null);
+        }
+
+        public async Task<Report> CreateReportAsync(int reporterId, int reportedUserId, string reason, string description, string screenshotUrl, string screenshotPublicId)
+        {
             var report = new Report
             {
                 ReporterId = reporterId,
                 ReportedUserId = reportedUserId,
                 Reason = reason,
                 Description = description,
+                ScreenshotUrl = screenshotUrl,
+                ScreenshotPublicId = screenshotPublicId,
                 Status = ReportStatus.Pending,
                 Created = DateTime.UtcNow
             };

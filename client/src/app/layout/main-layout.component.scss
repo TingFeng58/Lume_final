@@ -277,6 +277,13 @@
   margin-top: 0.25rem;
 }
 
+.settings-sections .radio-option .radio-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 .settings-sections .badge {
   display: inline-block;
   padding: 0.25rem 0.5rem;
@@ -403,16 +410,22 @@
   justify-content: space-between;
   padding: 1rem 0;
   border-bottom: 1px solid var(--border-color);
+  gap: 1rem;
 
   &:last-child {
     border-bottom: none;
+  }
+
+  .toggle-switch {
+    flex-shrink: 0;
   }
 }
 
 .notification-content {
   display: flex;
   flex-direction: column;
-  flex-grow: 1;
+  flex: 1;
+  min-width: 0;
   gap: 0.25rem;
 }
 
@@ -943,6 +956,22 @@
   height: 100%;
   overflow-y: auto;
   padding: 0;
+  display: flex;
+  flex-direction: column;
+
+  // Ensure router-outlet content expands to fill
+  router-outlet+* {
+    flex: 1;
+    display: flex;
+    width: 100%;
+  }
+}
+
+// Override for member-list component to ensure centering
+:host ::ng-deep app-member-list {
+  flex: 1;
+  display: flex;
+  width: 100%;
 }
 
 /* Dropdown Menu */

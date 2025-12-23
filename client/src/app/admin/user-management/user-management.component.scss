@@ -208,3 +208,74 @@
   }
 }
 
+// Inline dropdown styles for table columns
+.dropdown {
+  .dropdown-toggle {
+    &::after {
+      margin-left: 0.5rem;
+      opacity: 0.5;
+    }
+    
+    &.p-0.border-0 {
+      background: transparent;
+      
+      &:hover {
+        opacity: 0.8;
+      }
+      
+      &::after {
+        font-size: 0.6rem;
+        vertical-align: middle;
+      }
+    }
+  }
+  
+  .dropdown-menu {
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    border: 1px solid #e1e8ed;
+    padding: 0.5rem 0;
+    min-width: 140px;
+    
+    &.dropdown-menu-sm {
+      min-width: 120px;
+      font-size: 0.875rem;
+    }
+    
+    .dropdown-item {
+      padding: 0.5rem 1rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      
+      &:hover {
+        background: #f8f9fa;
+      }
+      
+      i {
+        width: 16px;
+        text-align: center;
+      }
+    }
+    
+    .dropdown-divider {
+      margin: 0.25rem 0;
+    }
+  }
+}
+
+// Actions button styling
+.btn-outline-secondary {
+  &.dropdown-toggle {
+    padding: 0.25rem 0.5rem;
+    border-color: #dee2e6;
+    
+    &:hover {
+      background: #f8f9fa;
+      border-color: #adb5bd;
+    }
+    
+    i {
+      font-size: 0.875rem;
+    }
+  }
+}

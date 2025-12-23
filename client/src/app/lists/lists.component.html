@@ -4,124 +4,151 @@
     </div>
 
     <div class="container-fluid">
-    <!-- Custom Tabs -->
-    <div class="matches-tabs">
-        <button 
-            class="match-tab" 
-            [class.active]="activeTab === 'mutual'"
-            (click)="setActiveTab('mutual')"
-            type="button">
-            <i class="fas fa-star me-2"></i>Mutual Matches
-            @if(mutualMembers && mutualMembers.length > 0) {
+        <!-- Custom Tabs -->
+        <div class="matches-tabs">
+            <button class="match-tab" [class.active]="activeTab === 'mutual'" (click)="setActiveTab('mutual')"
+                type="button">
+                <i class="fas fa-star me-2"></i>Mutual Matches
+                @if(mutualMembers && mutualMembers.length > 0) {
                 <span class="tab-badge">{{ mutualMembers.length }}</span>
-            }
-        </button>
-        <button 
-            class="match-tab" 
-            [class.active]="activeTab === 'liked'"
-            (click)="setActiveTab('liked')"
-            type="button">
-            <i class="fas fa-heart me-2"></i>Members I Like
-        </button>
-        <button 
-            class="match-tab" 
-            [class.active]="activeTab === 'likedBy'"
-            (click)="setActiveTab('likedBy')"
-            type="button">
-            <i class="fas fa-user-plus me-2"></i>Members who like me
-        </button>
-    </div>
+                }
+            </button>
+            <button class="match-tab" [class.active]="activeTab === 'liked'" (click)="setActiveTab('liked')"
+                type="button">
+                <i class="fas fa-heart me-2"></i>Members I Like
+                @if(likedCount > 0) {
+                <span class="tab-badge">{{ likedCount }}</span>
+                }
+            </button>
+            <button class="match-tab" [class.active]="activeTab === 'likedBy'" (click)="setActiveTab('likedBy')"
+                type="button">
+                <i class="fas fa-user-plus me-2"></i>Members who like me
+                @if(likedByCount > 0) {
+                <span class="tab-badge">{{ likedByCount }}</span>
+                }
+            </button>
+        </div>
 
-    <!-- Tab Content -->
-    @if(activeTab === 'mutual') {
+        <!-- Tab Content -->
+        @if(activeTab === 'mutual') {
         <div class="tab-content">
             @if(mutualMembers && mutualMembers.length > 0) {
-                <div class="matches-grid">
-                    @for(member of mutualMembers; track member.id){
-                        @if(member && member.userName) {
-                            <member-card 
-                                [member]="member" 
-                                [disableNavigate]="true"
-                                (cardClick)="openProfile(member)">
-                            </member-card>
-                        }
-                    }
-                </div>
-                @if(mutualPagination){
-                    <div class="d-flex justify-content-center mt-4">
-                        <pagination 
-                            [boundaryLinks]="true" 
-                            [totalItems]="mutualPagination.totalItems"
-                            [itemsPerPage]="mutualPagination.itemsPerPage"
-                            [maxSize]="12"
-                            (pageChanged)="pageChanged($event)"
-                            previousText="&lsaquo;" 
-                            nextText="&rsaquo;" 
-                            firstText="&laquo;" 
-                            lastText="&raquo;">
-                        </pagination>
-                    </div>
+            <div class="matches-grid">
+                @for(member of mutualMembers; track member.id){
+                @if(member && member.userName) {
+                <member-card [member]="member" [disableNavigate]="true" (cardClick)="openProfile(member)">
+                </member-card>
                 }
+                }
+            </div>
+            @if(mutualPagination){
+            <div class="d-flex justify-content-center mt-4">
+                <pagination [boundaryLinks]="true" [totalItems]="mutualPagination.totalItems"
+                    [itemsPerPage]="mutualPagination.itemsPerPage" [maxSize]="12" (pageChanged)="pageChanged($event)"
+                    previousText="&lsaquo;" nextText="&rsaquo;" firstText="&laquo;" lastText="&raquo;">
+                </pagination>
+            </div>
+            }
             } @else {
-                <div class="empty-state">
-                    <i class="fas fa-heart-broken"></i>
-                    <h4>No mutual matches yet</h4>
-                    <p>Keep swiping to find your perfect match!</p>
-                </div>
+            <div class="empty-state">
+                <i class="fas fa-heart-broken"></i>
+                <h4>No mutual matches yet</h4>
+                <p>Keep swiping to find your perfect match!</p>
+            </div>
             }
         </div>
-    }
+        }
 
-    @if(activeTab === 'liked' || activeTab === 'likedBy') {
+        @if(activeTab === 'liked' || activeTab === 'likedBy') {
         <div class="tab-content">
             @if(members && members.length > 0) {
-                <div class="matches-grid">
-                    @for(member of members; track member.id){
-                        @if(member && member.userName) {
-                            <member-card 
-                                [member]="member" 
-                                [disableNavigate]="true"
-                                (cardClick)="openProfile(member)">
-                            </member-card>
-                        }
-                    }
-                </div>
-                @if(pagination){
-                    <div class="d-flex justify-content-center mt-4">
-                        <pagination 
-                            [boundaryLinks]="true" 
-                            [totalItems]="pagination.totalItems"
-                            [itemsPerPage]="pagination.itemsPerPage"
-                            [maxSize]="12"
-                            (pageChanged)="pageChanged($event)"
-                            previousText="&lsaquo;" 
-                            nextText="&rsaquo;" 
-                            firstText="&laquo;" 
-                            lastText="&raquo;">
-                        </pagination>
-                    </div>
+            <div class="matches-grid">
+                @for(member of members; track member.id){
+                @if(member && member.userName) {
+                <member-card [member]="member" [disableNavigate]="true" (cardClick)="openProfile(member)">
+                </member-card>
                 }
+                }
+            </div>
+            @if(pagination){
+            <div class="d-flex justify-content-center mt-4">
+                <pagination [boundaryLinks]="true" [totalItems]="pagination.totalItems"
+                    [itemsPerPage]="pagination.itemsPerPage" [maxSize]="12" (pageChanged)="pageChanged($event)"
+                    previousText="&lsaquo;" nextText="&rsaquo;" firstText="&laquo;" lastText="&raquo;">
+                </pagination>
+            </div>
+            }
             } @else {
-                <div class="empty-state">
-                    <i class="fas fa-heart"></i>
-                    <h4>No {{ predicate === 'liked' ? 'likes' : 'likes from others' }} yet</h4>
-                    <p>Start swiping to find people you like!</p>
-                </div>
+            <div class="empty-state">
+                <i class="fas fa-heart"></i>
+                <h4>No {{ predicate === 'liked' ? 'likes' : 'likes from others' }} yet</h4>
+                <p>Start swiping to find people you like!</p>
+            </div>
             }
         </div>
-    }
+        }
     </div>
 </div>
 
 <!-- Profile Preview Modal -->
-<app-profile-preview
-    [member]="selectedMember"
-    [showModal]="showProfileModal"
-    [hasLiked]="hasLikedSelectedMember"
-    (closeModal)="closeProfile()"
-    (sendMessage)="onSendMessage($event)"
-    (removeLike)="onRemoveLike($event)"
-    (blockUser)="onBlockUser($event)"
-    (reportUser)="onReportUser($event)"
+<app-profile-preview [member]="selectedMember" [showModal]="showProfileModal" [hasLiked]="hasLikedSelectedMember"
+    (closeModal)="closeProfile()" (sendMessage)="onSendMessage($event)" (addLike)="onAddLike($event)"
+    (removeLike)="onRemoveLike($event)" (blockUser)="onBlockUser($event)" (reportUser)="onReportUser($event)"
     (hideUser)="onHideUser($event)">
 </app-profile-preview>
+
+<!-- Report User Modal -->
+@if(showReportModal && selectedMember) {
+<div class="report-modal-backdrop" (click)="closeReportModal()"></div>
+<div class="report-modal">
+    <div class="report-modal-content" (click)="$event.stopPropagation()">
+        <div class="report-modal-header">
+            <h5><i class="fas fa-flag me-2"></i>Report {{ selectedMember.knownAs }}</h5>
+            <button type="button" class="btn-close" (click)="closeReportModal()"></button>
+        </div>
+        <div class="report-modal-body">
+            <div class="mb-3">
+                <label class="form-label">Reason for reporting *</label>
+                <select class="form-select" [(ngModel)]="selectedReportReason">
+                    <option value="">Select a reason...</option>
+                    @for(reason of reportReasons; track reason) {
+                        <option [value]="reason">{{ reason }}</option>
+                    }
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Additional details (optional)</label>
+                <textarea class="form-control" [(ngModel)]="reportDescription" rows="3"
+                    placeholder="Provide more details..."></textarea>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Attach screenshot (optional)</label>
+                @if(!reportScreenshotPreview) {
+                    <div class="screenshot-upload-area">
+                        <input type="file" id="reportScreenshotLists" accept="image/*"
+                            (change)="onReportScreenshotSelected($event)" class="d-none">
+                        <label for="reportScreenshotLists" class="screenshot-upload-btn">
+                            <i class="fas fa-camera me-2"></i>Add Screenshot
+                        </label>
+                    </div>
+                } @else {
+                    <div class="screenshot-preview-area">
+                        <img [src]="reportScreenshotPreview" class="screenshot-preview-img">
+                        <button type="button" class="btn btn-sm btn-danger remove-screenshot-btn"
+                            (click)="removeReportScreenshot()">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="report-modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="closeReportModal()">Cancel</button>
+            <button type="button" class="btn btn-danger" (click)="submitReport()"
+                [disabled]="!selectedReportReason">
+                <i class="fas fa-flag me-1"></i>Submit Report
+            </button>
+        </div>
+    </div>
+</div>
+}

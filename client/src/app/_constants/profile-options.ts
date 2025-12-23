@@ -5,12 +5,47 @@ export const RELATIONSHIP_GOALS = [
   'New friends'
 ] as const;
 
-// Languages - Common languages list
+// Languages - Comprehensive world languages list
 export const LANGUAGES = [
+  // Major World Languages
   'English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Dutch', 'Russian',
-  'Chinese (Mandarin)', 'Japanese', 'Korean', 'Arabic', 'Hindi', 'Turkish', 'Polish',
-  'Swedish', 'Norwegian', 'Danish', 'Finnish', 'Greek', 'Czech', 'Hungarian', 'Romanian',
-  'Thai', 'Vietnamese', 'Indonesian', 'Malay', 'Tagalog', 'Hebrew', 'Swahili', 'Bengali'
+  'Chinese (Mandarin)', 'Chinese (Cantonese)', 'Japanese', 'Korean', 'Arabic', 'Hindi', 'Bengali',
+  'Urdu', 'Punjabi', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Kannada', 'Malayalam', 'Odia',
+
+  // European Languages
+  'Turkish', 'Polish', 'Ukrainian', 'Romanian', 'Greek', 'Czech', 'Hungarian', 'Bulgarian',
+  'Serbian', 'Croatian', 'Slovak', 'Slovenian', 'Lithuanian', 'Latvian', 'Estonian',
+  'Swedish', 'Norwegian', 'Danish', 'Finnish', 'Icelandic', 'Irish', 'Welsh', 'Scottish Gaelic',
+  'Basque', 'Catalan', 'Galician', 'Albanian', 'Macedonian', 'Bosnian', 'Montenegrin',
+  'Luxembourgish', 'Maltese', 'Belarusian', 'Moldovan',
+
+  // Middle Eastern & Central Asian
+  'Hebrew', 'Persian (Farsi)', 'Pashto', 'Dari', 'Kurdish', 'Armenian', 'Georgian', 'Azerbaijani',
+  'Kazakh', 'Uzbek', 'Turkmen', 'Tajik', 'Kyrgyz',
+
+  // Southeast Asian Languages
+  'Thai', 'Vietnamese', 'Indonesian', 'Malay', 'Tagalog (Filipino)', 'Burmese', 'Khmer',
+  'Lao', 'Javanese', 'Sundanese', 'Cebuano', 'Ilocano', 'Hmong',
+
+  // East Asian Languages
+  'Mongolian', 'Tibetan', 'Nepali', 'Sinhala', 'Dzongkha',
+
+  // African Languages
+  'Swahili', 'Amharic', 'Hausa', 'Yoruba', 'Igbo', 'Zulu', 'Xhosa', 'Afrikaans',
+  'Somali', 'Oromo', 'Tigrinya', 'Wolof', 'Twi', 'Shona', 'Setswana', 'Sesotho',
+
+  // Pacific Languages
+  'Hawaiian', 'Samoan', 'Tongan', 'Fijian', 'Maori', 'Tahitian',
+
+  // Americas Indigenous Languages
+  'Quechua', 'Guarani', 'Aymara', 'Nahuatl', 'Navajo', 'Cherokee', 'Inuktitut',
+
+  // Sign Languages
+  'American Sign Language (ASL)', 'British Sign Language (BSL)', 'Auslan',
+  'French Sign Language (LSF)', 'German Sign Language (DGS)', 'International Sign',
+
+  // Constructed Languages
+  'Esperanto', 'Latin'
 ] as const;
 
 // Zodiac Signs

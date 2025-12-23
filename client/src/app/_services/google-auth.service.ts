@@ -119,6 +119,17 @@ export class GoogleAuthService {
     return this.http.get(`${this.baseUrl}account/google-client-id`);
   }
 
+  unlinkGoogleAccount(): Observable<any> {
+    return this.http.post(`${this.baseUrl}account/unlink-google`, {});
+  }
+
+  setPassword(newPassword: string, confirmPassword: string): Observable<any> {
+    return this.http.post(`${this.baseUrl}account/set-password`, {
+      newPassword,
+      confirmPassword
+    });
+  }
+
   isGoogleLoaded(): Observable<boolean> {
     return this.googleLoaded.asObservable();
   }

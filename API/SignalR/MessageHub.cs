@@ -58,13 +58,36 @@ namespace API.SignalR
 
             if(recipient == null) throw new HubException("User not found.");
 
+            // Check if users have mutual match
+            var hasMutualMatch = await _uow.LikesRepository.CheckMutualLike(sender.Id, recipient.Id);
+            var senderLikedRecipient = await _uow.LikesRepository.CheckUserLike(sender.Id, recipient.Id);
+
+            // Must have liked recipient to message them
+            if (!hasMutualMatch && !senderLikedRecipient)
+            {
+                throw new HubException("You can only message users you've liked. Like them first to start a conversation.");
+            }
+
+            // If not mutual match, enforce 3-message limit per direction
+            if (!hasMutualMatch)
+            {
+                var messageCount = await _uow.MessageRepository.GetMessageCountBetweenUsers(sender.Id, recipient.Id);
+                if (messageCount >= 3)
+                {
+                    throw new HubException($"You've reached the 3-message limit. Match with {recipient.KnownAs} to continue chatting!");
+                }
+            }
+
             var message = new Message
             {
                 Sender = sender,
                 Recipient = recipient,
                 SenderUsername = sender.UserName,
                 RecipientUsername = recipient.UserName,
-                Content = createMessageDto.Content
+                Content = createMessageDto.Content,
+                PhotoUrl = createMessageDto.PhotoUrl,
+                PublicId = createMessageDto.PublicId,
+                ReplyToMessageId = createMessageDto.ReplyToMessageId
             };
 
             var groupName = GetGroupName(sender.UserName, recipient.UserName); 

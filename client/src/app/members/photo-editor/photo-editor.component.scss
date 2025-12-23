@@ -257,3 +257,68 @@
     opacity: 1; // Always show on mobile
   }
 }
+
+// Rejected Photos Section
+.rejected-photos-section {
+  margin-top: 2rem;
+  padding: 1rem;
+  background: #fff3cd;
+  border-radius: 12px;
+  border: 1px solid #ffc107;
+  
+  .section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+    
+    h4 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #856404;
+    }
+  }
+}
+
+.rejected-photos-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.rejected-photo-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  
+  &.unread {
+    border-left: 4px solid #e74c3c;
+  }
+  
+  .rejection-thumbnail {
+    width: 50px;
+    height: 50px;
+    border-radius: 8px;
+    object-fit: cover;
+  }
+  
+  .rejection-info {
+    flex: 1;
+    
+    .rejection-reason {
+      margin: 0;
+      font-size: 0.9rem;
+      color: #333;
+      font-weight: 500;
+    }
+    
+    .rejection-date {
+      color: #7f8c8d;
+    }
+  }
+}

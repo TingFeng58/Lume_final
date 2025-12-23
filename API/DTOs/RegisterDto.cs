@@ -19,5 +19,8 @@ namespace API.DTOs
         [RegularExpression(@"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$", 
             ErrorMessage = "Password must be at least 8 characters and contain uppercase, lowercase, number, and special character")]
         public string Password { get; set; }
+        
+        // Optional Google sign-up fields
+        public string? GoogleId { get; set; }
     }
 }

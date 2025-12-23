@@ -6,6 +6,7 @@ export interface Report {
   reportedUserId: string;
   reason: string;
   description: string;
+  screenshotUrl?: string;
   status: 'Pending' | 'Resolved';
   created: Date;
   resolvedAt?: Date;

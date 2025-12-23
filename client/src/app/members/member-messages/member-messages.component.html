@@ -5,28 +5,26 @@
             <div class="avatar-wrapper">
                 <img [src]="getOtherUserPhoto()" [alt]="getOtherUserName()" class="header-avatar">
                 @if((presenceService.onlineUsers$ | async)?.includes(username || '')){
-                    <span class="online-dot"></span>
+                <span class="online-dot"></span>
                 }
             </div>
             <div class="header-info">
                 <h5 class="header-name">{{ getOtherUserName() }}</h5>
                 @if((presenceService.onlineUsers$ | async)?.includes(username || '')){
-                    <div class="header-status">
-                        <span class="status-indicator status-online"></span>
-                        <span class="status-text">Online now</span>
-                    </div>
+                <div class="header-status">
+                    <span class="status-indicator status-online"></span>
+                    <span class="status-text">Online now</span>
+                </div>
                 } @else {
-                    <div class="header-status">
-                        <span class="status-text">Offline</span>
-                    </div>
+                <div class="header-status">
+                    <span class="status-text">Offline</span>
+                </div>
                 }
             </div>
         </div>
         <div class="header-actions">
-            <button class="btn-ai-toggle" 
-                    [class.active]="aiAssistEnabled"
-                    (click)="toggleAIAssist()"
-                    title="Toggle AI Conversation Assistant">
+            <button class="btn-ai-toggle" [class.active]="aiAssistEnabled" (click)="toggleAIAssist()"
+                title="Toggle AI Conversation Assistant">
                 <i class="fas fa-brain me-2"></i>AI: {{ aiAssistEnabled ? 'On' : 'Off' }}
             </button>
             <div class="dropdown" dropdown>
@@ -35,191 +33,372 @@
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end" *dropdownMenu>
                     <li><a class="dropdown-item" (click)="openProfileModal()">
-                        <i class="fas fa-user me-2"></i>View Profile
-                    </a></li>
+                            <i class="fas fa-user me-2"></i>View Profile
+                        </a></li>
                     <li><a class="dropdown-item text-warning" (click)="reportUser()">
-                        <i class="fas fa-flag me-2"></i>Report User
-                    </a></li>
-                    <li><hr class="dropdown-divider"></li>
+                            <i class="fas fa-flag me-2"></i>Report User
+                        </a></li>
+                    <li>
+                        <hr class="dropdown-divider">
+                    </li>
                     <li><a class="dropdown-item text-danger" (click)="blockUser()">
-                        <i class="fas fa-ban me-2"></i>Block User
-                    </a></li>
+                            <i class="fas fa-ban me-2"></i>Block User
+                        </a></li>
                 </ul>
             </div>
         </div>
     </div>
 
+    <!-- Pinned Message Banner -->
+    @if(pinnedMessage) {
+    <div class="pinned-message-banner">
+        <i class="fas fa-thumbtack"></i>
+        <div class="pinned-content">
+            <span class="pinned-label">Pinned</span>
+            <span class="pinned-text">{{ pinnedMessage.content || '[Image]' }}</span>
+        </div>
+        <button class="unpin-btn" (click)="unpinMessage(pinnedMessage.id)" title="Unpin">
+            <i class="fas fa-times"></i>
+        </button>
+    </div>
+    }
+
     <!-- Chat History -->
     <div class="chat-history" #chatHistory>
         @if(!messages || messages.length === 0){
-            <div class="empty-chat">
-                <i class="fas fa-comments"></i>
-                <p>No messages yet... Say hi by using the message below!</p>
-            </div>
+        <div class="empty-chat">
+            <i class="fas fa-comments"></i>
+            <p>No messages yet... Say hi by using the message below!</p>
+        </div>
         }
         @if(messages && messages.length > 0){
-            @for(message of messages; track message.id){
-                <div class="chat-bubble" [class.you]="isMessageFromCurrentUser(message)" [class.other]="!isMessageFromCurrentUser(message)">
-                    <div class="bubble-content">
-                        @if(message.photoUrl) {
-                            <img [src]="message.photoUrl" alt="Message attachment" class="message-image">
-                        }
-                        @if(message.content) {
-                            <div class="message-text">{{ message.content }}</div>
-                        }
-                    </div>
-                    <div class="bubble-meta">
-                        <span class="bubble-time">{{ message.messageSent | timeago }}</span>
-                        @if(isMessageFromCurrentUser(message)){
-                            @if(message.dateRead){
-                                <i class="fas fa-check-double text-primary ms-2" title="Read"></i>
-                            } @else {
-                                <i class="fas fa-check ms-2" title="Sent"></i>
-                            }
-                        }
-                    </div>
-                </div>
+        @for(message of messages; track message.id){
+        <div class="chat-bubble" [class.you]="isMessageFromCurrentUser(message)"
+            [class.other]="!isMessageFromCurrentUser(message)" [class.pinned]="message.isPinned"
+            [class.editing]="editingMessage?.id === message.id" (contextmenu)="onMessageRightClick($event, message)">
+
+            <!-- Reply Reference -->
+            @if(message.replyToMessage) {
+            <div class="reply-reference">
+                <i class="fas fa-reply"></i>
+                <span class="reply-sender">{{ message.replyToMessage.senderUsername }}</span>
+                <span class="reply-text">{{ message.replyToMessage.content || '[Image]' }}</span>
+            </div>
             }
+
+            <!-- Edit Mode -->
+            @if(editingMessage?.id === message.id) {
+            <div class="edit-mode">
+                <input type="text" [(ngModel)]="editContent" class="edit-input" (keyup.enter)="saveEdit()"
+                    (keyup.escape)="cancelEdit()">
+                <div class="edit-actions">
+                    <button class="edit-save-btn" (click)="saveEdit()">
+                        <i class="fas fa-check"></i>
+                    </button>
+                    <button class="edit-cancel-btn" (click)="cancelEdit()">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+            } @else {
+            <div class="bubble-content">
+                @if(message.photoUrl) {
+                <img [src]="message.photoUrl" alt="Message attachment" class="message-image">
+                }
+                @if(message.content) {
+                <div class="message-text">{{ message.content }}</div>
+                }
+            </div>
+            }
+
+            <!-- Reactions Display -->
+            @if(message.reactions && message.reactions.length > 0) {
+            <div class="reactions-display">
+                @for(emoji of getUniqueReactions(message); track emoji) {
+                <button class="reaction-bubble" [class.user-reacted]="hasUserReacted(message, emoji)"
+                    (click)="hasUserReacted(message, emoji) ? removeReaction(message.id, emoji) : null">
+                    {{ emoji }} {{ getReactionCount(message, emoji) > 1 ? getReactionCount(message, emoji) : '' }}
+                </button>
+                }
+            </div>
+            }
+
+            <div class="bubble-meta">
+                @if(message.isPinned) {
+                <i class="fas fa-thumbtack pinned-icon me-2" title="Pinned"></i>
+                }
+                <span class="bubble-time">{{ message.messageSent | timeago }}</span>
+                @if(isMessageFromCurrentUser(message)){
+                @if(message.dateRead){
+                <i class="fas fa-check-double text-primary ms-2" title="Read"></i>
+                } @else {
+                <i class="fas fa-check ms-2" title="Sent"></i>
+                }
+                }
+            </div>
+        </div>
+        }
         }
     </div>
+
+    <!-- Pre-Match Message Limit Banner -->
+    @if(!isMatched && messagesRemaining >= 0) {
+    <div class="message-limit-banner" [class.warning]="messagesRemaining <= 1" [class.blocked]="messagesRemaining === 0">
+        @if(messagesRemaining > 0) {
+        <div class="limit-content">
+            <i class="fas fa-comment-dots"></i>
+            <span>You have <strong>{{ messagesRemaining }}</strong> message{{ messagesRemaining === 1 ? '' : 's' }} remaining</span>
+            <span class="limit-hint">Match with {{ recipientKnownAs || 'them' }} to chat freely!</span>
+        </div>
+        } @else {
+        <div class="limit-content blocked">
+            <i class="fas fa-lock"></i>
+            <span>Message limit reached!</span>
+            <span class="limit-hint">Wait for {{ recipientKnownAs || 'them' }} to like you back to continue chatting.</span>
+        </div>
+        }
+    </div>
+    }
 
     <!-- Chat Input -->
     <div class="chat-input-container">
         <!-- File Preview -->
         @if(filePreviewUrl) {
-            <div class="file-preview">
-                <img [src]="filePreviewUrl" alt="Preview" class="preview-image">
-                <button class="remove-preview-btn" (click)="removeFilePreview()" title="Remove">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
+        <div class="file-preview">
+            <img [src]="filePreviewUrl" alt="Preview" class="preview-image">
+            <button class="remove-preview-btn" (click)="removeFilePreview()" title="Remove">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
         }
-        
+
+        <!-- Reply Preview -->
+        @if(replyingToMessage) {
+        <div class="reply-preview">
+            <div class="reply-preview-content">
+                <i class="fas fa-reply"></i>
+                <span class="reply-preview-text">Replying to {{ replyingToMessage.senderUsername }}: {{
+                    replyingToMessage.content || '[Image]' }}</span>
+            </div>
+            <button class="cancel-reply-btn" (click)="cancelReply()" title="Cancel reply">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        }
+
         <!-- Emoji Picker -->
         @if(showEmojiPicker) {
-            <div class="emoji-picker" #emojiPicker>
-                <div class="emoji-grid">
-                    @for(emoji of commonEmojis; track emoji) {
-                        <button class="emoji-btn" (click)="insertEmoji(emoji)" type="button">{{ emoji }}</button>
-                    }
-                </div>
+        <div class="emoji-picker" #emojiPicker>
+            <div class="emoji-grid">
+                @for(emoji of commonEmojis; track emoji) {
+                <button class="emoji-btn" (click)="insertEmoji(emoji)" type="button">{{ emoji }}</button>
+                }
             </div>
+        </div>
         }
-        
+
         <div class="chat-input-bar">
-            <input 
-                #fileInput
-                type="file" 
-                accept="image/*" 
-                style="display: none;"
-                (change)="onFileSelected($event)">
+            <input #fileInput type="file" accept="image/*" style="display: none;" (change)="onFileSelected($event)">
             <button class="btn-icon" type="button" title="Attach file" (click)="openFilePicker()">
                 <i class="fas fa-paperclip"></i>
             </button>
-            <button class="btn-icon" type="button" title="Emoji" (click)="toggleEmojiPicker()" [class.active]="showEmojiPicker">
-                <i class="far fa-smile"></i>
+            <button class="btn-icon" type="button" title="Emoji" (click)="toggleEmojiPicker()"
+                [class.active]="showEmojiPicker">
+                <i class="fas fa-face-smile"></i>
             </button>
             <form #messageForm="ngForm" (ngSubmit)="sendMessage(); $event.preventDefault()" class="input-wrapper">
-                <input
-                    name="messageContent"
-                    [required]="!filePreviewUrl"
-                    [(ngModel)]="messageContent"
-                    type="text"
-                    class="message-input"
-                    placeholder="Type your message..."
-                    (input)="onMessageContentChange()"
-                >
-                <button 
-                    [disabled]="(!messageForm.valid && !filePreviewUrl) || isUploading"
-                    class="send-btn"
-                    type="submit"
-                    title="Send message">
+                <input name="messageContent" [required]="!filePreviewUrl" [(ngModel)]="messageContent" type="text"
+                    class="message-input" placeholder="Type your message..." (input)="onMessageContentChange()">
+                <button [disabled]="(!messageForm.valid && !filePreviewUrl) || isUploading || shouldBlockMessage"
+                    class="send-btn" [class.blocked]="shouldBlockMessage" type="submit" title="Send message">
                     @if(isUploading) {
-                        <i class="fas fa-spinner fa-spin"></i>
+                    <i class="fas fa-spinner fa-spin"></i>
+                    } @else if(shouldBlockMessage) {
+                    <i class="fas fa-ban"></i>
                     } @else {
-                        <i class="fas fa-paper-plane"></i>
+                    <i class="fas fa-paper-plane"></i>
                     }
                 </button>
             </form>
         </div>
-        
+
         <!-- Sentiment Indicator -->
-        @if(currentSentiment && messageContent.trim() && !isAnalyzingSentiment) {
-            <div class="sentiment-indicator">
-                <i [class]="getSentimentIcon()"></i>
-                <span>{{ getSentimentLabel() }}</span>
-                @if(sentimentScore !== null) {
-                    <span class="sentiment-score">({{ sentimentScore }}/100)</span>
-                }
-            </div>
+        @if(currentSentiment && messageContent && messageContent.trim() && !isAnalyzingSentiment) {
+        <div class="sentiment-indicator" [ngClass]="getSentimentClass()">
+            <i [class]="getSentimentIcon()"></i>
+            <span>{{ getSentimentLabel() }}</span>
+            @if(sentimentScore !== null) {
+            <span class="sentiment-score">({{ sentimentScore }}/100)</span>
+            }
+            @if(shouldBlockMessage) {
+            <span class="blocked-warning">⚠️ Cannot send</span>
+            }
+        </div>
         }
-        @if(isAnalyzingSentiment && messageContent.trim()) {
-            <div class="sentiment-indicator analyzing">
-                <i class="fas fa-spinner fa-spin"></i>
-                <span>Analyzing...</span>
-            </div>
+        @if(isAnalyzingSentiment && messageContent && messageContent.trim()) {
+        <div class="sentiment-indicator analyzing">
+            <i class="fas fa-spinner fa-spin"></i>
+            <span>Analyzing...</span>
+        </div>
         }
-        
+
         <!-- AI Conversation Tips -->
         @if(aiAssistEnabled && showTipsBox) {
-            <div class="ai-conversation-tips">
-                <div class="tips-header">
-                    <i class="fas fa-robot me-2"></i>AI Conversation Tips
-                    <button class="btn-close-tips" (click)="hideTipsBox()" title="Close tips">&times;</button>
-                </div>
-                @if(isLoadingTips) {
-                    <div class="tips-loading">
-                        <i class="fas fa-spinner fa-spin"></i>
-                        <span>Generating tips...</span>
-                    </div>
-                } @else if(conversationTips && conversationTips.length > 0) {
-                    <div class="tips-content">
-                        @for(tip of conversationTips; track tip) {
-                            <div class="tip-item">{{ tip }}</div>
-                        }
-                    </div>
-                } @else {
-                    <div class="tips-empty">
-                        <p>No tips available at the moment.</p>
-                    </div>
+        <div class="ai-conversation-tips">
+            <div class="tips-header">
+                <i class="fas fa-robot me-2"></i>AI Conversation Tips
+                <button class="btn-close-tips" (click)="hideTipsBox()" title="Close tips">&times;</button>
+            </div>
+            @if(isLoadingTips) {
+            <div class="tips-loading">
+                <i class="fas fa-spinner fa-spin"></i>
+                <span>Generating tips...</span>
+            </div>
+            } @else if(conversationTips && conversationTips.length > 0) {
+            <div class="tips-content">
+                @for(tip of conversationTips; track tip) {
+                <div class="tip-item">{{ tip }}</div>
                 }
             </div>
+            } @else {
+            <div class="tips-empty">
+                <p>No tips available at the moment.</p>
+            </div>
+            }
+        </div>
         }
-        
+
         <!-- Quick Reply Suggestions -->
         @if(aiAssistEnabled && showQuickReplies) {
-            <div class="quick-replies-container">
-                <div class="quick-replies-header">
-                    <i class="fas fa-lightbulb me-2"></i>Suggested replies
-                </div>
-                @if(isLoadingQuickReplies) {
-                    <div class="quick-replies-loading">
-                        <i class="fas fa-spinner fa-spin"></i>
-                        <span>Generating suggestions...</span>
-                    </div>
-                } @else if(quickReplies && quickReplies.length > 0) {
-                    <div class="quick-replies-buttons">
-                        @for(reply of quickReplies; track reply) {
-                            <button class="quick-reply-btn" (click)="insertQuickReply(reply)" type="button">
-                                {{ reply }}
-                            </button>
-                        }
-                    </div>
+        <div class="quick-replies-container">
+            <div class="quick-replies-header">
+                <i class="fas fa-lightbulb me-2"></i>Suggested replies
+            </div>
+            @if(isLoadingQuickReplies) {
+            <div class="quick-replies-loading">
+                <i class="fas fa-spinner fa-spin"></i>
+                <span>Generating suggestions...</span>
+            </div>
+            } @else if(quickReplies && quickReplies.length > 0) {
+            <div class="quick-replies-buttons">
+                @for(reply of quickReplies; track reply) {
+                <button class="quick-reply-btn" (click)="insertQuickReply(reply)" type="button">
+                    {{ reply }}
+                </button>
                 }
             </div>
+            }
+        </div>
         }
     </div>
 </div>
 
 <!-- Profile Preview Modal -->
-<app-profile-preview
-    [member]="selectedMember"
-    [showModal]="showProfileModal"
-    [hasLiked]="hasLikedSelectedMember"
-    (closeModal)="closeProfileModal()"
-    (sendMessage)="onSendMessage($event)"
-    (removeLike)="onRemoveLike($event)"
-    (blockUser)="onBlockUser($event)"
-    (reportUser)="onReportUser($event)"
-    (hideUser)="onHideUser($event)">
+<app-profile-preview [member]="selectedMember" [showModal]="showProfileModal" [hasLiked]="hasLikedSelectedMember"
+    (closeModal)="closeProfileModal()" (sendMessage)="onSendMessage($event)" (removeLike)="onRemoveLike($event)"
+    (blockUser)="onBlockUser($event)" (reportUser)="onReportUser($event)" (hideUser)="onHideUser($event)">
 </app-profile-preview>
+
+<!-- Context Menu -->
+@if(showContextMenu && contextMenuMessage) {
+<div class="context-menu" [style.left.px]="contextMenuPosition.x" [style.top.px]="contextMenuPosition.y"
+    (click)="$event.stopPropagation()">
+    <button class="context-menu-item" (click)="startReply(); $event.stopPropagation()">
+        <i class="fas fa-reply"></i> Reply
+    </button>
+    <button class="context-menu-item" (click)="openReactionPicker(); $event.stopPropagation()">
+        <i class="fas fa-face-smile"></i> React
+    </button>
+    <button class="context-menu-item" (click)="togglePinMessage(); $event.stopPropagation()">
+        <i class="fas fa-thumbtack"></i> {{ contextMenuMessage.isPinned ? 'Unpin' : 'Pin' }}
+    </button>
+    @if(isMessageFromCurrentUser(contextMenuMessage)) {
+    <hr class="context-menu-divider">
+    <button class="context-menu-item" (click)="startEditMessage(); $event.stopPropagation()">
+        <i class="fas fa-edit"></i> Edit
+    </button>
+    <button class="context-menu-item text-danger" (click)="deleteMessage(); $event.stopPropagation()">
+        <i class="fas fa-trash"></i> Delete
+    </button>
+    }
+</div>
+}
+
+<!-- Reaction Picker -->
+@if(showReactionPicker && selectedMessageForReaction) {
+<div class="reaction-picker" [style.left.px]="reactionPickerPosition.x" [style.top.px]="reactionPickerPosition.y"
+    (click)="$event.stopPropagation()">
+    @for(emoji of reactionEmojis; track emoji) {
+    <button class="reaction-emoji-btn" (click)="addReaction(emoji); $event.stopPropagation()" type="button">
+        {{ emoji }}
+    </button>
+    }
+    <button class="reaction-emoji-btn more-btn"
+        (click)="toggleEmojiPicker(); showReactionPicker = false; $event.stopPropagation()" type="button"
+        title="More emojis">
+        <i class="fas fa-plus"></i>
+    </button>
+</div>
+}
+
+<!-- Report User Modal -->
+@if(showReportModal && selectedMember) {
+<div class="report-modal-backdrop" (click)="closeReportModal()"></div>
+<div class="report-modal">
+    <div class="report-modal-content" (click)="$event.stopPropagation()">
+        <div class="report-modal-header">
+            <h5><i class="fas fa-flag me-2"></i>Report {{ selectedMember.knownAs }}</h5>
+            <button type="button" class="btn-close" (click)="closeReportModal()"></button>
+        </div>
+        <div class="report-modal-body">
+            <!-- Reason Select -->
+            <div class="mb-3">
+                <label class="form-label">Reason for reporting *</label>
+                <select class="form-select" [(ngModel)]="selectedReportReason">
+                    <option value="">Select a reason...</option>
+                    @for(reason of reportReasons; track reason) {
+                        <option [value]="reason">{{ reason }}</option>
+                    }
+                </select>
+            </div>
+            
+            <!-- Description -->
+            <div class="mb-3">
+                <label class="form-label">Additional details (optional)</label>
+                <textarea class="form-control" [(ngModel)]="reportDescription" rows="3" 
+                    placeholder="Provide more details about the issue..."></textarea>
+            </div>
+            
+            <!-- Screenshot Upload -->
+            <div class="mb-3">
+                <label class="form-label">Attach screenshot evidence (optional)</label>
+                @if(!reportScreenshotPreview) {
+                    <div class="screenshot-upload-area">
+                        <input type="file" id="reportScreenshot" accept="image/*" 
+                            (change)="onReportScreenshotSelected($event)" class="d-none">
+                        <label for="reportScreenshot" class="screenshot-upload-btn">
+                            <i class="fas fa-camera me-2"></i>
+                            Add Screenshot
+                        </label>
+                    </div>
+                } @else {
+                    <div class="screenshot-preview-area">
+                        <img [src]="reportScreenshotPreview" alt="Screenshot preview" class="screenshot-preview-img">
+                        <button type="button" class="btn btn-sm btn-danger remove-screenshot-btn" 
+                            (click)="removeReportScreenshot()">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="report-modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="closeReportModal()">Cancel</button>
+            <button type="button" class="btn btn-danger" (click)="submitReport()" 
+                [disabled]="!selectedReportReason">
+                <i class="fas fa-flag me-1"></i>Submit Report
+            </button>
+        </div>
+    </div>
+</div>
+}

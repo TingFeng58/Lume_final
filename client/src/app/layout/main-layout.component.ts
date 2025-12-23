@@ -47,7 +47,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
   hasBio = false;
   keyboardShortcuts = false;
   previousRoute = '/members'; // Store previous route to navigate back
-  
+
   // Settings properties
   enableDiscoverySettings = true;
   discoveryPreference: 'balanced' | 'recent' = 'balanced';
@@ -56,8 +56,18 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
   googleConnected = false;
   googleEmail: string | null = null;
   userEmail: string | null = null;
+  hasPassword = false;
   private googleButtonInitialized = false;
-  
+
+  // Set Password Modal
+  showSetPasswordModal = false;
+  setPasswordNewPassword = '';
+  setPasswordConfirm = '';
+
+  // Set Email Modal
+  showSetEmailModal = false;
+  setEmailValue = '';
+
   // Notification preferences
   emailNotifications = {
     newMatches: true,
@@ -106,17 +116,17 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       const previousRoute = this.currentRoute;
       this.currentRoute = event.url;
       this.isSettingsPage = this.currentRoute.includes('/member/edit');
-      
+
       // Hide goal section when navigating away from members page
       if (!this.isActiveRoute('/members')) {
         this.showGoalSection = false;
       }
-      
+
       // Store previous route when navigating away from settings
       if (previousRoute.includes('/member/edit') && !this.isSettingsPage) {
         this.previousRoute = previousRoute;
       }
-      
+
       // Store route when navigating to settings
       if (this.isSettingsPage && !previousRoute.includes('/member/edit')) {
         this.previousRoute = previousRoute;
@@ -126,7 +136,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
           this.loadNotificationPreferences();
         }
       }
-      
+
       this.setActiveTabFromRoute(event.url);
       if (this.currentUser && !this.isSettingsPage) {
         this.loadRecentContent();
@@ -139,19 +149,19 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
     this.currentRoute = this.router.url;
     this.isSettingsPage = this.currentRoute.includes('/member/edit');
     this.setActiveTabFromRoute(this.router.url);
-        // Only load content if user is authenticated and not on settings page
-        if (this.currentUser && !this.isSettingsPage) {
-          this.loadLikesCount();
-          this.loadRecentContent();
-          this.loadConversations();
-        }
-    
+    // Only load content if user is authenticated and not on settings page
+    if (this.currentUser && !this.isSettingsPage) {
+      this.loadLikesCount();
+      this.loadRecentContent();
+      this.loadConversations();
+    }
+
     // Load settings data when on settings page
     if (this.isSettingsPage && this.currentUser) {
       this.loadSettingsData();
       this.loadNotificationPreferences();
     }
-    
+
     // Load theme preference from localStorage or apply default
     this.loadThemePreference();
 
@@ -166,7 +176,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       } else {
         this.selectedGoal = null;
       }
-      
+
       if (params['interests']) {
         this.selectedInterests = params['interests'].split(',').filter((i: string) => i.trim() !== '');
         // Keep the filter section visible when interest filters are active
@@ -174,7 +184,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
           this.showGoalSection = true;
         }
       }
-      
+
       // Clear interests when goal is selected (mutually exclusive)
       if (this.selectedGoal) {
         this.selectedInterests = [];
@@ -200,12 +210,12 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       });
     }
   }
-  
+
   ngAfterViewInit() {
     // Google Sign-In button initialization is handled in loadSettingsData and loadConnectedAccounts
     // This ensures it's initialized after data is loaded and DOM is ready
   }
-  
+
   initializeGoogleSignIn() {
     // Wait for Google script to load, then initialize
     this.googleAuthService.isGoogleLoaded().pipe(take(1)).subscribe(loaded => {
@@ -227,18 +237,18 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       }
     });
   }
-  
+
   initializeGoogleSignInButton() {
     // Don't initialize if already connected or already initialized
     if (this.googleConnected || this.googleButtonInitialized) {
       return;
     }
-    
+
     // Check if we're on settings page
     if (!this.isSettingsPage) {
       return;
     }
-    
+
     // Wait for Google script to load
     this.googleAuthService.isGoogleLoaded().pipe(take(1)).subscribe(loaded => {
       if (!loaded) {
@@ -252,11 +262,11 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
         }
         return;
       }
-      
+
       if (typeof window === 'undefined' || !(window as any).google) {
         return;
       }
-      
+
       // Wait for DOM to be ready
       setTimeout(() => {
         const buttonElement = document.getElementById('google-signin-button');
@@ -271,10 +281,10 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
           }
           return;
         }
-        
+
         // Clear any existing content
         buttonElement.innerHTML = '';
-        
+
         // Get client ID from backend
         this.googleAuthService.getGoogleClientId().subscribe({
           next: (response: any) => {
@@ -284,7 +294,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
               this.googleAuthService.initializeGoogleSignIn(clientId, (response: any) => {
                 this.handleGoogleSignIn(response);
               });
-              
+
               // Render the button
               try {
                 this.googleAuthService.renderButton('google-signin-button', {
@@ -314,7 +324,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       }, 100);
     });
   }
-  
+
   handleGoogleSignIn(response: any) {
     if (!response.credential) {
       this.toastr.error('Google sign-in failed');
@@ -335,10 +345,12 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
         // Link Google account to existing account
         this.googleAuthService.linkGoogleAccount(googleUser).subscribe({
           next: () => {
+            this.dismissGoogleLinkModal();
             this.toastr.success('Google account linked successfully');
             this.loadConnectedAccounts();
           },
           error: (error) => {
+            this.dismissGoogleLinkModal();
             this.toastr.error(error.error?.message || 'Failed to link Google account');
           }
         });
@@ -346,24 +358,38 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
         // Login with Google (shouldn't happen in settings page, but handle it)
         this.googleAuthService.googleLogin(googleUser).subscribe({
           next: (userDto: any) => {
+            this.dismissGoogleLinkModal();
             this.accountService.setCurrentUser(userDto);
             this.toastr.success('Logged in with Google');
             this.router.navigateByUrl('/members');
           },
           error: (error) => {
+            this.dismissGoogleLinkModal();
             this.toastr.error(error.error?.message || 'Failed to login with Google');
           }
         });
       }
     } catch (error) {
+      this.dismissGoogleLinkModal();
       this.toastr.error('Failed to process Google sign-in');
       console.error('Google sign-in error:', error);
     }
   }
-  
+
+  private dismissGoogleLinkModal() {
+    const modal = document.getElementById('temp-google-signin');
+    if (modal) {
+      modal.remove();
+    }
+    const overlay = document.getElementById('temp-google-overlay');
+    if (overlay) {
+      overlay.remove();
+    }
+  }
+
   loadSettingsData() {
     if (!this.currentUser) return;
-    
+
     // Load member profile to get settings
     this.membersService.getMember(this.currentUser.username).pipe(take(1)).subscribe({
       next: (member: Member) => {
@@ -381,7 +407,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       }
     });
   }
-  
+
   loadNotificationPreferences() {
     this.membersService.getNotificationPreferences().pipe(take(1)).subscribe({
       next: (preferences: NotificationPreferences) => {
@@ -396,14 +422,14 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       }
     });
   }
-  
+
   updateNotificationPreferences() {
     const preferences: NotificationPreferences = {
       emailNotifications: this.emailNotifications,
       pushNotifications: this.pushNotifications,
       themePreference: this.themePreference
     };
-    
+
     this.membersService.updateNotificationPreferences(preferences).subscribe({
       next: () => {
         this.toastr.success('Notification preferences updated');
@@ -415,23 +441,23 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       }
     });
   }
-  
+
   updateEmailNotification(type: 'newMatches' | 'messages') {
     this.emailNotifications[type] = !this.emailNotifications[type];
     this.updateNotificationPreferences();
   }
-  
+
   updatePushNotification(type: 'newMatches' | 'messages') {
     this.pushNotifications[type] = !this.pushNotifications[type];
     this.updateNotificationPreferences();
   }
-  
+
   updateThemePreference(theme: 'system' | 'light' | 'dark') {
     this.themePreference = theme;
     this.applyTheme(theme);
     this.updateNotificationPreferences();
   }
-  
+
   loadThemePreference() {
     // Try to load from localStorage first
     const savedTheme = localStorage.getItem('themePreference') as 'system' | 'light' | 'dark' | null;
@@ -443,13 +469,13 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       this.applyTheme('system');
     }
   }
-  
+
   applyTheme(theme: 'system' | 'light' | 'dark') {
     const htmlElement = document.documentElement;
-    
+
     // Remove existing theme classes
     htmlElement.classList.remove('light-theme', 'dark-theme');
-    
+
     if (theme === 'system') {
       // Use system preference
       const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -463,15 +489,15 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
     } else {
       htmlElement.classList.add('light-theme');
     }
-    
+
     // Save to localStorage
     localStorage.setItem('themePreference', theme);
   }
-  
+
   loadConnectedAccounts() {
     // Reset initialization flag when loading accounts
     this.googleButtonInitialized = false;
-    
+
     // Load connected accounts info from API
     this.googleAuthService.getConnectedAccounts().subscribe({
       next: (accounts: any) => {
@@ -479,7 +505,8 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
         this.emailVerified = accounts.emailConfirmed || false;
         this.googleConnected = accounts.hasGoogle || false;
         this.googleEmail = accounts.googleEmail || null;
-        
+        this.hasPassword = accounts.hasPassword || false;
+
         // Initialize Google button after accounts are loaded if not connected
         if (!this.googleConnected && this.isSettingsPage) {
           // Reset attempts counter
@@ -497,7 +524,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
           this.googleConnected = !!this.member.googleId;
           this.googleEmail = this.member.googleEmail || null;
         }
-        
+
         // Still try to initialize button if not connected
         if (!this.googleConnected && this.isSettingsPage) {
           // Reset attempts counter
@@ -509,7 +536,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       }
     });
   }
-  
+
   sendVerificationEmail() {
     this.emailService.sendVerificationEmail().subscribe({
       next: () => {
@@ -520,15 +547,15 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       }
     });
   }
-  
+
   updateDiscoveryPreference() {
     if (!this.member) return;
-    
+
     const updateData = {
       ...this.member,
       discoveryPreference: this.discoveryPreference
     };
-    
+
     this.membersService.updateMember(updateData).subscribe({
       next: () => {
         this.toastr.success('Discovery preference updated');
@@ -543,15 +570,15 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       }
     });
   }
-  
+
   updateEnableDiscovery() {
     if (!this.member) return;
-    
+
     const updateData = {
       ...this.member,
       enableDiscovery: this.enableDiscoverySettings
     };
-    
+
     this.membersService.updateMember(updateData).subscribe({
       next: () => {
         this.toastr.success('Discovery settings updated');
@@ -566,30 +593,235 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       }
     });
   }
-  
+
   linkGoogleAccount() {
     if (typeof window === 'undefined' || !(window as any).google) {
       this.toastr.warning('Google Sign-In is loading. Please wait a moment and try again.');
       return;
     }
 
-    // Trigger Google Sign-In prompt
-    try {
-      (window as any).google.accounts.id.prompt((notification: any) => {
-        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-          // User dismissed the prompt, try rendering button instead
-          this.toastr.info('Please use the Google Sign-In button below');
+    // Get the client ID and show the modal immediately
+    this.googleAuthService.getGoogleClientId().subscribe({
+      next: (response: any) => {
+        const clientId = response.clientId;
+        if (!clientId) {
+          this.toastr.error('Google Sign-In is not configured');
+          return;
+        }
+
+        // Initialize Google Sign-In with our callback
+        try {
+          (window as any).google.accounts.id.initialize({
+            client_id: clientId,
+            callback: (response: any) => this.handleGoogleSignIn(response),
+            auto_select: false,
+            cancel_on_tap_outside: false
+          });
+
+          // Show the modal immediately instead of waiting for One Tap
+          this.showGoogleButtonFallback();
+        } catch (error) {
+          console.error('Google Sign-In error:', error);
+          this.toastr.error('Failed to initialize Google Sign-In');
+        }
+      },
+      error: (error) => {
+        console.error('Failed to get Google Client ID:', error);
+        this.toastr.error('Failed to connect to Google');
+      }
+    });
+  }
+
+  private showGoogleButtonFallback() {
+    // Create a temporary container for Google button
+    const existingContainer = document.getElementById('temp-google-signin');
+    if (existingContainer) {
+      existingContainer.remove();
+    }
+
+    const container = document.createElement('div');
+    container.id = 'temp-google-signin';
+    container.style.cssText = 'position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 10000; background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); text-align: center; min-width: 320px;';
+    container.innerHTML = `
+      <h4 style="margin-bottom: 1rem; color: #333; font-size: 1.25rem;">Link Google Account</h4>
+      <p style="color: #666; margin-bottom: 1.5rem; font-size: 0.9rem;">Click the button below to link your Google account</p>
+      <div id="google-link-popup-btn" style="display: flex; justify-content: center; margin-bottom: 1rem;"></div>
+      <button onclick="this.parentElement.remove()" style="padding: 0.5rem 1.5rem; border: 1px solid #ddd; border-radius: 20px; background: white; cursor: pointer; color: #666; font-size: 0.9rem; transition: all 0.2s;">Cancel</button>
+    `;
+    document.body.appendChild(container);
+
+    // Add overlay backdrop
+    const overlay = document.createElement('div');
+    overlay.id = 'temp-google-overlay';
+    overlay.style.cssText = 'position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 9999;';
+    overlay.onclick = () => {
+      container.remove();
+      overlay.remove();
+    };
+    document.body.insertBefore(overlay, container);
+
+    // Render Google button in the popup
+    setTimeout(() => {
+      try {
+        (window as any).google.accounts.id.renderButton(
+          document.getElementById('google-link-popup-btn'),
+          { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', width: 280 }
+        );
+      } catch (e) {
+        console.error('Error rendering Google button:', e);
+        container.remove();
+        overlay.remove();
+        this.toastr.error('Unable to show Google Sign-In');
+      }
+    }, 100);
+  }
+
+  unlinkGoogleAccount() {
+    if (!this.hasPassword) {
+      // User needs to set a password first
+      this.openSetPasswordModal();
+      return;
+    }
+
+    if (!confirm('Are you sure you want to unlink your Google account? You will still be able to login with your email and password.')) {
+      return;
+    }
+
+    this.googleAuthService.unlinkGoogleAccount().subscribe({
+      next: () => {
+        this.toastr.success('Google account unlinked successfully');
+        this.googleConnected = false;
+        this.googleEmail = null;
+        this.googleButtonInitialized = false;
+        this.loadConnectedAccounts();
+      },
+      error: (error) => {
+        const errorMessage = error.error?.message || 'Failed to unlink Google account';
+        if (error.error?.code === 'NO_PASSWORD') {
+          this.openSetPasswordModal();
+        } else {
+          this.toastr.error(errorMessage);
+        }
+      }
+    });
+  }
+
+  openSetPasswordModal() {
+    this.setPasswordNewPassword = '';
+    this.setPasswordConfirm = '';
+    this.showSetPasswordModal = true;
+  }
+
+  closeSetPasswordModal() {
+    this.showSetPasswordModal = false;
+    this.setPasswordNewPassword = '';
+    this.setPasswordConfirm = '';
+  }
+
+  submitSetPassword() {
+    if (!this.setPasswordNewPassword || !this.setPasswordConfirm) {
+      this.toastr.error('Please fill in all fields');
+      return;
+    }
+
+    if (this.setPasswordNewPassword !== this.setPasswordConfirm) {
+      this.toastr.error('Passwords do not match');
+      return;
+    }
+
+    if (this.setPasswordNewPassword.length < 8) {
+      this.toastr.error('Password must be at least 8 characters');
+      return;
+    }
+
+    this.googleAuthService.setPassword(this.setPasswordNewPassword, this.setPasswordConfirm).subscribe({
+      next: () => {
+        this.toastr.success('Password set successfully! You can now unlink Google if desired.');
+        this.hasPassword = true;
+        this.closeSetPasswordModal();
+      },
+      error: (error) => {
+        const errorMessage = error.error?.message || 'Failed to set password';
+        this.toastr.error(errorMessage);
+      }
+    });
+  }
+
+  openSetEmailModal() {
+    this.setEmailValue = '';
+    this.showSetEmailModal = true;
+  }
+
+  closeSetEmailModal() {
+    this.showSetEmailModal = false;
+    this.setEmailValue = '';
+  }
+
+  submitSetEmail() {
+    if (!this.setEmailValue) {
+      this.toastr.error('Please enter an email address');
+      return;
+    }
+
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(this.setEmailValue)) {
+      this.toastr.error('Please enter a valid email address');
+      return;
+    }
+
+    // Update email via member update
+    if (this.member) {
+      const updateData = {
+        ...this.member,
+        email: this.setEmailValue
+      };
+
+      this.membersService.updateMember(updateData).subscribe({
+        next: () => {
+          this.toastr.success('Email updated! Please check your inbox for a verification email.');
+          this.userEmail = this.setEmailValue;
+          this.emailVerified = false;
+          this.closeSetEmailModal();
+          // Auto-send verification email
+          this.sendVerificationEmail();
+        },
+        error: (error) => {
+          // Parse error message - handle various error formats
+          let errorMessage = 'Failed to update email. Please try again.';
+
+          if (error.error) {
+            // Check if error contains duplicate/already taken indication
+            const errorText = typeof error.error === 'string'
+              ? error.error.toLowerCase()
+              : JSON.stringify(error.error).toLowerCase();
+
+            if (errorText.includes('duplicate') ||
+              errorText.includes('already') ||
+              errorText.includes('taken') ||
+              errorText.includes('exists') ||
+              errorText.includes('in use')) {
+              errorMessage = 'This email address is already registered. Please try a different email.';
+            } else if (error.error.message) {
+              errorMessage = error.error.message;
+            } else if (typeof error.error === 'string' && error.error.length < 200) {
+              errorMessage = error.error;
+            }
+          } else if (error.status === 400) {
+            errorMessage = 'This email address is already registered. Please try a different email.';
+          } else if (error.status === 409) {
+            errorMessage = 'This email address is already in use. Please try a different email.';
+          }
+
+          this.toastr.error(errorMessage);
         }
       });
-    } catch (error) {
-      this.toastr.error('Failed to initialize Google Sign-In');
-      console.error('Google Sign-In error:', error);
     }
   }
 
   setActiveTabFromRoute(url?: string) {
     const routeUrl = url || this.currentRoute;
-    
+
     // Check for chat interface: /members/:username (with or without tab=Messages query param)
     const membersMatch = routeUrl.match(/^\/members\/([^\/\?]+)/);
     if (membersMatch) {
@@ -602,7 +834,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       this.activeTab = 'messages';
       return;
     }
-    
+
     // Check for other routes
     if (routeUrl.includes('/lists')) {
       this.activeTab = 'matches';
@@ -619,7 +851,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
 
   loadLikesCount() {
     if (!this.currentUser) return;
-    
+
     this.membersService.getLikes('likedBy', 1, 1).subscribe({
       next: response => {
         if (response.pagination) {
@@ -638,16 +870,16 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       event.preventDefault();
       event.stopPropagation();
     }
-    
+
     // Set filtering flag and save scroll position
     this.isFiltering = true;
     const sidebarElement = document.querySelector('.sidebar-column') as HTMLElement;
     this.savedScrollPosition = sidebarElement ? sidebarElement.scrollTop : 0;
-    
+
     this.selectedGoal = this.selectedGoal === goal ? null : goal;
     // Navigate to discover page with goal filter
     this.updateMembersQueryParams();
-    
+
     // Restore scroll position aggressively
     this.restoreScrollPosition();
   }
@@ -661,12 +893,12 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
     if (this.selectedGoal) {
       return;
     }
-    
+
     // Set filtering flag and save scroll position
     this.isFiltering = true;
     const sidebarElement = document.querySelector('.sidebar-column') as HTMLElement;
     this.savedScrollPosition = sidebarElement ? sidebarElement.scrollTop : 0;
-    
+
     const index = this.selectedInterests.indexOf(interest);
     if (index > -1) {
       this.selectedInterests.splice(index, 1);
@@ -674,7 +906,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       this.selectedInterests.push(interest);
     }
     this.updateMembersQueryParams();
-    
+
     // Restore scroll position aggressively
     this.restoreScrollPosition();
   }
@@ -695,16 +927,16 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
 
     // Immediate restore
     setTimeout(restore, 0);
-    
+
     // Restore after navigation
     setTimeout(restore, 50);
-    
+
     // Restore after all async operations
     setTimeout(() => {
       restore();
       this.isFiltering = false;
     }, 300);
-    
+
     // Final safety restore
     setTimeout(() => {
       if (sidebarElement) {
@@ -727,21 +959,21 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       // Only include interests if no goal is selected
       queryParams.interests = this.selectedInterests.join(',');
     }
-    
+
     // Check if we're already on the members route
     const isOnMembersRoute = this.router.url.startsWith('/members');
-    
+
     // If already on members route, use replaceUrl to avoid adding to history
     // This helps prevent scroll reset
     if (isOnMembersRoute) {
       // Use navigateByUrl with replaceUrl to update query params without full navigation
       const url = this.router.createUrlTree(['/members'], { queryParams });
-      this.router.navigateByUrl(url, { 
+      this.router.navigateByUrl(url, {
         replaceUrl: true
       });
     } else {
       // Navigate with query params
-      this.router.navigate(['/members'], { 
+      this.router.navigate(['/members'], {
         queryParams,
         queryParamsHandling: 'merge'
       });
@@ -768,7 +1000,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       // Toggle goal section if already on members page
       const wasShowing = this.showGoalSection;
       this.showGoalSection = !this.showGoalSection;
-      
+
       // If closing the filter section, scroll sidebar to top to show matches/messages
       if (wasShowing && !this.showGoalSection) {
         setTimeout(() => {
@@ -788,9 +1020,9 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
   setActiveTab(tab: 'matches' | 'messages') {
     this.activeTab = tab;
     // Navigate to respective page
-    if(tab === 'matches') {
+    if (tab === 'matches') {
       this.router.navigateByUrl('/lists');
-    } else if(tab === 'messages') {
+    } else if (tab === 'messages') {
       this.router.navigateByUrl('/messages');
     }
     // Load content after navigation
@@ -799,7 +1031,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
 
   loadRecentContent() {
     if (!this.currentUser) return;
-    
+
     if (this.activeTab === 'matches') {
       this.loadRecentMatches();
     } else if (this.activeTab === 'messages') {
@@ -809,7 +1041,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
 
   loadRecentMatches() {
     if (!this.currentUser) return;
-    
+
     // Load mutual matches for recent matches
     this.membersService.getMutualLikes(1, 5).subscribe({
       next: response => {
@@ -835,7 +1067,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
 
   loadRecentMessages() {
     if (!this.currentUser) return;
-    
+
     this.messageService.getMessages(1, 5, 'Inbox').subscribe({
       next: response => {
         if (response.result) {
@@ -860,8 +1092,8 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
   navigateToMessage(message: Message) {
     if (!message) return;
 
-    const username = message.senderUsername === this.currentUser?.username 
-      ? message.recipientUsername 
+    const username = message.senderUsername === this.currentUser?.username
+      ? message.recipientUsername
       : message.senderUsername;
 
     if (!username || username.trim() === '') {
@@ -870,7 +1102,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       return;
     }
 
-    this.router.navigate(['/members', username], { 
+    this.router.navigate(['/members', username], {
       queryParams: { tab: 'Messages' },
       queryParamsHandling: 'merge'
     }).catch(err => {
@@ -965,7 +1197,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
 
   loadConversations() {
     if (!this.currentUser) return;
-    
+
     this.loadingConversations = true;
     this.messageService.getConversations().subscribe({
       next: (conversations) => {

@@ -21,40 +21,44 @@ import { SuspensionNoticeComponent } from './suspension-notice/suspension-notice
 import { ForgotPasswordComponent } from './forgot-password/forgot-password.component';
 import { ResetPasswordComponent } from './reset-password/reset-password.component';
 import { VerifyEmailComponent } from './verify-email/verify-email.component';
+import { VerifyEmailPendingComponent } from './verify-email-pending/verify-email-pending.component';
 
 export const routes: Routes = [
-    {path: 'login', component: LoginComponent},
-    {path: 'forgot-password', component: ForgotPasswordComponent},
+    { path: 'login', component: LoginComponent },
+    { path: 'forgot-password', component: ForgotPasswordComponent },
     // Reset password route - must be before catch-all to handle query params
-    {path: 'reset-password', component: ResetPasswordComponent},
-    {path: 'verify-email', component: VerifyEmailComponent},
-    {path: 'suspended', component: SuspensionNoticeComponent},
-    {path: 'admin',
+    { path: 'reset-password', component: ResetPasswordComponent },
+    { path: 'verify-email', component: VerifyEmailComponent },
+    { path: 'verify-email-pending', component: VerifyEmailPendingComponent },
+    { path: 'suspended', component: SuspensionNoticeComponent },
+    {
+        path: 'admin',
         runGuardsAndResolvers: 'always',
         canActivate: [authGuard, adminGuard],
         component: AdminLayoutComponent,
         children: [
-            {path: '', component: AdminPanelComponent, pathMatch: 'full'},
-            {path: 'users', component: UserManagementPageComponent, canActivate: [adminGuard]},
-            {path: 'photos', component: PhotoManagementPageComponent, canActivate: [adminGuard]},
-            {path: 'reports', component: ReportsPageComponent, canActivate: [adminGuard]}
+            { path: '', component: AdminPanelComponent, pathMatch: 'full' },
+            { path: 'users', component: UserManagementPageComponent, canActivate: [adminGuard] },
+            { path: 'photos', component: PhotoManagementPageComponent, canActivate: [adminGuard] },
+            { path: 'reports', component: ReportsPageComponent, canActivate: [adminGuard] }
         ]
     },
-    {path: '', 
+    {
+        path: '',
         runGuardsAndResolvers: 'always',
         canActivate: [authGuard],
         component: MainLayoutComponent,
         children: [
-            {path: '', redirectTo: 'members', pathMatch: 'full'},
-            {path: 'members', component: MemberListComponent},
-            {path: 'members/:username', component: MemberDetailComponent, resolve: {member: memberDetailedResolver}},
-            {path: 'member/edit', component: MemberEditComponent, canDeactivate: [preventUnsavedChangesGuard]},
-            {path: 'lists', component: ListsComponent},
-            {path: 'messages', component: MessagesComponent}
+            { path: '', redirectTo: 'members', pathMatch: 'full' },
+            { path: 'members', component: MemberListComponent },
+            { path: 'members/:username', component: MemberDetailComponent, resolve: { member: memberDetailedResolver } },
+            { path: 'member/edit', component: MemberEditComponent, canDeactivate: [preventUnsavedChangesGuard] },
+            { path: 'lists', component: ListsComponent },
+            { path: 'messages', component: MessagesComponent }
         ]
     },
-    {path: 'not-found', component: NotFoundComponent},
-    {path: 'server-error', component: ServerErrorComponent},
+    { path: 'not-found', component: NotFoundComponent },
+    { path: 'server-error', component: ServerErrorComponent },
     // Catch-all route - must be last, but exclude reset-password with query params
-    {path: '**', redirectTo: 'login', pathMatch: 'full'}
+    { path: '**', redirectTo: 'login', pathMatch: 'full' }
 ];

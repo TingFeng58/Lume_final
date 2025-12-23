@@ -21,33 +21,46 @@ export class MessageService {
   private messageThreadSource = new BehaviorSubject<Message[]>([]);
   messsageThread$ = this.messageThreadSource.asObservable();
   private http: HttpClient = inject(HttpClient);
-  
+
   constructor() { }
 
-  createHubConnection(user: User, otherUsername: string)
-  {
-    // Stop existing connection if any
-    if (this.hubConnection) {
-      this.stopHubConnection();
+  // Connection lock to prevent race conditions
+  private isConnecting = false;
+
+  async createHubConnection(user: User, otherUsername: string) {
+    // Prevent multiple simultaneous connection attempts
+    if (this.isConnecting) {
+      console.log('Connection already in progress, skipping...');
+      return;
     }
 
-    // Create custom retry policy with exponential backoff
-    const retryPolicy: IRetryPolicy = {
-      nextRetryDelayInMilliseconds: (retryContext: RetryContext) => {
-        // Exponential backoff: 0s, 2s, 10s, 30s
-        if (retryContext.previousRetryCount === 0) return 0;
-        if (retryContext.previousRetryCount === 1) return 2000;
-        if (retryContext.previousRetryCount === 2) return 10000;
-        return 30000;
-      }
-    };
+    this.isConnecting = true;
 
-    this.hubConnection = new HubConnectionBuilder()
-      .withUrl(this.hubUrl + 'message?user=' + otherUsername, {
-        accessTokenFactory: () => user.token
-      })
-      .withAutomaticReconnect(retryPolicy)
-      .build();
+    try {
+      // Stop existing connection if any and wait for it to fully close
+      if (this.hubConnection) {
+        await this.stopHubConnection();
+        // Brief delay to ensure connection is fully closed
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+
+      // Create custom retry policy with exponential backoff
+      const retryPolicy: IRetryPolicy = {
+        nextRetryDelayInMilliseconds: (retryContext: RetryContext) => {
+          // Exponential backoff: 0s, 2s, 10s, 30s
+          if (retryContext.previousRetryCount === 0) return 0;
+          if (retryContext.previousRetryCount === 1) return 2000;
+          if (retryContext.previousRetryCount === 2) return 10000;
+          return 30000;
+        }
+      };
+
+      this.hubConnection = new HubConnectionBuilder()
+        .withUrl(this.hubUrl + 'message?user=' + otherUsername, {
+          accessTokenFactory: () => user.token
+        })
+        .withAutomaticReconnect(retryPolicy)
+        .build();
 
       // Set up event handlers before starting connection
       this.hubConnection.on('ReceiveMessageThread', messages => {
@@ -55,11 +68,11 @@ export class MessageService {
       });
 
       this.hubConnection.on('UpdatedGroup', (group: Group) => {
-        if(group.connections.some(x => x.username === otherUsername)){
+        if (group.connections.some(x => x.username === otherUsername)) {
           this.messsageThread$.pipe(take(1)).subscribe({
             next: messages => {
               messages.forEach(message => {
-                if(!message.dateRead){
+                if (!message.dateRead) {
                   message.dateRead = new Date(Date.now());
                 }
               })
@@ -69,7 +82,7 @@ export class MessageService {
         }
       })
 
-      this.hubConnection.on('NewMessage', message =>{
+      this.hubConnection.on('NewMessage', message => {
         this.messsageThread$.pipe(take(1)).subscribe({
           next: messages => {
             this.messageThreadSource.next([...messages, message])
@@ -94,23 +107,28 @@ export class MessageService {
       });
 
       // Start connection
-      this.hubConnection.start()
-        .then(() => {
-          console.log('SignalR connection established');
-        })
-        .catch(error => {
-          console.error('Error starting SignalR connection:', error);
-          // Don't throw - let automatic reconnect handle it
-        });
-  }
-
-  stopHubConnection(){
-    if(this.hubConnection){
-      this.hubConnection?.stop();
+      await this.hubConnection.start();
+      console.log('SignalR connection established');
+    } catch (error) {
+      console.error('Error starting SignalR connection:', error);
+      // Don't throw - let automatic reconnect handle it
+    } finally {
+      this.isConnecting = false;
     }
   }
 
-  getMessages(pageNumber: number, pageSize: number, container: string){
+  async stopHubConnection(): Promise<void> {
+    if (this.hubConnection) {
+      try {
+        await this.hubConnection.stop();
+        this.hubConnection = undefined;
+      } catch (error) {
+        console.warn('Error stopping hub connection:', error);
+      }
+    }
+  }
+
+  getMessages(pageNumber: number, pageSize: number, container: string) {
     let params = getPaginationHeaders(pageNumber, pageSize);
 
     params = params.append("Container", container);
@@ -118,19 +136,19 @@ export class MessageService {
     return getPaginatedResult<Message[]>(this.baseUrl + 'messages', params, this.http);
   }
 
-  getMessageThread(username: string){
+  getMessageThread(username: string) {
     return this.http.get<Message[]>(this.baseUrl + 'messages/thread/' + username);
   }
 
-  async sendMessage(username: string, content: string, photoUrl?: string, publicId?: string): Promise<void>{
+  async sendMessage(username: string, content: string, photoUrl?: string, publicId?: string, replyToMessageId?: number): Promise<void> {
     if (!this.hubConnection) {
       console.error('Hub connection not established');
       throw new Error('Connection not established. Please refresh the page.');
     }
-    
+
     // Helper function to get current state without type narrowing issues
     const getState = () => this.hubConnection!.state;
-    
+
     // Check connection state and wait if connecting
     if (getState() === HubConnectionState.Connecting) {
       // Wait for connection to be established (max 5 seconds)
@@ -140,10 +158,10 @@ export class MessageService {
         attempts++;
       }
     }
-    
+
     // Check connection state and handle accordingly
     const currentState = getState();
-    
+
     if (currentState === HubConnectionState.Connected) {
       // Connection is ready, proceed to send
     } else if (currentState === HubConnectionState.Disconnected) {
@@ -152,7 +170,7 @@ export class MessageService {
         await this.hubConnection.start();
         // Wait a bit for connection to stabilize
         await new Promise(resolve => setTimeout(resolve, 300));
-        
+
         // Verify connection is now established
         if (getState() !== HubConnectionState.Connected) {
           throw new Error('Failed to establish connection. Please refresh the page.');
@@ -179,7 +197,7 @@ export class MessageService {
     } else {
       // For any other state (Disconnecting, Connecting, etc.), wait a bit and check again
       await new Promise(resolve => setTimeout(resolve, 500));
-      
+
       const newState = getState();
       if (newState === HubConnectionState.Disconnected) {
         try {
@@ -189,33 +207,34 @@ export class MessageService {
           throw new Error(error?.message || 'Connection not ready. Please refresh the page.');
         }
       }
-      
+
       if (getState() !== HubConnectionState.Connected) {
         throw new Error('Connection not ready. Please refresh the page.');
       }
     }
-    
+
     try {
       // Add timeout to prevent hanging
       const sendPromise = this.hubConnection.invoke('SendMessage', {
-        recipientUsername: username, 
+        recipientUsername: username,
         content: content || '',
         photoUrl: photoUrl || '',
-        publicId: publicId || ''
+        publicId: publicId || '',
+        replyToMessageId: replyToMessageId || null
       });
-      const timeoutPromise = new Promise((_, reject) => 
+      const timeoutPromise = new Promise((_, reject) =>
         setTimeout(() => reject(new Error('Message send timeout. Please try again.')), 10000)
       );
-      
+
       await Promise.race([sendPromise, timeoutPromise]);
     } catch (error: any) {
       console.error('Error sending message:', error);
-      
+
       // Check if it's a timeout error
       if (error?.message?.includes('timeout')) {
         throw error;
       }
-      
+
       // Provide more specific error messages
       if (error?.message) {
         throw new Error(error.message);
@@ -227,11 +246,27 @@ export class MessageService {
     }
   }
 
-  deleteMessage(id: number){
+  deleteMessage(id: number) {
     return this.http.delete(this.baseUrl + 'messages/' + id)
   }
 
-  getConversations(){
+  editMessage(id: number, content: string) {
+    return this.http.put(this.baseUrl + 'messages/' + id, { content });
+  }
+
+  addReaction(messageId: number, emoji: string) {
+    return this.http.post(this.baseUrl + 'messages/' + messageId + '/reactions', { emoji });
+  }
+
+  removeReaction(messageId: number, emoji: string) {
+    return this.http.delete(this.baseUrl + 'messages/' + messageId + '/reactions/' + encodeURIComponent(emoji));
+  }
+
+  pinMessage(messageId: number) {
+    return this.http.put<{ isPinned: boolean }>(this.baseUrl + 'messages/' + messageId + '/pin', {});
+  }
+
+  getConversations() {
     return this.http.get<Conversation[]>(this.baseUrl + 'messages/conversations');
   }
 
@@ -239,5 +274,14 @@ export class MessageService {
     const formData = new FormData();
     formData.append('file', file);
     return this.http.post<{ url: string; publicId: string }>(this.baseUrl + 'messages/upload', formData);
+  }
+
+  getChatStatus(recipientUsername: string) {
+    return this.http.get<{
+      isMatched: boolean;
+      messagesSent: number;
+      messagesRemaining: number;
+      recipientKnownAs: string;
+    }>(this.baseUrl + 'messages/status/' + recipientUsername);
   }
 }

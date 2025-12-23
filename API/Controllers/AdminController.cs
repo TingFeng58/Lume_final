@@ -15,12 +15,14 @@ namespace API.Controllers
         private readonly UserManager<AppUser> _userManager;
         private readonly IUnitOfWork _uow;
         private readonly IPhotoService _photoService;
+        private readonly Data.DataContext _context;
 
-        public AdminController(UserManager<AppUser> userManager, IUnitOfWork uow, IPhotoService photoService)
+        public AdminController(UserManager<AppUser> userManager, IUnitOfWork uow, IPhotoService photoService, Data.DataContext context)
         {
             _userManager = userManager;
             _uow = uow;
             _photoService = photoService;
+            _context = context;
         }
 
         [Authorize(Policy = "RequireAdminRole")]
@@ -90,10 +92,24 @@ namespace API.Controllers
 
         [Authorize(Policy = "RequireAdminRole")]
         [HttpPost("reject-photo/{photoId}")]
-        public async Task<ActionResult> RejectPhoto(int photoId)
+        public async Task<ActionResult> RejectPhoto(int photoId, [FromBody] RejectPhotoDto rejectDto)
         {
             var photo = await _uow.PhotoRepository.GetPhotoById(photoId);
             if (photo == null) return BadRequest("Could not get photo from db");
+            
+            // Store rejection record before deleting
+            var rejection = new PhotoRejection
+            {
+                AppUserId = photo.AppUserId,
+                ThumbnailUrl = photo.Url, // Store URL before deletion
+                Reason = rejectDto?.Reason ?? "Photo rejected by admin",
+                RejectedBy = User.GetUsername(),
+                RejectedAt = DateTime.UtcNow,
+                IsRead = false
+            };
+            _context.PhotoRejections.Add(rejection);
+            
+            // Delete the photo from cloud storage
             if (photo.PublicId != null)
             {
                 var result = await _photoService.DeletePhotoAsync(photo.PublicId);
@@ -107,6 +123,45 @@ namespace API.Controllers
                 _uow.PhotoRepository.RemovePhoto(photo);
             }
             await _uow.Complete();
+            return Ok(new { message = "Photo rejected", reason = rejection.Reason });
+        }
+
+        /// <summary>
+        /// Get photo rejections for a user (for user notification)
+        /// </summary>
+        [HttpGet("photo-rejections/{username}")]
+        public async Task<ActionResult<IEnumerable<PhotoRejectionDto>>> GetUserPhotoRejections(string username)
+        {
+            var user = await _userManager.FindByNameAsync(username);
+            if (user == null) return NotFound();
+
+            var rejections = await _context.PhotoRejections
+                .Where(r => r.AppUserId == user.Id)
+                .OrderByDescending(r => r.RejectedAt)
+                .Select(r => new PhotoRejectionDto
+                {
+                    Id = r.Id,
+                    ThumbnailUrl = r.ThumbnailUrl,
+                    Reason = r.Reason,
+                    RejectedAt = r.RejectedAt,
+                    IsRead = r.IsRead
+                })
+                .ToListAsync();
+
+            return Ok(rejections);
+        }
+
+        /// <summary>
+        /// Mark rejection as read
+        /// </summary>
+        [HttpPut("photo-rejections/{rejectionId}/read")]
+        public async Task<ActionResult> MarkRejectionAsRead(int rejectionId)
+        {
+            var rejection = await _context.PhotoRejections.FindAsync(rejectionId);
+            if (rejection == null) return NotFound();
+            
+            rejection.IsRead = true;
+            await _context.SaveChangesAsync();
             return Ok();
         }
 

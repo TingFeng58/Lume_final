@@ -53,7 +53,28 @@ namespace API.Controllers
 
             user.UserName = registerDto.Username.ToLower();
             user.Email = registerDto.Email.ToLower();
-            user.EmailConfirmed = false; // Require email verification
+            
+            // Check if this is a Google sign-up (GoogleId provided)
+            var isGoogleSignUp = !string.IsNullOrEmpty(registerDto.GoogleId);
+            
+            if (isGoogleSignUp)
+            {
+                // Google sign-up - auto verify email and link Google account
+                user.EmailConfirmed = true;
+                user.GoogleId = registerDto.GoogleId;
+                user.GoogleEmail = registerDto.Email.ToLower();
+            }
+            else
+            {
+                // Regular sign-up - require email verification
+                user.EmailConfirmed = false;
+                
+                // Generate 6-digit verification code for mobile users
+                var random = new Random();
+                var verificationCode = random.Next(100000, 999999).ToString();
+                user.EmailVerificationCode = verificationCode;
+                user.EmailVerificationCodeExpiry = DateTime.UtcNow.AddHours(24);
+            }
             
             // Set KnownAs from username if not provided
             if (string.IsNullOrWhiteSpace(user.KnownAs))
@@ -69,25 +90,41 @@ namespace API.Controllers
 
             if(!roleResult.Succeeded) return BadRequest(roleResult.Errors);
 
-            // Send verification email
-            try
+            if (isGoogleSignUp)
             {
-                var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
-                var encodedToken = WebUtility.UrlEncode(token);
-                await _emailService.SendVerificationEmailAsync(user.Email, encodedToken, user.UserName);
+                // Google sign-up - return login token directly (no email verification needed)
+                return new UserDTO
+                {
+                    Username = user.UserName,
+                    Token = await _tokenService.CreateToken(user),
+                    PhotoUrl = null,
+                    KnownAs = user.KnownAs,
+                    Gender = user.Gender,
+                    Status = user.Status.ToString()
+                };
             }
-            catch
+            else
             {
-                // Continue even if email sending fails - user can request verification later
-            }
+                // Regular sign-up - send verification email
+                try
+                {
+                    var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+                    var encodedToken = WebUtility.UrlEncode(token);
+                    await _emailService.SendVerificationEmailAsync(user.Email, encodedToken, user.UserName, user.EmailVerificationCode);
+                }
+                catch
+                {
+                    // Continue even if email sending fails - user can request verification later
+                }
 
-            return new UserDTO
-            {
-                Username = user.UserName,
-                Token = await _tokenService.CreateToken(user),
-                KnownAs = user.KnownAs,
-                Gender = user.Gender
-            };
+                // Return response indicating email verification is required
+                return Ok(new {
+                    emailVerificationRequired = true,
+                    email = user.Email,
+                    username = user.UserName,
+                    message = "Registration successful! Please check your email for the verification code."
+                });
+            }
         }
 
         [HttpPost("login")]
@@ -119,6 +156,17 @@ namespace API.Controllers
             var result = await _userManager.CheckPasswordAsync(user, loginDto.Password);
 
             if(!result) return Unauthorized(new { message = "Invalid password." });
+
+            // Check if email is verified - require verification before allowing login
+            if (!user.EmailConfirmed)
+            {
+                return Ok(new {
+                    emailVerificationRequired = true,
+                    email = user.Email,
+                    username = user.UserName,
+                    message = "Please verify your email address to continue."
+                });
+            }
 
             // Check if user is banned - return BadRequest with structured response
             if (user.Status == UserStatus.Banned)
@@ -187,15 +235,57 @@ namespace API.Controllers
             if (string.IsNullOrEmpty(user.Email))
                 return BadRequest("No email address associated with this account");
 
+            // Generate 6-digit verification code for mobile users
+            var random = new Random();
+            var verificationCode = random.Next(100000, 999999).ToString();
+            
+            // Save code to user record with 24-hour expiry
+            user.EmailVerificationCode = verificationCode;
+            user.EmailVerificationCodeExpiry = DateTime.UtcNow.AddHours(24);
+            await _userManager.UpdateAsync(user);
+
             var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
             var encodedToken = WebUtility.UrlEncode(token);
 
-            var emailSent = await _emailService.SendVerificationEmailAsync(user.Email, encodedToken, user.UserName);
+            var emailSent = await _emailService.SendVerificationEmailAsync(user.Email, encodedToken, user.UserName, verificationCode);
 
             if (emailSent)
                 return Ok(new { message = "Verification email sent successfully" });
             else
                 return BadRequest("Failed to send verification email. Please check email configuration.");
+        }
+
+        [HttpPost("resend-verification-email")]
+        public async Task<ActionResult> ResendVerificationEmail([FromBody] ResendVerificationDto resendDto)
+        {
+            if (string.IsNullOrEmpty(resendDto.Email))
+                return BadRequest(new { message = "Email is required" });
+
+            var user = await _userManager.FindByEmailAsync(resendDto.Email.ToLower());
+            if (user == null)
+                return NotFound(new { message = "No account found with this email" });
+
+            if (user.EmailConfirmed)
+                return Ok(new { message = "Email is already verified", alreadyVerified = true });
+
+            // Generate new 6-digit verification code
+            var random = new Random();
+            var verificationCode = random.Next(100000, 999999).ToString();
+            
+            // Update user with new code
+            user.EmailVerificationCode = verificationCode;
+            user.EmailVerificationCodeExpiry = DateTime.UtcNow.AddHours(24);
+            await _userManager.UpdateAsync(user);
+
+            var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+            var encodedToken = WebUtility.UrlEncode(token);
+
+            var emailSent = await _emailService.SendVerificationEmailAsync(user.Email, encodedToken, user.UserName, verificationCode);
+
+            if (emailSent)
+                return Ok(new { message = "Verification email sent! Please check your inbox." });
+            else
+                return BadRequest(new { message = "Failed to send verification email. Please try again later." });
         }
 
         [HttpPost("verify-email")]
@@ -220,78 +310,132 @@ namespace API.Controllers
                 return BadRequest("Invalid or expired verification token");
         }
 
+        [HttpPost("verify-email-code")]
+        public async Task<ActionResult> VerifyEmailWithCode([FromBody] VerifyEmailCodeDto verifyDto)
+        {
+            if (string.IsNullOrEmpty(verifyDto.Email) || string.IsNullOrEmpty(verifyDto.Code))
+                return BadRequest(new { message = "Email and verification code are required" });
+
+            var user = await _userManager.FindByEmailAsync(verifyDto.Email.ToLower());
+            if (user == null)
+                return NotFound(new { message = "User not found" });
+
+            if (user.EmailConfirmed)
+                return Ok(new { message = "Email is already verified", alreadyVerified = true });
+
+            // Check if code matches and hasn't expired
+            if (string.IsNullOrEmpty(user.EmailVerificationCode))
+                return BadRequest(new { message = "No verification code found. Please request a new one." });
+
+            if (user.EmailVerificationCodeExpiry.HasValue && user.EmailVerificationCodeExpiry.Value < DateTime.UtcNow)
+                return BadRequest(new { message = "Verification code has expired. Please request a new one." });
+
+            if (user.EmailVerificationCode != verifyDto.Code.Trim())
+                return BadRequest(new { message = "Invalid verification code. Please check and try again." });
+
+            // Code is valid - mark email as confirmed
+            user.EmailConfirmed = true;
+            user.EmailVerificationCode = null;
+            user.EmailVerificationCodeExpiry = null;
+            
+            var updateResult = await _userManager.UpdateAsync(user);
+            
+            if (updateResult.Succeeded)
+                return Ok(new { message = "Email verified successfully!", verified = true });
+            else
+                return BadRequest(new { message = "Failed to verify email. Please try again." });
+        }
+
         [HttpPost("google-login")]
         public async Task<ActionResult<UserDTO>> GoogleLogin([FromBody] GoogleLoginDto googleLoginDto)
         {
             if (string.IsNullOrEmpty(googleLoginDto.GoogleId) || string.IsNullOrEmpty(googleLoginDto.Email))
                 return BadRequest("Google ID and email are required");
 
-            var user = await _userManager.Users.FirstOrDefaultAsync(u => u.GoogleId == googleLoginDto.GoogleId || u.Email == googleLoginDto.Email);
-
-            if (user == null)
+            // First, check for existing user by GoogleId (priority)
+            var userByGoogleId = await _userManager.Users
+                .Include(u => u.Photos)
+                .FirstOrDefaultAsync(u => u.GoogleId == googleLoginDto.GoogleId);
+            
+            if (userByGoogleId != null)
             {
-                // Create new user with Google account
-                user = new AppUser
-                {
-                    UserName = googleLoginDto.Email.Split('@')[0].ToLower(),
-                    Email = googleLoginDto.Email,
-                    EmailConfirmed = true,
-                    GoogleId = googleLoginDto.GoogleId,
-                    GoogleEmail = googleLoginDto.Email,
-                    KnownAs = googleLoginDto.Name ?? googleLoginDto.Email.Split('@')[0],
-                    Gender = googleLoginDto.Gender ?? "other"
-                };
-
-                var result = await _userManager.CreateAsync(user);
-                if (!result.Succeeded)
-                    return BadRequest(result.Errors);
-
-                var roleResult = await _userManager.AddToRoleAsync(user, "Member");
-                if (!roleResult.Succeeded)
-                    return BadRequest(roleResult.Errors);
+                // User found by GoogleId - process login
+                return await ProcessGoogleLoginAsync(userByGoogleId);
             }
-            else
+            
+            // Check for existing user by email
+            var userByEmail = await _userManager.Users
+                .Include(u => u.Photos)
+                .FirstOrDefaultAsync(u => u.Email == googleLoginDto.Email.ToLower());
+            
+            if (userByEmail != null)
             {
-                // Check if user is banned
-                if (user.Status == UserStatus.Banned)
+                // Email exists - check if it's verified
+                if (!userByEmail.EmailConfirmed)
                 {
-                    return Unauthorized("Your account has been banned. Please contact support for more information.");
-                }
-
-                // Check if user is suspended
-                if (user.Status == UserStatus.Suspended)
-                {
-                    // Check if suspension has expired
-                    if (user.SuspendedUntil.HasValue && user.SuspendedUntil.Value <= DateTime.UtcNow)
-                    {
-                        // Auto-reactivate
-                        user.Status = UserStatus.Active;
-                        user.SuspendedUntil = null;
-                        user.SuspensionReason = null;
-                    }
-                    else
-                    {
-                        var suspensionMessage = "Your account has been suspended.";
-                        if (user.SuspendedUntil.HasValue)
-                        {
-                            suspensionMessage += $" Suspension will be lifted on {user.SuspendedUntil.Value:yyyy-MM-dd HH:mm} UTC.";
-                        }
-                        if (!string.IsNullOrEmpty(user.SuspensionReason))
-                        {
-                            suspensionMessage += $" Reason: {user.SuspensionReason}";
-                        }
-                        return Unauthorized(suspensionMessage);
-                    }
-                }
-
-                // Update existing user with Google info if not already set
-                if (string.IsNullOrEmpty(user.GoogleId))
-                {
-                    user.GoogleId = googleLoginDto.GoogleId;
-                    user.GoogleEmail = googleLoginDto.Email;
+                    // SECURITY: Prevent potential account takeover of unverified accounts
+                    return BadRequest(new { 
+                        message = "An account with this email exists but is not verified. Please verify your email first or use password login.",
+                        code = "EMAIL_UNVERIFIED_CONFLICT"
+                    });
                 }
                 
-                await _userManager.UpdateAsync(user);
+                // Email is verified - safe to link Google account and login
+                userByEmail.GoogleId = googleLoginDto.GoogleId;
+                userByEmail.GoogleEmail = googleLoginDto.Email;
+                await _userManager.UpdateAsync(userByEmail);
+                
+                return await ProcessGoogleLoginAsync(userByEmail);
+            }
+            
+            // No existing user - redirect to registration with Google data pre-filled
+            return Ok(new { 
+                needsRegistration = true,
+                email = googleLoginDto.Email.ToLower(),
+                googleId = googleLoginDto.GoogleId,
+                name = googleLoginDto.Name,
+                message = "Please complete your registration"
+            });
+        }
+
+        private async Task<ActionResult<UserDTO>> ProcessGoogleLoginAsync(AppUser user)
+        {
+            // Check if user is banned
+            if (user.Status == UserStatus.Banned)
+            {
+                return BadRequest(new { 
+                    message = "Your account has been banned. Please contact support for more information.",
+                    status = "banned" 
+                });
+            }
+
+            // Check if user is suspended
+            if (user.Status == UserStatus.Suspended)
+            {
+                // Check if suspension has expired
+                if (user.SuspendedUntil.HasValue && user.SuspendedUntil.Value <= DateTime.UtcNow)
+                {
+                    // Auto-reactivate
+                    user.Status = UserStatus.Active;
+                    user.SuspendedUntil = null;
+                    user.SuspensionReason = null;
+                    await _userManager.UpdateAsync(user);
+                }
+                else
+                {
+                    // Allow login but include suspension info in response
+                    return Ok(new UserDTO
+                    {
+                        Username = user.UserName,
+                        Token = await _tokenService.CreateToken(user),
+                        PhotoUrl = user.Photos.FirstOrDefault(x => x.IsMain)?.Url,
+                        KnownAs = user.KnownAs,
+                        Gender = user.Gender,
+                        Status = user.Status.ToString(),
+                        SuspendedUntil = user.SuspendedUntil,
+                        SuspensionReason = user.SuspensionReason
+                    });
+                }
             }
 
             return new UserDTO
@@ -300,7 +444,8 @@ namespace API.Controllers
                 Token = await _tokenService.CreateToken(user),
                 PhotoUrl = user.Photos.FirstOrDefault(x => x.IsMain)?.Url,
                 KnownAs = user.KnownAs,
-                Gender = user.Gender
+                Gender = user.Gender,
+                Status = user.Status.ToString()
             };
         }
 
@@ -322,6 +467,18 @@ namespace API.Controllers
             if (string.IsNullOrEmpty(googleLoginDto.GoogleId) || string.IsNullOrEmpty(googleLoginDto.Email))
                 return BadRequest("Google ID and email are required");
 
+            // Check if Google email conflicts with another user's email
+            var conflictingUser = await _userManager.Users
+                .FirstOrDefaultAsync(u => u.Email == googleLoginDto.Email.ToLower() && u.Id != user.Id);
+            
+            if (conflictingUser != null)
+            {
+                return BadRequest(new { 
+                    message = "This Google account's email is already registered to another user.",
+                    code = "EMAIL_CONFLICT"
+                });
+            }
+
             // Check if Google account is already linked to another user
             var existingUser = await _userManager.Users.FirstOrDefaultAsync(u => u.GoogleId == googleLoginDto.GoogleId);
             if (existingUser != null && existingUser.Id != user.Id)
@@ -338,6 +495,39 @@ namespace API.Controllers
         }
 
         [Authorize]
+        [HttpPost("unlink-google")]
+        public async Task<ActionResult> UnlinkGoogleAccount()
+        {
+            var username = User.FindFirst(ClaimTypes.Name)?.Value;
+            if (string.IsNullOrEmpty(username))
+                return Unauthorized();
+
+            var user = await _userManager.FindByNameAsync(username);
+            if (user == null)
+                return NotFound("User not found");
+
+            if (string.IsNullOrEmpty(user.GoogleId))
+                return BadRequest("No Google account is linked");
+
+            // SECURITY: Ensure user has a password before unlinking OAuth
+            var hasPassword = await _userManager.HasPasswordAsync(user);
+            if (!hasPassword)
+                return BadRequest(new { 
+                    message = "Cannot unlink Google account. Please set a password first.",
+                    code = "NO_PASSWORD"
+                });
+
+            user.GoogleId = null;
+            user.GoogleEmail = null;
+
+            var result = await _userManager.UpdateAsync(user);
+            if (result.Succeeded)
+                return Ok(new { message = "Google account unlinked successfully" });
+            else
+                return BadRequest("Failed to unlink Google account");
+        }
+
+        [Authorize]
         [HttpGet("connected-accounts")]
         public async Task<ActionResult> GetConnectedAccounts()
         {
@@ -349,13 +539,16 @@ namespace API.Controllers
             if (user == null)
                 return NotFound("User not found");
 
+            var hasPassword = await _userManager.HasPasswordAsync(user);
+
             return Ok(new
             {
                 email = user.Email,
                 emailConfirmed = user.EmailConfirmed,
                 googleId = user.GoogleId,
                 googleEmail = user.GoogleEmail,
-                hasGoogle = !string.IsNullOrEmpty(user.GoogleId)
+                hasGoogle = !string.IsNullOrEmpty(user.GoogleId),
+                hasPassword = hasPassword
             });
         }
 
@@ -367,6 +560,47 @@ namespace API.Controllers
         }
 
         [Authorize]
+        [HttpPost("set-password")]
+        public async Task<ActionResult> SetPassword([FromBody] SetPasswordDto setPasswordDto)
+        {
+            var username = User.FindFirst(ClaimTypes.Name)?.Value;
+            if (string.IsNullOrEmpty(username))
+                return Unauthorized();
+
+            var user = await _userManager.FindByNameAsync(username);
+            if (user == null)
+                return NotFound("User not found");
+
+            // Check if user already has a password
+            var hasPassword = await _userManager.HasPasswordAsync(user);
+            if (hasPassword)
+                return BadRequest(new { 
+                    message = "You already have a password. Use 'Change Password' instead.",
+                    code = "ALREADY_HAS_PASSWORD"
+                });
+
+            // Validate password requirements
+            if (string.IsNullOrEmpty(setPasswordDto.NewPassword))
+                return BadRequest("Password is required");
+
+            if (setPasswordDto.NewPassword != setPasswordDto.ConfirmPassword)
+                return BadRequest(new { message = "Passwords do not match" });
+
+            // Add the password
+            var result = await _userManager.AddPasswordAsync(user, setPasswordDto.NewPassword);
+            if (result.Succeeded)
+            {
+                _logger.LogInformation("User {Username} set a password for their account", username);
+                return Ok(new { message = "Password set successfully. You can now login with email and password." });
+            }
+            else
+            {
+                var errorMessages = result.Errors.Select(e => e.Description).ToList();
+                var errorMessage = string.Join(" ", errorMessages);
+                return BadRequest(new { message = errorMessage });
+            }
+        }
+
         [HttpPost("request-unsuspend")]
         [Produces("application/json")]
         public async Task<ActionResult<object>> RequestUnsuspend([FromBody] CreateUnsuspendRequestDto requestDto)
@@ -537,18 +771,32 @@ namespace API.Controllers
 
             try
             {
-                // Delete messages where user is sender or recipient (mark as deleted)
-                var messagesSent = await _context.Messages.Where(m => m.SenderUsername == username).ToListAsync();
-                var messagesReceived = await _context.Messages.Where(m => m.RecipientUsername == username).ToListAsync();
+                // Delete message reactions first (child entities)
+                var messagesSent = await _context.Messages
+                    .Include(m => m.Reactions)
+                    .Where(m => m.SenderId == user.Id)
+                    .ToListAsync();
+                var messagesReceived = await _context.Messages
+                    .Include(m => m.Reactions)
+                    .Where(m => m.RecipientId == user.Id)
+                    .ToListAsync();
                 
-                foreach (var message in messagesSent)
+                // Collect all reactions from messages to be deleted
+                var allReactions = messagesSent.SelectMany(m => m.Reactions)
+                    .Concat(messagesReceived.SelectMany(m => m.Reactions))
+                    .ToList();
+                _context.MessageReactions.RemoveRange(allReactions);
+                
+                // Clear reply references to avoid FK issues
+                var messagesToDelete = messagesSent.Union(messagesReceived).ToList();
+                foreach (var msg in messagesToDelete)
                 {
-                    message.SenderDeleted = true;
+                    msg.ReplyToMessageId = null;
                 }
-                foreach (var message in messagesReceived)
-                {
-                    message.RecipientDeleted = true;
-                }
+                await _context.SaveChangesAsync();
+                
+                // Actually delete all messages where user is sender or recipient
+                _context.Messages.RemoveRange(messagesToDelete);
 
                 // Delete user blocks where user is blocker or blocked
                 var blocksAsBlocker = await _context.UserBlocks.Where(ub => ub.BlockerId == user.Id).ToListAsync();
@@ -574,6 +822,12 @@ namespace API.Controllers
 
                 // Delete photos (cascade should handle this, but we'll do it explicitly)
                 _context.Photos.RemoveRange(user.Photos);
+
+                // Delete likes where user is source or target
+                var likesGiven = await _context.Likes.Where(l => l.SourceUserId == user.Id).ToListAsync();
+                var likesReceived = await _context.Likes.Where(l => l.TargetUserId == user.Id).ToListAsync();
+                _context.Likes.RemoveRange(likesGiven);
+                _context.Likes.RemoveRange(likesReceived);
 
                 // Save all changes
                 await _context.SaveChangesAsync();

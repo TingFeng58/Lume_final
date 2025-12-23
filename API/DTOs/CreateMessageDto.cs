@@ -6,5 +6,6 @@ namespace API.DTOs
         public string Content { get; set; }
         public string PhotoUrl { get; set; }
         public string PublicId { get; set; }
+        public int? ReplyToMessageId { get; set; }
     }
 }

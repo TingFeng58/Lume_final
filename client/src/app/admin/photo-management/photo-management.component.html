@@ -1,7 +1,7 @@
 <div class="photo-management-container">
   <div class="admin-header">
     <h2>Photo Moderation</h2>
-    <p class="text-muted">Review and approve user photos. Photos with 85%+ face match are auto-approved.</p>
+    <p class="text-muted">Review and approve user photos. Photos with 55%+ face match are auto-approved.</p>
   </div>
 
   @if(loading) {
@@ -9,90 +9,116 @@
     <i class="fas fa-spinner fa-spin fa-2x"></i>
   </div>
   } @else {
-  <div class="photos-grid">
-    @for(photo of photos; track photo.id) {
-    <div class="photo-moderation-card">
-      <div class="photo-image">
-        <img [src]="photo.url" [alt]="photo.username || 'Photo'">
-        <div class="photo-overlay">
-          <!-- Verification Status Badge -->
-          @if(photo.verificationStatus === 'auto_approved') {
-          <div class="photo-status verified">
-            <i class="fas fa-robot"></i>
-            <span>Auto-Approved</span>
-          </div>
-          } @else if(photo.verificationStatus === 'auto_rejected') {
-          <div class="photo-status rejected">
-            <i class="fas fa-user-slash"></i>
-            <span>Face Mismatch</span>
-          </div>
-          } @else if(photo.verificationStatus === 'manual_review') {
-          <div class="photo-status pending">
-            <i class="fas fa-user-check"></i>
-            <span>Needs Review</span>
-          </div>
-          } @else {
-          <div class="photo-status pending">
-            <i class="fas fa-clock"></i>
-            <span>Pending</span>
-          </div>
-          }
-
-          <!-- Similarity Score Badge -->
-          @if(photo.faceSimilarityScore !== null && photo.faceSimilarityScore !== undefined) {
-          <div class="similarity-badge" [class.high]="photo.faceSimilarityScore >= 0.85"
-            [class.medium]="photo.faceSimilarityScore >= 0.5 && photo.faceSimilarityScore < 0.85"
-            [class.low]="photo.faceSimilarityScore < 0.5">
-            <i class="fas fa-face-smile"></i>
-            {{ (photo.faceSimilarityScore * 100).toFixed(0) }}% Match
-          </div>
-          } @else if(!photo.hasFaceDetected) {
-          <div class="similarity-badge no-face">
-            <i class="fas fa-question"></i>
-            No Face
-          </div>
-          }
-        </div>
-      </div>
-      <div class="photo-info">
-        <div class="user-info">
-          @if(photo.userPhotoUrl) {
-          <img [src]="photo.userPhotoUrl" alt="User" class="user-avatar-sm">
-          }
-          <div>
-            <h6>{{ photo.username || 'Unknown User' }}</h6>
-            <small class="text-muted">Uploaded {{ photo.uploadedAt | date:'short' || 'recently' }}</small>
-          </div>
-        </div>
-
-        <!-- Reference Face Comparison (if available) -->
-        @if(photo.referenceFaceUrl) {
-        <div class="reference-compare">
-          <small class="text-muted">Reference:</small>
-          <img [src]="photo.referenceFaceUrl" alt="Reference Face" class="reference-thumbnail">
-        </div>
-        }
-
-        <div class="photo-actions">
-          <button class="btn btn-success btn-sm" (click)="approvePhoto(photo.id)">
-            <i class="fas fa-check"></i> Approve
-          </button>
-          <button class="btn btn-danger btn-sm" (click)="rejectPhoto(photo.id)">
-            <i class="fas fa-times"></i> Reject
-          </button>
-          <button class="btn btn-info btn-sm" (click)="viewPhoto(photo)">
-            <i class="fas fa-eye"></i> View
-          </button>
-        </div>
-      </div>
+  <!-- User List View -->
+  <div class="admin-card">
+    <div class="card-header">
+      <h5><i class="fas fa-users me-2"></i>Users with Pending Photos</h5>
+      <span class="badge bg-info">{{ getUsersWithPhotos().length }} users</span>
     </div>
-    }
-    @if(photos.length === 0) {
-    <div class="text-center text-muted p-5 w-100">
-      <i class="fas fa-images fa-3x mb-3"></i>
-      <p>No photos pending approval</p>
+    <div class="card-body p-0">
+      @if(getUsersWithPhotos().length === 0) {
+        <div class="text-center text-muted p-5">
+          <i class="fas fa-images fa-3x mb-3"></i>
+          <p>No photos pending approval</p>
+        </div>
+      } @else {
+        <div class="user-list">
+          @for(user of getUsersWithPhotos(); track user.username) {
+            <div class="user-item" [class.expanded]="expandedUser === user.username">
+              <!-- User Row (Clickable) -->
+              <div class="user-row" (click)="toggleUser(user.username)">
+                <div class="user-info">
+                  <img [src]="user.photoUrl || '/assets/user.png'" alt="User" class="user-avatar">
+                  <div>
+                    <h6>{{ user.username }}</h6>
+                    <small class="text-muted">{{ user.photos.length }} pending photo(s)</small>
+                  </div>
+                </div>
+                <div class="expand-icon">
+                  <i class="fas" [class.fa-chevron-down]="expandedUser !== user.username" 
+                     [class.fa-chevron-up]="expandedUser === user.username"></i>
+                </div>
+              </div>
+              
+              <!-- Expanded Photos Section -->
+              @if(expandedUser === user.username) {
+                <div class="user-photos">
+                  @for(photo of user.photos; track photo.id) {
+                    <div class="photo-card">
+                      <div class="photo-image">
+                        <img [src]="photo.url" [alt]="photo.username || 'Photo'">
+                        <!-- Status badges -->
+                        @if(photo.faceSimilarityScore !== null && photo.faceSimilarityScore !== undefined) {
+                          <div class="similarity-badge" [class.high]="photo.faceSimilarityScore >= 0.55"
+                            [class.medium]="photo.faceSimilarityScore >= 0.3 && photo.faceSimilarityScore < 0.55"
+                            [class.low]="photo.faceSimilarityScore < 0.3">
+                            <i class="fas fa-face-smile"></i>
+                            {{ (photo.faceSimilarityScore * 100).toFixed(0) }}% Match
+                          </div>
+                        } @else if(!photo.hasFaceDetected) {
+                          <div class="similarity-badge no-face">
+                            <i class="fas fa-question"></i>
+                            No Face
+                          </div>
+                        }
+                      </div>
+                      <div class="photo-actions">
+                        <button class="btn btn-success btn-sm" (click)="approvePhoto(photo.id); $event.stopPropagation()">
+                          <i class="fas fa-check"></i> Approve
+                        </button>
+                        <button class="btn btn-danger btn-sm" (click)="openRejectModal(photo); $event.stopPropagation()">
+                          <i class="fas fa-times"></i> Reject
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
     </div>
-    }
   </div>
   }
 </div>
+
+<!-- Rejection Reason Modal -->
+@if(showRejectModal && selectedPhoto) {
+  <div class="modal-overlay" (click)="closeRejectModal()">
+    <div class="reject-modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h5>Reject Photo</h5>
+        <button class="btn-close" (click)="closeRejectModal()"></button>
+      </div>
+      <div class="modal-body">
+        <div class="photo-preview">
+          <img [src]="selectedPhoto.url" alt="Photo to reject">
+        </div>
+        <div class="form-group mt-3">
+          <label class="form-label">Rejection Reason</label>
+          <select class="form-select mb-2" [(ngModel)]="rejectReason" (change)="onReasonSelect()">
+            <option value="">Select a reason...</option>
+            <option value="Photo is blurry or low quality">Photo is blurry or low quality</option>
+            <option value="Cannot verify identity">Cannot verify identity</option>
+            <option value="Photo contains inappropriate content">Photo contains inappropriate content</option>
+            <option value="Face does not match verified photo">Face does not match verified photo</option>
+            <option value="Group photo - please upload individual photo">Group photo - please upload individual photo</option>
+            <option value="custom">Other (custom reason)</option>
+          </select>
+          @if(rejectReason === 'custom' || customReason) {
+            <textarea class="form-control" rows="3" [(ngModel)]="customReason" 
+              placeholder="Enter custom reason..."></textarea>
+          }
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeRejectModal()">Cancel</button>
+        <button class="btn btn-danger" (click)="confirmReject()" 
+          [disabled]="!rejectReason && !customReason">
+          <i class="fas fa-times"></i> Reject Photo
+        </button>
+      </div>
+    </div>
+  </div>
+}

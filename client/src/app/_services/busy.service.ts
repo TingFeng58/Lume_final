@@ -12,7 +12,7 @@ export class BusyService {
 
   constructor() { }
 
-  busy(){
+  busy() {
     this.busyRequestCount++;
     this.spinner.show(undefined, {
       type: 'line-scale-party',
@@ -21,9 +21,9 @@ export class BusyService {
     })
   }
 
-  idle(){
+  idle() {
     this.busyRequestCount--;
-    if(this.busyRequestCount <= 0){
+    if (this.busyRequestCount <= 0) {
       this.busyRequestCount = 0;
       this.spinner.hide();
     }

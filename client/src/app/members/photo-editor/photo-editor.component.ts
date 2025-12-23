@@ -45,6 +45,9 @@ export class PhotoEditorComponent implements OnInit {
   pendingPhotoToReplace: Photo | null = null;
   pendingSlotIndex: number | null = null;  // Track which slot triggered verification
 
+  // Photo rejection state
+  rejectedPhotos: any[] = [];
+
   private accountService: AccountService = inject(AccountService);
   private memberService: MembersService = inject(MembersService);
   private toastr: ToastrService = inject(ToastrService);
@@ -64,6 +67,7 @@ export class PhotoEditorComponent implements OnInit {
   ngOnInit(): void {
     this.initializeUploader();
     this.checkFaceVerificationStatus();
+    this.loadRejections();
   }
 
   /**
@@ -484,5 +488,67 @@ export class PhotoEditorComponent implements OnInit {
       // manual_review or pending
       this.toastr.info('Photo will be reviewed by our team for approval.', 'Under Review');
     }
+  }
+
+  // Photo rejection methods
+  loadRejections(): void {
+    this.memberService.getPhotoRejections().subscribe({
+      next: (rejections) => {
+        // Only show unread rejections - dismissed ones stay hidden
+        this.rejectedPhotos = rejections.filter((r: any) => !r.isRead);
+        
+        // Show toast for unread rejections
+        if (this.rejectedPhotos.length > 0) {
+          this.toastr.warning(`${this.rejectedPhotos.length} photo(s) were rejected. Check details below.`, 'Photo Rejected');
+        }
+      },
+      error: (err) => {
+        console.error('Failed to load photo rejections:', err);
+      }
+    });
+  }
+
+  dismissRejection(rejection: any): void {
+    this.memberService.markRejectionAsRead(rejection.id).subscribe({
+      next: () => {
+        this.rejectedPhotos = this.rejectedPhotos.filter(r => r.id !== rejection.id);
+      },
+      error: () => {
+        // Still remove from UI
+        this.rejectedPhotos = this.rejectedPhotos.filter(r => r.id !== rejection.id);
+      }
+    });
+  }
+
+  dismissAllRejections(): void {
+    const promises = this.rejectedPhotos.map(r => 
+      this.memberService.markRejectionAsRead(r.id).toPromise()
+    );
+    Promise.all(promises).finally(() => {
+      this.rejectedPhotos = [];
+    });
+  }
+
+  /**
+   * Format date to local timezone with readable format
+   */
+  formatDate(dateString: string): string {
+    if (!dateString) return '';
+    
+    // Parse the UTC date and convert to local time
+    const date = new Date(dateString);
+    
+    // Check if it's a valid date
+    if (isNaN(date.getTime())) return dateString;
+    
+    // Format: "Dec 21, 2025, 5:51 PM"
+    return date.toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric', 
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    });
   }
 }

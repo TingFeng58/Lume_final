@@ -1,73 +1,71 @@
 <div class="login-container">
     <div class="login-content">
         @if(!registerMode) {
-            <div class="login-card">
-                <div class="login-header">
-                    <h1 class="login-title">Welcome to LUMÉ</h1>
-                    <p class="login-subtitle">Find your perfect match</p>
+        <div class="login-card">
+            <div class="login-header">
+                <h1 class="login-title">Welcome to LUMÉ</h1>
+                <p class="login-subtitle">Find your perfect match</p>
+            </div>
+
+            <form (ngSubmit)="login()" class="login-form">
+                <div class="form-group">
+                    <label for="usernameOrEmail">Username or Email</label>
+                    <input type="text" id="usernameOrEmail" name="usernameOrEmail" class="form-control"
+                        [(ngModel)]="model.usernameOrEmail" required autocomplete="username"
+                        placeholder="Enter your username or email">
                 </div>
-                
-                <form (ngSubmit)="login()" class="login-form">
-                    <div class="form-group">
-                        <label for="usernameOrEmail">Username or Email</label>
-                        <input 
-                            type="text" 
-                            id="usernameOrEmail" 
-                            name="usernameOrEmail"
-                            class="form-control" 
-                            [(ngModel)]="model.usernameOrEmail"
-                            required
-                            autocomplete="username"
-                            placeholder="Enter your username or email">
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <div class="password-input-wrapper">
+                        <input [type]="showPassword ? 'text' : 'password'" id="password" name="password"
+                            class="form-control" [(ngModel)]="model.password" required autocomplete="current-password"
+                            placeholder="Enter your password">
+                        <button type="button" class="password-toggle" (click)="togglePasswordVisibility()"
+                            tabindex="-1">
+                            <i class="fas" [class.fa-eye]="!showPassword" [class.fa-eye-slash]="showPassword"></i>
+                        </button>
                     </div>
-                    
-                    <div class="form-group">
-                        <label for="password">Password</label>
-                        <div class="password-input-wrapper">
-                            <input 
-                                [type]="showPassword ? 'text' : 'password'"
-                                id="password" 
-                                name="password"
-                                class="form-control" 
-                                [(ngModel)]="model.password"
-                                required
-                                autocomplete="current-password"
-                                placeholder="Enter your password">
-                            <button type="button" class="password-toggle" (click)="togglePasswordVisibility()" tabindex="-1">
-                                <i class="fas" [class.fa-eye]="!showPassword" [class.fa-eye-slash]="showPassword"></i>
-                            </button>
-                        </div>
-                        <a routerLink="/forgot-password" class="forgot-password-link">
-                            Forgot Password?
-                        </a>
+                    <a routerLink="/forgot-password" class="forgot-password-link">
+                        Forgot Password?
+                    </a>
+                </div>
+
+                <button type="submit" class="btn-login">
+                    <i class="fas fa-sign-in-alt me-2"></i>Login
+                </button>
+            </form>
+
+            <div class="divider">
+                <span>OR</span>
+            </div>
+
+            <div class="google-signin-section">
+                <div id="google-signin-button">
+                    <!-- Google will render the button here. Show loading placeholder initially -->
+                    <div class="google-signin-loading"
+                        style="display: flex; align-items: center; justify-content: center; padding: 10px; color: #666;">
+                        <i class="fas fa-spinner fa-spin me-2"></i>
+                        <span>Loading Google Sign-In...</span>
                     </div>
-                    
-                    <button type="submit" class="btn-login">
-                        <i class="fas fa-sign-in-alt me-2"></i>Login
-                    </button>
-                </form>
-                
-                <div class="divider">
-                    <span>OR</span>
-                </div>
-                
-                <div class="google-signin-section">
-                    <div id="google-signin-button"></div>
-                </div>
-                
-                <div class="login-footer">
-                    <p class="register-prompt">
-                        Don't have an account? 
-                        <a href="#" (click)="toggleRegisterMode(); $event.preventDefault()" class="register-link">
-                            Sign up
-                        </a>
-                    </p>
                 </div>
             </div>
+
+            <div class="login-footer">
+                <p class="register-prompt">
+                    Don't have an account?
+                    <a href="#" (click)="toggleRegisterMode(); $event.preventDefault()" class="register-link">
+                        Sign up
+                    </a>
+                </p>
+            </div>
+        </div>
         } @else {
-            <div class="register-card">
-                <app-register (cancelRegister)="cancelRegisterMode($event)"></app-register>
-            </div>
+        <div class="register-card">
+            <app-register (cancelRegister)="cancelRegisterMode($event)" [googleEmail]="googleSignupEmail"
+                [googleId]="googleSignupId" [googleName]="googleSignupName">
+            </app-register>
+        </div>
         }
     </div>
 </div>

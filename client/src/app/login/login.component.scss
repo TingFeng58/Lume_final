@@ -32,6 +32,7 @@
   color: var(--dark-color);
   margin-bottom: 0.5rem;
   background: var(--gradient-primary);
+  background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -64,13 +65,13 @@
   border-radius: 8px;
   font-size: 1rem;
   transition: all 0.2s ease;
-  
+
   &:focus {
     outline: none;
     border-color: var(--secondary-color);
     box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.1);
   }
-  
+
   &::placeholder {
     color: #adb5bd;
   }
@@ -78,7 +79,7 @@
 
 .password-input-wrapper {
   position: relative;
-  
+
   .form-control {
     padding-right: 2.5rem;
   }
@@ -98,11 +99,11 @@
   align-items: center;
   justify-content: center;
   transition: color 0.2s;
-  
+
   &:hover {
     color: var(--secondary-color, #4f8cff);
   }
-  
+
   i {
     font-size: 1rem;
   }
@@ -115,7 +116,7 @@
   font-size: 0.875rem;
   color: var(--secondary-color, #4f8cff);
   text-decoration: none;
-  
+
   &:hover {
     text-decoration: underline;
   }
@@ -126,14 +127,14 @@
   align-items: center;
   text-align: center;
   margin: 1.5rem 0;
-  
+
   &::before,
   &::after {
     content: '';
     flex: 1;
     border-bottom: 1px solid #e5e7eb;
   }
-  
+
   span {
     padding: 0 1rem;
     color: #6c757d;
@@ -146,7 +147,7 @@
   margin-top: 1rem;
   display: flex;
   justify-content: center;
-  
+
   #google-signin-button {
     display: flex;
     justify-content: center;
@@ -168,12 +169,12 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  
+
   &:hover {
     transform: translateY(-2px);
     box-shadow: 0 8px 20px rgba(79, 140, 255, 0.3);
   }
-  
+
   &:active {
     transform: translateY(0);
   }
@@ -182,7 +183,6 @@
 .login-footer {
   text-align: center;
   padding-top: 1.5rem;
-  border-top: 1px solid #e5e7eb;
 }
 
 .register-prompt {
@@ -195,7 +195,7 @@
   color: var(--secondary-color);
   text-decoration: none;
   font-weight: 600;
-  
+
   &:hover {
     text-decoration: underline;
   }
@@ -205,14 +205,13 @@
   .login-container {
     padding: 1rem;
   }
-  
+
   .login-card,
   .register-card {
     padding: 1.5rem;
   }
-  
+
   .login-title {
     font-size: 1.5rem;
   }
 }
-

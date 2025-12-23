@@ -16,6 +16,15 @@ namespace API.Entities
         public DateTime MessageSent { get; set; } = DateTime.UtcNow;
         public bool SenderDeleted { get; set; }
         public bool RecipientDeleted { get; set; }
-
+        
+        // Reply feature
+        public int? ReplyToMessageId { get; set; }
+        public Message ReplyToMessage { get; set; }
+        
+        // Pin feature
+        public bool IsPinned { get; set; }
+        
+        // Reactions
+        public ICollection<MessageReaction> Reactions { get; set; } = new List<MessageReaction>();
     }
 }

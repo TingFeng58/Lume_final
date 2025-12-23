@@ -535,6 +535,49 @@ try
     {
         logger.LogWarning(ex, "Error auto-reactivating suspended users.");
     }
+    
+    // Auto-verify existing users and add email verification columns
+    try
+    {
+        var connection3 = context.Database.GetDbConnection();
+        await connection3.OpenAsync();
+        using var verifyCommand = connection3.CreateCommand();
+        
+        // First, add EmailVerificationCode column if it doesn't exist
+        verifyCommand.CommandText = "SELECT COUNT(*) FROM pragma_table_info('AspNetUsers') WHERE name='EmailVerificationCode';";
+        var codeExists = Convert.ToInt32(await verifyCommand.ExecuteScalarAsync());
+        if (codeExists == 0)
+        {
+            verifyCommand.CommandText = "ALTER TABLE AspNetUsers ADD COLUMN EmailVerificationCode TEXT;";
+            await verifyCommand.ExecuteNonQueryAsync();
+            logger.LogInformation("Added EmailVerificationCode column to AspNetUsers table.");
+        }
+        
+        // Add EmailVerificationCodeExpiry column if it doesn't exist
+        verifyCommand.CommandText = "SELECT COUNT(*) FROM pragma_table_info('AspNetUsers') WHERE name='EmailVerificationCodeExpiry';";
+        var expiryExists = Convert.ToInt32(await verifyCommand.ExecuteScalarAsync());
+        if (expiryExists == 0)
+        {
+            verifyCommand.CommandText = "ALTER TABLE AspNetUsers ADD COLUMN EmailVerificationCodeExpiry TEXT;";
+            await verifyCommand.ExecuteNonQueryAsync();
+            logger.LogInformation("Added EmailVerificationCodeExpiry column to AspNetUsers table.");
+        }
+        
+        // Auto-verify all existing users who have EmailConfirmed = 0
+        // This is to ensure users created before email verification was enforced can still login
+        verifyCommand.CommandText = "UPDATE AspNetUsers SET EmailConfirmed = 1 WHERE EmailConfirmed = 0;";
+        var rowsAffected = await verifyCommand.ExecuteNonQueryAsync();
+        if (rowsAffected > 0)
+        {
+            logger.LogInformation($"Auto-verified {rowsAffected} existing users (set EmailConfirmed = 1).");
+        }
+        
+        await connection3.CloseAsync();
+    }
+    catch (Exception ex)
+    {
+        logger.LogWarning(ex, "Error in auto-verify existing users routine.");
+    }
 }
 catch (Exception ex)
 {

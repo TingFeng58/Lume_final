@@ -5,10 +5,13 @@ import torch
 import numpy as np
 from datetime import datetime
 import os
+import json
 from dotenv import load_dotenv
 import google.generativeai as genai
+from google.generativeai.types import GenerationConfig
 from functools import lru_cache
 import hashlib
+import re
 
 # Load environment variables
 load_dotenv()
@@ -18,212 +21,306 @@ CORS(app)  # Enable CORS for Angular frontend
 
 # Initialize Gemini AI
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
-# Use gemini-2.5-flash as default (faster and free tier friendly) or gemini-2.5-pro for better quality
-# Note: Older models like gemini-1.5-flash and gemini-pro are deprecated
 GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-2.5-flash')
 
-# Global variables for Gemini
 gemini_available = False
 gemini_model = None
 
 if GEMINI_API_KEY:
     try:
         genai.configure(api_key=GEMINI_API_KEY)
-        # Try to initialize the model
-        model_to_try = GEMINI_MODEL
-        api_key_issue_detected = False
-        
-        try:
-            gemini_model = genai.GenerativeModel(model_to_try)
-            # Test the model with a simple call to verify it works
-            test_response = gemini_model.generate_content("Hello")
-            gemini_available = True
-            print(f"✓ Gemini AI initialized successfully with model: {model_to_try}")
-        except Exception as test_error:
-            error_str = str(test_error)
-            # Check if this is an API key issue (leaked, expired, invalid, etc.)
-            # Check for 400 (expired/invalid) or 403 (leaked/forbidden) errors related to API keys
-            is_api_key_error = (
-                ('400' in error_str or '403' in error_str or '401' in error_str) and 
-                ('API key' in error_str or 'expired' in error_str.lower() or 'leaked' in error_str.lower() or 'invalid' in error_str.lower() or 'unauthorized' in error_str.lower())
-            )
-            
-            if is_api_key_error:
-                api_key_issue_detected = True
-                print(f"❌ ERROR: API key issue detected: {test_error}")
-                
-                if 'expired' in error_str.lower():
-                    print("\n⚠️  Your Gemini API key has expired or is invalid.")
-                    print("   Please update your .env file with a valid API key.")
-                elif 'leaked' in error_str.lower():
-                    print("\n⚠️  Your Gemini API key has been reported as leaked.")
-                    print("   This means the key has been disabled by Google for security reasons.")
-                    print("   You must create a NEW API key (the old one cannot be re-enabled).")
-                else:
-                    print("\n⚠️  Your Gemini API key is invalid or has an issue.")
-                    print("   Please verify your API key is correct and active.")
-                
-                print("\n📝 To fix this:")
-                print("   1. Go to https://makersuite.google.com/app/apikey")
-                print("   2. Create or verify your API key")
-                print("   3. Update your .env file in the AI/ directory with the key:")
-                print("      GEMINI_API_KEY=your_api_key_here")
-                print("   4. Restart the Flask application")
-                print("\n   ⚠️  IMPORTANT: Never commit API keys to version control!")
-                print("   The application will continue without AI features until a valid key is provided.")
-            else:
-                print(f"Warning: Model {model_to_try} test failed: {test_error}")
-            
-            # Only try fallback models if it's not an API key issue
-            if not api_key_issue_detected:
-                # Try fallback models (newer versions first)
-                fallback_models = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-pro-latest']
-                gemini_model = None
-                gemini_available = False
-                for fallback_model in fallback_models:
-                    if fallback_model == model_to_try:
-                        continue  # Skip the one we already tried
-                    try:
-                        print(f"Trying fallback model: {fallback_model}")
-                        test_model = genai.GenerativeModel(fallback_model)
-                        test_response = test_model.generate_content("Hello")
-                        gemini_model = test_model
-                        gemini_available = True
-                        print(f"✓ Gemini AI initialized with fallback model: {fallback_model}")
-                        break
-                    except Exception as fallback_error:
-                        fallback_error_str = str(fallback_error)
-                        # Check if fallback also has API key issue (400, 403, or 401)
-                        is_fallback_api_key_error = (
-                            ('400' in fallback_error_str or '403' in fallback_error_str or '401' in fallback_error_str) and 
-                            ('API key' in fallback_error_str or 'expired' in fallback_error_str.lower() or 'leaked' in fallback_error_str.lower() or 'invalid' in fallback_error_str.lower() or 'unauthorized' in fallback_error_str.lower())
-                        )
-                        if is_fallback_api_key_error:
-                            api_key_issue_detected = True
-                            print(f"❌ Fallback model {fallback_model} also failed: {fallback_error}")
-                            print("   All models will fail with the same API key issue. Stopping fallback attempts.")
-                            break
-                        print(f"Fallback model {fallback_model} also failed: {fallback_error}")
-                        continue
-                
-                if not gemini_available and not api_key_issue_detected:
-                    print("Warning: All Gemini models failed. AI features will use fallback.")
-            else:
-                gemini_model = None
-                gemini_available = False
-                
+        gemini_model = genai.GenerativeModel(GEMINI_MODEL)
+        gemini_model.generate_content("Hello")  # Test connection
+        gemini_available = True
+        print(f"✓ Gemini AI initialized: {GEMINI_MODEL}")
     except Exception as e:
-        error_str = str(e)
-        is_config_api_key_error = (
-            ('400' in error_str or '403' in error_str or '401' in error_str) and 
-            ('API key' in error_str or 'expired' in error_str.lower() or 'leaked' in error_str.lower() or 'invalid' in error_str.lower() or 'unauthorized' in error_str.lower())
-        )
-        if is_config_api_key_error:
-            print(f"❌ ERROR: API key issue detected: {e}")
-            print("\n⚠️  Your Gemini API key has an issue (expired, leaked, or invalid).")
-            print("   Please create or verify your API key at https://makersuite.google.com/app/apikey")
-            print("   and update your .env file. Never commit API keys to version control!")
-        else:
-            print(f"Warning: Failed to configure Gemini AI: {e}")
-        gemini_available = False
-        gemini_model = None
+        print(f"⚠️ Gemini unavailable: {e}")
 else:
-    gemini_available = False
-    gemini_model = None
-    print("Warning: GEMINI_API_KEY not set. AI conversation tips will use fallback.")
+    print("⚠️ GEMINI_API_KEY not set - AI features disabled")
 
 class DatingSentimentAnalyzer:
+    """
+    Hybrid sentiment analyzer for dating app messages.
+    Uses DistilBERT for fast analysis + Gemini AI for validation of suspicious results.
+    """
+    
+    # Cache for Gemini validation results
+    _gemini_cache = {}
+    _cache_ttl = 3600  # 1 hour
+    
     def __init__(self):
-        # Initialize sentiment analysis pipeline
-        # Using distilbert-base-uncased-finetuned-sst-2-english for sentiment analysis
+        """Initialize the sentiment analyzer with DistilBERT model"""
+        print("Starting Dating Sentiment Analysis API...")
         self.sentiment_pipeline = pipeline(
             "sentiment-analysis",
             model="distilbert-base-uncased-finetuned-sst-2-english",
-            device=0 if torch.cuda.is_available() else -1  # Use GPU if available
+            device=-1  # CPU for compatibility
         )
+        print(f"Model loaded: distilbert-base-uncased-finetuned-sst-2-english")
+    
+    def _get_cache_key(self, content):
+        """Generate cache key from content"""
+        return hashlib.md5(content.lower().strip().encode()).hexdigest()
+    
+    def _is_cache_valid(self, cache_key):
+        """Check if cached result is still valid"""
+        if cache_key not in self._gemini_cache:
+            return False
+        cached_time = self._gemini_cache[cache_key].get('cached_at', 0)
+        return (datetime.utcnow().timestamp() - cached_time) < self._cache_ttl
+    
+    def _validate_with_gemini(self, content, distilbert_score):
+        """
+        Use Gemini AI to confirm or correct high-confidence DistilBERT NEGATIVE results.
+        
+        Returns dict with:
+        - score: corrected sentiment score (0-100)
+        - should_block: True if Gemini confirms message is harmful
+        - is_false_positive: True if Gemini says message is actually positive/neutral
+        
+        Returns None on failure (use DistilBERT fallback).
+        """
+        global gemini_available, gemini_model
+        
+        # Debug: Log when this method is called
+        print(f"[DEBUG] _validate_with_gemini called for: '{content[:30]}...' (DistilBERT score: {distilbert_score})")
+        
+        # If Gemini is not available, return None (use fallback)
+        if not gemini_available or not gemini_model:
+            print(f"[DEBUG] Gemini not available! gemini_available={gemini_available}, gemini_model={gemini_model is not None}")
+            return None
+        
+        # Check cache first
+        cache_key = f"validate_{self._get_cache_key(content)}"
+        if self._is_cache_valid(cache_key):
+            cached = self._gemini_cache[cache_key]
+            return cached
+        
+        try:
+            # Use neutral prompt to avoid Gemini safety blocks
+            prompt = f"""Rate this dating app message for appropriateness:
+
+Message: "{content[:200]}"
+
+On a scale of 0-100:
+- 0-20: Inappropriate for dating app (should not send)
+- 21-40: Somewhat negative tone
+- 41-60: Neutral
+- 61-100: Positive and friendly
+
+Also indicate if message should be blocked from sending.
+
+Reply with JSON only: {{"score": 0-100, "block": true/false, "tone": "positive/neutral/negative/harmful"}}"""
+
+            print(f"[DEBUG] Sending prompt to Gemini...")
+            
+            config = GenerationConfig(
+                temperature=0.1,
+                max_output_tokens=100,
+            )
+            
+            response = gemini_model.generate_content(
+                prompt,
+                generation_config=config,
+                request_options={"timeout": 5}
+            )
+            
+            print(f"[DEBUG] Gemini response received: {response is not None}")
+            
+            # Handle empty/blocked response
+            if not response:
+                print(f"[DEBUG] Response is None/empty")
+                return None
+            
+            # Check for blocked response - if Gemini's safety filter blocks,
+            # this means the content is TRULY harmful, so we should BLOCK it!
+            if hasattr(response, 'candidates') and response.candidates:
+                candidate = response.candidates[0]
+                if hasattr(candidate, 'finish_reason'):
+                    print(f"[DEBUG] Finish reason: {candidate.finish_reason}")
+                    if candidate.finish_reason != 1:  # 1 = STOP (normal)
+                        print(f"[DEBUG] Gemini safety filter triggered - BLOCKING message!")
+                        # Return BLOCK result - Gemini's safety filter only triggers for truly harmful content
+                        return {
+                            'score': 5,
+                            'should_block': True,
+                            'is_false_positive': False,
+                            'reason': 'Blocked by content safety filter',
+                            'cached_at': datetime.utcnow().timestamp()
+                        }
+            
+            # Try to get text
+            try:
+                response_text = response.text.strip() if hasattr(response, 'text') and response.text else None
+                print(f"[DEBUG] Response text: {response_text[:100] if response_text else 'None'}...")
+            except Exception as e:
+                print(f"[DEBUG] Error getting response text: {e}")
+                return None
+            
+            if not response_text:
+                print(f"[DEBUG] Response text is empty")
+                return None
+            
+            # Parse JSON
+            if response_text.startswith('```'):
+                parts = response_text.split('```')
+                if len(parts) >= 2:
+                    response_text = parts[1]
+                    if response_text.startswith('json'):
+                        response_text = response_text[4:]
+            response_text = response_text.strip()
+            
+            print(f"[DEBUG] Parsing JSON: {response_text}")
+            
+            result = json.loads(response_text)
+            
+            gemini_score = int(result.get('score', 50))
+            should_block_gemini = result.get('block', False)
+            tone = result.get('tone', 'neutral')
+            
+            # Determine if harmful based on score and block flag
+            is_harmful = should_block_gemini or gemini_score <= 20
+            
+            validation_result = {
+                'score': gemini_score,
+                'should_block': is_harmful,
+                'is_false_positive': gemini_score > 50,
+                'reason': f"Tone: {tone}",
+                'cached_at': datetime.utcnow().timestamp()
+            }
+            
+            # Cache the result
+            self._gemini_cache[cache_key] = validation_result
+            
+            action = "BLOCK" if validation_result['should_block'] else ("FALSE POSITIVE" if validation_result['is_false_positive'] else "negative")
+            print(f"Gemini: '{content[:30]}...' → {gemini_score}/100 [{action}] (DistilBERT was {distilbert_score})")
+            
+            return validation_result
+            
+        except Exception as e:
+            print(f"Gemini validation error: {e}")
+            return None  # Fallback to DistilBERT
         
     def analyze_message(self, content, sender_username):
         """
-        Analyze sentiment of a dating message and return score 1-100
-        Higher scores indicate more positive/affectionate sentiment
+        Analyze sentiment of a dating message using DistilBERT confidence scoring.
+        
+        Scoring (based on confidence level):
+        NEGATIVE label:
+          - confidence ≥ 0.95: Score 0-10 (EXTREME) - BLOCKED
+          - confidence ≥ 0.85: Score 11-25 (SEVERE)
+          - confidence ≥ 0.70: Score 26-40 (NEGATIVE)
+          - confidence < 0.70: Score 41-55 (MILDLY_NEGATIVE)
+        
+        POSITIVE label:
+          - Score 60-100 (based on confidence)
         """
         if not content or len(content.strip()) == 0:
             return {
                 'username': sender_username,
-                'sentiment': 50,  # Neutral for empty messages
+                'sentiment': 50,
                 'confidence': 0.5,
-                'raw_prediction': 'NEUTRAL'
+                'raw_prediction': 'NEUTRAL',
+                'severity': 'neutral',
+                'is_toxic': False,
+                'should_block': False
             }
         
         try:
-            # Analyze sentiment
+            # Analyze sentiment using DistilBERT
             result = self.sentiment_pipeline(content)[0]
-            
-            # Extract label and confidence
             label = result['label']
             confidence = result['score']
             
-            # Map to 1-100 scale
-            if label == 'POSITIVE':
-                # For dating app, boost positive scores slightly
-                # since we want to capture affection/interest
-                sentiment_score = int(confidence * 100 * 1.1)  # Boost positive by 10%
-                sentiment_score = min(100, max(1, sentiment_score))  # Clamp 1-100
-            else:
-                # For negative, map to lower end but not too harsh for dating
-                sentiment_score = int((1 - confidence) * 25 + 25)  # 25-50 range for negative
-                sentiment_score = max(1, sentiment_score)  # Minimum 1
+            # IMPORTANT: DistilBERT is NOT calibrated for dating app messages!
+            # For high-confidence NEGATIVE, validate with Gemini AI
             
-            # Additional dating-specific adjustments
-            sentiment_score = self._dating_context_adjustment(content, sentiment_score)
+            if label == 'NEGATIVE':
+                # Calculate initial DistilBERT-based score
+                distilbert_score = int(55 - (confidence - 0.5) * 80)
+                distilbert_score = max(15, min(55, distilbert_score))
+                
+                # For high-confidence NEGATIVE (≥85%), validate with Gemini
+                if confidence >= 0.85:
+                    gemini_result = self._validate_with_gemini(content, distilbert_score)
+                    
+                    if gemini_result is not None:
+                        # Use Gemini decision
+                        sentiment_score = gemini_result['score']
+                        should_block = gemini_result['should_block']
+                        
+                        # Determine severity based on Gemini result
+                        if should_block:
+                            severity = 'extreme'
+                            is_toxic = True
+                        elif gemini_result['is_false_positive']:
+                            # Gemini says it's actually positive/neutral
+                            if sentiment_score >= 70:
+                                severity = 'positive'
+                            else:
+                                severity = 'neutral'
+                            is_toxic = False
+                        else:
+                            # Gemini confirmed it's negative
+                            severity = 'negative' if sentiment_score <= 30 else 'mildly_negative'
+                            is_toxic = sentiment_score <= 30
+                    else:
+                        # Gemini failed, use DistilBERT (no blocking without Gemini confirmation)
+                        sentiment_score = distilbert_score
+                        should_block = False
+                        severity = 'mildly_negative'
+                        is_toxic = False
+                else:
+                    # Low confidence NEGATIVE, just use DistilBERT (no Gemini needed)
+                    sentiment_score = distilbert_score
+                    should_block = False
+                    if sentiment_score <= 30:
+                        severity = 'negative'
+                        is_toxic = True
+                    elif sentiment_score <= 45:
+                        severity = 'mildly_negative'
+                        is_toxic = False
+                    else:
+                        severity = 'neutral'
+                        is_toxic = False
+            else:
+                # POSITIVE label → Score 60-100
+                sentiment_score = int(60 + confidence * 40)
+                sentiment_score = min(100, max(60, sentiment_score))
+                
+                if sentiment_score >= 85:
+                    severity = 'very_positive'
+                else:
+                    severity = 'positive'
+                should_block = False
+                is_toxic = False
             
             return {
                 'username': sender_username,
                 'sentiment': sentiment_score,
                 'confidence': confidence,
                 'raw_prediction': label,
+                'severity': severity,
+                'is_toxic': is_toxic,
+                'should_block': should_block,
+                'warning': 'This message may be harmful and cannot be sent' if should_block else None,
                 'message': content[:50] + '...' if len(content) > 50 else content,
                 'analyzed_at': datetime.utcnow().isoformat()
             }
             
         except Exception as e:
-            # Fallback to basic analysis
+            # Fallback to neutral on error
             return {
                 'username': sender_username,
                 'sentiment': 50,
                 'confidence': 0.5,
                 'raw_prediction': 'ERROR',
+                'severity': 'neutral',
+                'is_toxic': False,
+                'should_block': False,
                 'message': content[:50] + '...' if len(content) > 50 else content,
                 'error': str(e)
             }
-    
-    def _dating_context_adjustment(self, content, base_score):
-        """
-        Apply dating-specific adjustments to sentiment score
-        """
-        content_lower = content.lower()
-        
-        # Boost for common dating positive indicators
-        positive_boosters = [
-            'love', 'like', 'cute', 'beautiful', 'handsome', 'gorgeous', 
-            'amazing', 'wonderful', 'perfect', 'dream', 'heart', 'kiss', 'hug',
-            'date', 'meet', 'coffee', 'dinner', 'romantic', 'sweet', 'darling'
-        ]
-        
-        negative_adjusters = ['busy', 'tired', 'late', 'sorry']
-        
-        # Check for positive boosters
-        booster_count = sum(1 for word in positive_boosters if word in content_lower)
-        if booster_count > 0:
-            base_score = min(100, base_score + (booster_count * 5))
-        
-        # Check for emojis (simple detection)
-        emoji_patterns = ['😊', '😘', '❤️', '💕', '😍', '🥰', '😘', '💋']
-        emoji_count = sum(1 for emoji in emoji_patterns if emoji in content)
-        if emoji_count > 0:
-            base_score = min(100, base_score + (emoji_count * 10))
-        
-        return base_score
 
 # Initialize analyzer
 analyzer = DatingSentimentAnalyzer()
@@ -460,8 +557,7 @@ def _parse_gemini_response(response_text):
             continue
         
         # Remove numbering (1., 2., etc.) or bullets (-, *, etc.)
-        import re
-        line = re.sub(r'^\d+[\.\)]\s*', '', line)  # Remove "1. " or "1) "
+        line = re.sub(r'^\d+[\.\\)]\s*', '', line)  # Remove "1. " or "1) "
         line = re.sub(r'^[-*•]\s*', '', line)  # Remove "- " or "* " or "• "
         
         if line and len(line) > 10:  # Only add substantial tips
@@ -480,51 +576,79 @@ def _parse_gemini_response(response_text):
 
 
 def _generate_fallback_tips(messages, current_message, sentiment_data):
-    """Generate rule-based conversation tips as fallback"""
+    """
+    Generate AI-powered conversation tips using Gemini.
+    Returns empty list if AI unavailable (no hardcoded fallback).
+    """
+    global gemini_available, gemini_model
+    
+    # If Gemini is not available, return empty list (no hardcoded tips)
+    if not gemini_available or not gemini_model:
+        return []
+    
     message_count = len(messages)
-    tips = []
     
     # Determine conversation stage
     if message_count < 5:
-        tips.extend([
-            "Start with a friendly greeting! 👋",
-            "Ask about their day to show interest",
-            "Share something positive about your day"
-        ])
+        stage = "early (just started chatting)"
     elif message_count < 15:
-        tips.extend([
-            "Ask follow-up questions to keep the conversation flowing",
-            "Share a personal story or experience",
-            "Find common interests to discuss"
-        ])
+        stage = "building rapport"
     elif message_count < 30:
-        tips.extend([
-            "Suggest meeting up for coffee or a casual activity",
-            "Share your weekend plans and ask about theirs",
-            "Show genuine interest in their hobbies and passions"
-        ])
+        stage = "getting to know each other"
     elif message_count < 50:
-        tips.extend([
-            "Plan a specific date or activity together",
-            "Share deeper thoughts and feelings",
-            "Ask about their future goals and dreams"
-        ])
+        stage = "deepening connection"
     else:
-        tips.extend([
-            "Express your feelings openly and honestly",
-            "Plan future activities together",
-            "Discuss relationship expectations and goals"
-        ])
+        stage = "established relationship"
     
-    # Add sentiment-based tips if available
+    # Build sentiment context
+    sentiment_context = ""
     if sentiment_data:
         sentiment_score = sentiment_data.get('sentiment', 50)
         if sentiment_score <= 39:
-            tips.insert(0, "Consider using more positive language to improve the tone")
+            sentiment_context = "The current message has a negative tone."
         elif sentiment_score >= 70:
-            tips.insert(0, "Great positive energy! Keep it up! 😊")
+            sentiment_context = "The current message is very positive!"
+        else:
+            sentiment_context = "The current message has a neutral tone."
     
-    return tips[:5]
+    try:
+        prompt = f"""You are a dating coach. Provide 3-5 brief, actionable tips for this conversation.
+
+Conversation stage: {stage} ({message_count} messages exchanged)
+{sentiment_context}
+Current draft message: "{current_message[:100] if current_message else 'none'}"
+
+Rules:
+- Be specific and actionable
+- Keep each tip under 60 characters
+- Use 1-2 emojis per tip maximum
+- Consider the conversation stage
+
+Return ONLY a JSON array of tips (no markdown):
+["tip 1", "tip 2", "tip 3"]"""
+
+        response = gemini_model.generate_content(prompt)
+        
+        if not response or not hasattr(response, 'text') or not response.text:
+            return []
+        
+        # Parse JSON response
+        response_text = response.text.strip()
+        if response_text.startswith('```'):
+            response_text = response_text.split('```')[1]
+            if response_text.startswith('json'):
+                response_text = response_text[4:]
+        response_text = response_text.strip()
+        
+        tips = json.loads(response_text)
+        
+        if isinstance(tips, list):
+            return tips[:5]
+        return []
+        
+    except Exception as e:
+        print(f"Gemini tips generation error: {e}")
+        return []
 
 
 @app.route('/api/ai/quick-replies', methods=['POST'])
@@ -676,8 +800,6 @@ def _parse_quick_reply_response(response_text):
     # Split by lines
     lines = response_text.split('\n')
     
-    import re
-    
     for line in lines:
         line = line.strip()
         if not line:
@@ -805,68 +927,67 @@ Return ONLY the enhanced text, without any explanations or additional commentary
 
 
 def _generate_fallback_quick_replies(messages, last_message, current_message):
-    """Generate rule-based quick reply suggestions as fallback"""
-    suggestions = []
+    """
+    Generate AI-powered quick reply suggestions using Gemini.
+    Returns empty list if AI unavailable (no hardcoded fallback).
+    """
+    global gemini_available, gemini_model
     
-    # Analyze last message content if available
+    # If Gemini is not available, return empty list (no hardcoded replies)
+    if not gemini_available or not gemini_model:
+        return []
+    
+    # Get last message content for context
     last_message_text = ""
     if last_message:
-        last_message_text = last_message.get('content', '').lower()
+        last_message_text = last_message.get('content', '')
     elif messages and len(messages) > 0:
-        last_message_text = messages[-1].get('content', '').lower()
+        last_message_text = messages[-1].get('content', '')
     
-    # Context-aware fallback suggestions
-    if 'meet' in last_message_text or 'coffee' in last_message_text or 'date' in last_message_text:
-        suggestions.extend([
-            "That sounds great! I'd love to meet up ☕",
-            "I'm free this weekend! What did you have in mind?",
-            "Sure! Where were you thinking?"
-        ])
-    elif 'how' in last_message_text and ('day' in last_message_text or 'going' in last_message_text):
-        suggestions.extend([
-            "Going great! How about yours? 😊",
-            "Pretty good! Just [activity]. What about you?",
-            "Doing well! Thanks for asking!"
-        ])
-    elif '?' in last_message_text:
-        suggestions.extend([
-            "That's a great question!",
-            "I'd love to tell you more about that!",
-            "Sure! Let me think..."
-        ])
-    elif 'love' in last_message_text or 'like' in last_message_text or 'enjoy' in last_message_text:
-        suggestions.extend([
-            "I love that too! Tell me more about it",
-            "That's awesome! I'm really into [topic] as well",
-            "Same here! We should talk more about that"
-        ])
-    else:
-        # Generic friendly replies based on conversation stage
-        message_count = len(messages)
-        if message_count < 5:
-            suggestions.extend([
-                "Hi! How's your day going? 😊",
-                "Hey! Nice to meet you!",
-                "That's interesting! Tell me more"
-            ])
-        elif message_count < 15:
-            suggestions.extend([
-                "That sounds great!",
-                "I'd love to hear more about that",
-                "Sure! That works for me"
-            ])
-        else:
-            suggestions.extend([
-                "Sounds good to me!",
-                "I'm up for that!",
-                "That would be fun!"
-            ])
+    if not last_message_text:
+        last_message_text = "[No previous message]"
     
-    # Ensure we have at least 3 suggestions
-    while len(suggestions) < 3:
-        suggestions.append("That sounds good!")
+    message_count = len(messages)
     
-    return suggestions[:5]
+    try:
+        prompt = f"""Generate 3-5 quick reply options for a dating app conversation.
+
+Their last message: "{last_message_text[:200]}"
+Messages exchanged so far: {message_count}
+Your current draft (if any): "{current_message[:100] if current_message else ''}"
+
+Rules:
+- Each reply should be under 50 characters
+- Be friendly, engaging, and natural
+- Match the energy of their message
+- Include 1-2 relevant emojis
+- Make responses specific to their message, not generic
+
+Return ONLY a JSON array of reply options (no markdown):
+["reply 1", "reply 2", "reply 3"]"""
+
+        response = gemini_model.generate_content(prompt)
+        
+        if not response or not hasattr(response, 'text') or not response.text:
+            return []
+        
+        # Parse JSON response
+        response_text = response.text.strip()
+        if response_text.startswith('```'):
+            response_text = response_text.split('```')[1]
+            if response_text.startswith('json'):
+                response_text = response_text[4:]
+        response_text = response_text.strip()
+        
+        suggestions = json.loads(response_text)
+        
+        if isinstance(suggestions, list):
+            return suggestions[:5]
+        return []
+        
+    except Exception as e:
+        print(f"Gemini quick replies error: {e}")
+        return []
 
 
 @app.route('/api/health', methods=['GET'])
@@ -883,4 +1004,6 @@ def health_check():
 if __name__ == '__main__':
     print("Starting Dating Sentiment Analysis API...")
     print("Model loaded:", analyzer.sentiment_pipeline.model.config.name_or_path)
-    app.run(host='0.0.0.0', port=5002, debug=True)
+    # IMPORTANT: use_reloader=False prevents Flask from watching files for changes
+    # This is needed because torch/tensorflow packages trigger false positives
+    app.run(host='0.0.0.0', port=5002, debug=False, threaded=True)

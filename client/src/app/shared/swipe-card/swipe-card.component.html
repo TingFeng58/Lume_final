@@ -1,0 +1,176 @@
+<div class="swipe-card" (click)="onCardClick()">
+    <div class="card-image-container">
+        <img [src]="getCurrentPhotoUrl()" [alt]="member.knownAs" class="card-image">
+
+        <!-- Photo Navigation Arrows -->
+        @if(getTotalPhotos() > 1) {
+        <button class="photo-nav-btn photo-nav-prev" (click)="prevPhoto($event)" (mousedown)="$event.stopPropagation()">
+            <i class="fas fa-chevron-left"></i>
+        </button>
+        <button class="photo-nav-btn photo-nav-next" (click)="nextPhoto($event)" (mousedown)="$event.stopPropagation()">
+            <i class="fas fa-chevron-right"></i>
+        </button>
+
+        <!-- Photo Indicators -->
+        <div class="photo-indicators" (mousedown)="$event.stopPropagation()">
+            @for(photo of member.photos; track $index) {
+            <button class="photo-indicator" [class.active]="$index === currentPhotoIndex"
+                (click)="goToPhoto($index, $event)">
+            </button>
+            }
+        </div>
+        }
+
+        <div class="card-overlay">
+            <!-- Recently Active badge - ONLY on first photo, for online OR recently active users -->
+            @if(currentPhotoIndex === 0 && showOnlineStatus &&
+            ((presenceService.onlineUsers$ | async)?.includes(member.userName) || isRecentlyActive())) {
+            <div class="recently-active-inline">
+                <span class="active-dot"></span>
+                <span>Recently Active</span>
+            </div>
+            }
+            <div class="card-info">
+                <h2 class="card-name">
+                    {{ member.knownAs.toUpperCase() }}, {{ member.age }}
+                    @if(member.isVerified === true) {
+                    <i class="fas fa-check-circle verified-badge" title="Verified User"></i>
+                    }
+                </h2>
+
+                @if(getDetailsForPhoto(); as details) {
+                <!-- Photo 0: City + Distance -->
+                @if(details.section === 'location') {
+                @if(details.city) {
+                <div class="card-lives-in">
+                    <i class="fas fa-home"></i>
+                    <span>Lives in {{ details.city }}</span>
+                </div>
+                }
+                @if(details.distance) {
+                <div class="card-location">
+                    <i class="fas fa-map-marker-alt"></i>
+                    <span>{{ details.distance }}</span>
+                </div>
+                }
+                @if(!details.city && !details.distance) {
+                <div class="card-location">
+                    <i class="fas fa-map-marker-alt"></i>
+                    <span>Location not available</span>
+                </div>
+                }
+                }
+
+                <!-- Photo 1: Bio/Introduction -->
+                @if(details.section === 'bio') {
+                <div class="section-label"><i class="fas fa-quote-left"></i> About</div>
+                <div class="card-bio">
+                    {{ details.introduction || 'No bio provided' }}
+                </div>
+                }
+
+                <!-- Photo 2: Relationship Goal -->
+                @if(details.section === 'goal') {
+                <div class="section-label"><i class="fas fa-heart"></i> Looking for</div>
+                <div class="card-detail-single">
+                    <span>{{ details.relationshipGoal || 'Not specified' }}</span>
+                </div>
+                }
+
+                <!-- Photo 3: Passions (limit to 6 max) -->
+                @if(details.section === 'passions') {
+                <div class="section-label"><i class="fas fa-star"></i> Passions</div>
+                @if(details.passions && details.passions.length > 0) {
+                <div class="bubble-container">
+                    @for(passion of details.passions.slice(0, 6); track passion) {
+                    <span class="bubble-tag">{{ passion }}</span>
+                    }
+                </div>
+                } @else {
+                <div class="card-detail-single">No passions listed</div>
+                }
+                }
+
+                <!-- Photo 4: Basics (zodiac, education only) -->
+                @if(details.section === 'basics') {
+                <div class="section-label"><i class="fas fa-user"></i> Basics</div>
+                <div class="bubble-container">
+                    @if(details.zodiac) {
+                    <span class="bubble-tag"><i class="fas fa-star"></i> {{ details.zodiac }}</span>
+                    }
+                    @if(details.education) {
+                    <span class="bubble-tag"><i class="fas fa-graduation-cap"></i> {{ details.education
+                        }}</span>
+                    }
+                    @if(!details.zodiac && !details.education) {
+                    <span class="bubble-tag muted">No basics info</span>
+                    }
+                </div>
+                }
+
+                <!-- Photo 5: Languages (separate section) -->
+                @if(details.section === 'languages') {
+                <div class="section-label"><i class="fas fa-globe"></i> Languages</div>
+                @if(details.languages && details.languages.length > 0) {
+                <div class="bubble-container">
+                    @for(lang of details.languages.slice(0, 4); track lang) {
+                    <span class="bubble-tag">{{ lang }}</span>
+                    }
+                </div>
+                } @else {
+                <div class="card-detail-single">No languages listed</div>
+                }
+                }
+
+                <!-- Photo 6: Lifestyle -->
+                @if(details.section === 'lifestyle') {
+                <div class="section-label"><i class="fas fa-heart"></i> Lifestyle</div>
+                <div class="bubble-container">
+                    @if(details.drinking) {
+                    <span class="bubble-tag"><i class="fas fa-wine-glass"></i> {{ details.drinking }}</span>
+                    }
+                    @if(details.smoking) {
+                    <span class="bubble-tag"><i class="fas fa-smoking"></i> {{ details.smoking }}</span>
+                    }
+                    @if(details.workout) {
+                    <span class="bubble-tag"><i class="fas fa-dumbbell"></i> {{ details.workout }}</span>
+                    }
+                    @if(details.pets) {
+                    <span class="bubble-tag"><i class="fas fa-paw"></i> {{ details.pets }}</span>
+                    }
+                    @if(!details.drinking && !details.smoking && !details.workout && !details.pets) {
+                    <span class="bubble-tag muted">No lifestyle info</span>
+                    }
+                </div>
+                }
+
+                <!-- Photo 7+: More Info -->
+                @if(details.section === 'more') {
+                <div class="section-label"><i class="fas fa-info-circle"></i> More Info</div>
+                <div class="bubble-container">
+                    @if(details.height) {
+                    <span class="bubble-tag"><i class="fas fa-ruler-vertical"></i> {{ details.height }}</span>
+                    }
+                    @if(details.jobTitle) {
+                    <span class="bubble-tag"><i class="fas fa-briefcase"></i> {{ details.jobTitle }}</span>
+                    }
+                    @if(details.personalityType) {
+                    <span class="bubble-tag"><i class="fas fa-brain"></i> {{ details.personalityType }}</span>
+                    }
+                    @if(!details.height && !details.jobTitle && !details.personalityType) {
+                    <span class="bubble-tag muted">Show more info</span>
+                    }
+                </div>
+                }
+                }
+            </div>
+
+            <!-- View Profile Button (bottom right) -->
+            @if(showExpandButton) {
+            <button class="view-profile-btn" (click)="onExpandClick($event)" title="View Profile">
+                <i class="fas fa-chevron-up"></i>
+            </button>
+            }
+        </div>
+    </div>
+</div>

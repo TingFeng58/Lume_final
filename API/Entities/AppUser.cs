@@ -90,6 +90,10 @@ namespace API
         public string? FaceEmbedding { get; set; }              // JSON array of face embedding (512 floats)
         public bool IsFaceVerified { get; set; } = false;       // Whether face capture is completed
         public DateTime? FaceVerifiedAt { get; set; }           // When face was captured
+        
+        // Email Verification Code (for mobile users who can't click localhost links)
+        public string? EmailVerificationCode { get; set; }      // 6-digit numeric code
+        public DateTime? EmailVerificationCodeExpiry { get; set; } // Code expiration time
     }
 
     public enum UserStatus

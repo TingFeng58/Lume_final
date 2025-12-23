@@ -43,5 +43,28 @@
 <app-photo-cropper [imageFile]="cropperImageFile" [imageUrl]="cropperImageUrl" [showCropper]="showCropper"
     [isEditing]="editingPhoto !== null" (croppedImage)="onImageCropped($event)" (cancel)="onCropperCancel()">
 </app-photo-cropper>
+
+<!-- Rejected Photos Section -->
+@if(rejectedPhotos.length > 0) {
+  <div class="rejected-photos-section">
+    <div class="section-header">
+      <h4><i class="fas fa-exclamation-triangle text-warning me-2"></i>Rejected Photos</h4>
+      <button class="btn btn-sm btn-link" (click)="dismissAllRejections()">Dismiss All</button>
+    </div>
+    <div class="rejected-photos-list">
+      @for(rejection of rejectedPhotos; track rejection.id) {
+        <div class="rejected-photo-item" [class.unread]="!rejection.isRead">
+          <img [src]="rejection.thumbnailUrl" alt="Rejected photo" class="rejection-thumbnail">
+          <div class="rejection-info">
+            <p class="rejection-reason">{{ rejection.reason }}</p>
+          </div>
+          <button class="btn btn-sm btn-outline-secondary" (click)="dismissRejection(rejection)">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+}
 </div>
 }

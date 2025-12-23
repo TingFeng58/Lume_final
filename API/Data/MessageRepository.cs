@@ -49,7 +49,11 @@ namespace API.Data
 
         public async Task<Message> GetMessage(int id)
         {
-            return await _context.Messages.FindAsync(id);
+            return await _context.Messages
+                .Include(m => m.Reactions)
+                    .ThenInclude(r => r.User)
+                .Include(m => m.ReplyToMessage)
+                .FirstOrDefaultAsync(m => m.Id == id);
         }
 
         public async Task<Group> GetMessagegroup(string groupName)
@@ -234,6 +238,30 @@ namespace API.Data
             }
 
             return conversations.OrderByDescending(c => c.LastMessageDate);
+        }
+
+        // Reaction methods
+        public void AddReaction(MessageReaction reaction)
+        {
+            _context.MessageReactions.Add(reaction);
+        }
+
+        public void RemoveReaction(MessageReaction reaction)
+        {
+            _context.MessageReactions.Remove(reaction);
+        }
+
+        public async Task<MessageReaction> GetReaction(int messageId, int userId, string emoji)
+        {
+            return await _context.MessageReactions
+                .FirstOrDefaultAsync(r => r.MessageId == messageId && r.UserId == userId && r.Emoji == emoji);
+        }
+
+        public async Task<int> GetMessageCountBetweenUsers(int senderId, int recipientId)
+        {
+            return await _context.Messages
+                .Where(m => m.SenderId == senderId && m.RecipientId == recipientId)
+                .CountAsync();
         }
     }
 }

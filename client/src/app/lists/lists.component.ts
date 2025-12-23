@@ -19,7 +19,7 @@ import { ProfilePreviewComponent } from '../shared/profile-preview/profile-previ
   templateUrl: './lists.component.html',
   styleUrl: './lists.component.scss'
 })
-export class ListsComponent implements OnInit{
+export class ListsComponent implements OnInit {
   members: Member[] | undefined;
   mutualMembers: Member[] | undefined;
   predicate = 'liked';
@@ -33,22 +33,51 @@ export class ListsComponent implements OnInit{
   selectedMember: Member | null = null;
   hasLikedSelectedMember = false;
 
+  // Report modal
+  showReportModal = false;
+  reportReasons = ['Inappropriate content', 'Fake profile', 'Harassment', 'Spam', 'Underage', 'Other'];
+  selectedReportReason = '';
+  reportDescription = '';
+  reportScreenshot: File | null = null;
+  reportScreenshotPreview: string | null = null;
+
+  // Dynamic counts for tab badges
+  likedCount = 0;
+  likedByCount = 0;
+
   private memberService: MembersService = inject(MembersService);
   private router: Router = inject(Router);
   private toastr: ToastrService = inject(ToastrService);
 
-  constructor() {}
+  constructor() { }
 
-  ngOnInit(){
+  ngOnInit() {
     this.loadMutualMatches();
     this.loadLikes();
+    this.loadAllCounts(); // Load counts for all tabs
   }
 
-  loadLikes(){
+  // Load counts for tab badges
+  loadAllCounts() {
+    // Get liked count
+    this.memberService.getLikes('liked', 1, 1).subscribe({
+      next: response => {
+        this.likedCount = response.pagination?.totalItems || 0;
+      }
+    });
+    // Get likedBy count
+    this.memberService.getLikes('likedBy', 1, 1).subscribe({
+      next: response => {
+        this.likedByCount = response.pagination?.totalItems || 0;
+      }
+    });
+  }
+
+  loadLikes() {
     this.memberService.getLikes(this.predicate, this.pageNumber, this.pageSize).subscribe({
       next: response => {
         // Filter out invalid members
-        this.members = response.result?.filter((member: Member) => 
+        this.members = response.result?.filter((member: Member) =>
           member && member.userName && member.userName.trim() !== ''
         );
         this.pagination = response.pagination;
@@ -60,11 +89,11 @@ export class ListsComponent implements OnInit{
     })
   }
 
-  loadMutualMatches(){
+  loadMutualMatches() {
     this.memberService.getMutualLikes(this.mutualPageNumber, this.pageSize).subscribe({
       next: response => {
         // Filter out invalid members
-        this.mutualMembers = response.result?.filter((member: Member) => 
+        this.mutualMembers = response.result?.filter((member: Member) =>
           member && member.userName && member.userName.trim() !== ''
         );
         this.mutualPagination = response.pagination;
@@ -76,9 +105,9 @@ export class ListsComponent implements OnInit{
     })
   }
 
-  setActiveTab(tab: 'liked' | 'likedBy' | 'mutual'){
+  setActiveTab(tab: 'liked' | 'likedBy' | 'mutual') {
     this.activeTab = tab;
-    if(tab === 'mutual'){
+    if (tab === 'mutual') {
       this.mutualPageNumber = 1; // Reset to page 1 when switching to mutual tab
       this.loadMutualMatches();
     } else {
@@ -88,14 +117,14 @@ export class ListsComponent implements OnInit{
     }
   }
 
-  pageChanged(event: any){
-    if(this.activeTab === 'mutual'){
-      if(this.mutualPageNumber != event.page){
+  pageChanged(event: any) {
+    if (this.activeTab === 'mutual') {
+      if (this.mutualPageNumber != event.page) {
         this.mutualPageNumber = event.page;
         this.loadMutualMatches();
       }
     } else {
-      if(this.pageNumber != event.page){
+      if (this.pageNumber != event.page) {
         this.pageNumber = event.page;
         this.loadLikes();
       }
@@ -104,7 +133,7 @@ export class ListsComponent implements OnInit{
 
   openProfile(member: Member) {
     if (!member || !member.userName) return;
-    
+
     // Fetch full member details
     this.memberService.getMember(member.userName).subscribe({
       next: (fullMember) => {
@@ -122,7 +151,7 @@ export class ListsComponent implements OnInit{
   }
 
   checkLikeStatus(member: Member) {
-    if(!member || !member.userName) {
+    if (!member || !member.userName) {
       this.hasLikedSelectedMember = false;
       return;
     }
@@ -130,7 +159,7 @@ export class ListsComponent implements OnInit{
     // Check if current user has liked this member
     this.memberService.getLikes('liked', 1, 100).subscribe({
       next: response => {
-        if(response.result) {
+        if (response.result) {
           this.hasLikedSelectedMember = response.result.some(m => m.userName === member.userName);
         } else {
           this.hasLikedSelectedMember = false;
@@ -149,13 +178,30 @@ export class ListsComponent implements OnInit{
   }
 
   goToChat(member: Member | null) {
-    if(!member || !member.userName) return;
+    if (!member || !member.userName) return;
     this.router.navigate(['/members', member.userName], { queryParams: { tab: 'Messages' } });
     this.closeProfile();
   }
 
   onSendMessage(member: Member) {
     this.goToChat(member);
+  }
+
+  onAddLike(member: Member) {
+    if (!member?.userName) return;
+    this.memberService.addLike(member.userName).subscribe({
+      next: () => {
+        this.toastr.success(`You liked ${member.knownAs}!`);
+        this.hasLikedSelectedMember = true;
+        // Reload mutual matches to check for new matches
+        this.loadMutualMatches();
+        this.loadAllCounts(); // Refresh tab counts
+      },
+      error: (err) => {
+        const errorMessage = err.error?.message || 'Failed to like user';
+        this.toastr.error(errorMessage);
+      }
+    });
   }
 
   onRemoveLike(username: string) {
@@ -175,19 +221,20 @@ export class ListsComponent implements OnInit{
   }
 
   removeLike(username: string) {
-    if(!username || !this.selectedMember) return;
+    if (!username || !this.selectedMember) return;
 
-    if(confirm(`Are you sure you want to remove ${this.selectedMember.knownAs} from your likes?`)) {
+    if (confirm(`Are you sure you want to remove ${this.selectedMember.knownAs} from your likes?`)) {
       this.memberService.removeLike(username).subscribe({
         next: () => {
           this.toastr.success(`${this.selectedMember?.knownAs} removed from likes`);
           this.hasLikedSelectedMember = false;
           // Reload current tab to reflect changes
-          if(this.activeTab === 'mutual') {
+          if (this.activeTab === 'mutual') {
             this.loadMutualMatches();
           } else {
             this.loadLikes();
           }
+          this.loadAllCounts(); // Refresh tab counts
           this.closeProfile();
         },
         error: (err) => {
@@ -199,14 +246,14 @@ export class ListsComponent implements OnInit{
   }
 
   blockUser(username: string) {
-    if(!username || !this.selectedMember) return;
+    if (!username || !this.selectedMember) return;
 
-    if(confirm(`Are you sure you want to block ${this.selectedMember.knownAs}? This action cannot be undone.`)) {
+    if (confirm(`Are you sure you want to block ${this.selectedMember.knownAs}? This action cannot be undone.`)) {
       this.memberService.blockUser(username).subscribe({
         next: () => {
           this.toastr.success(`${this.selectedMember?.knownAs} has been blocked`);
           // Reload current tab to reflect changes
-          if(this.activeTab === 'mutual') {
+          if (this.activeTab === 'mutual') {
             this.loadMutualMatches();
           } else {
             this.loadLikes();
@@ -222,48 +269,75 @@ export class ListsComponent implements OnInit{
   }
 
   reportUser(username: string) {
-    if(!username || !this.selectedMember) return;
+    if (!username || !this.selectedMember) return;
+    this.openReportModal();
+  }
 
-    const reportReasons = [
-      'Inappropriate content',
-      'Fake profile',
-      'Harassment',
-      'Spam',
-      'Underage',
-      'Other'
-    ];
+  openReportModal() {
+    this.showReportModal = true;
+    this.selectedReportReason = '';
+    this.reportDescription = '';
+    this.reportScreenshot = null;
+    this.reportScreenshotPreview = null;
+  }
 
-    const reasonIndex = prompt(
-      `Please select a reason for reporting ${this.selectedMember.knownAs}:\n\n` +
-      reportReasons.map((r, i) => `${i + 1}. ${r}`).join('\n') +
-      '\n\nEnter the number (1-6):'
-    );
+  closeReportModal() {
+    this.showReportModal = false;
+    this.selectedReportReason = '';
+    this.reportDescription = '';
+    this.reportScreenshot = null;
+    this.reportScreenshotPreview = null;
+  }
 
-    if(reasonIndex && parseInt(reasonIndex) >= 1 && parseInt(reasonIndex) <= 6) {
-      const selectedReason = reportReasons[parseInt(reasonIndex) - 1];
-      
-      this.memberService.reportUser(username, selectedReason).subscribe({
-        next: () => {
-          this.toastr.info(`Thank you for reporting ${this.selectedMember?.knownAs}. We'll review this profile.`);
-          this.closeProfile();
-        },
-        error: (err) => {
-          const errorMessage = err.error?.message || 'Failed to report user';
-          this.toastr.error(errorMessage);
-        }
-      });
+  onReportScreenshotSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    if (input.files && input.files.length > 0) {
+      this.reportScreenshot = input.files[0];
+      this.reportScreenshotPreview = URL.createObjectURL(this.reportScreenshot);
     }
   }
 
-  hideUser(username: string) {
-    if(!username || !this.selectedMember) return;
+  removeReportScreenshot() {
+    this.reportScreenshot = null;
+    if (this.reportScreenshotPreview) {
+      URL.revokeObjectURL(this.reportScreenshotPreview);
+      this.reportScreenshotPreview = null;
+    }
+  }
 
-    if(confirm(`Hide ${this.selectedMember.knownAs}'s profile from your matches?`)) {
+  submitReport() {
+    if (!this.selectedMember || !this.selectedReportReason) {
+      this.toastr.error('Please select a reason for reporting');
+      return;
+    }
+
+    this.memberService.reportUser(
+      this.selectedMember.userName,
+      this.selectedReportReason,
+      this.reportDescription,
+      this.reportScreenshot || undefined
+    ).subscribe({
+      next: () => {
+        this.toastr.info(`Thank you for reporting ${this.selectedMember?.knownAs}. We'll review this profile.`);
+        this.closeReportModal();
+        this.closeProfile();
+      },
+      error: (err) => {
+        const errorMessage = err.error?.message || 'Failed to report user';
+        this.toastr.error(errorMessage);
+      }
+    });
+  }
+
+  hideUser(username: string) {
+    if (!username || !this.selectedMember) return;
+
+    if (confirm(`Hide ${this.selectedMember.knownAs}'s profile from your matches?`)) {
       this.memberService.hideUser(username).subscribe({
         next: () => {
           this.toastr.success(`${this.selectedMember?.knownAs}'s profile has been hidden`);
           // Reload current tab to reflect changes
-          if(this.activeTab === 'mutual') {
+          if (this.activeTab === 'mutual') {
             this.loadMutualMatches();
           } else {
             this.loadLikes();

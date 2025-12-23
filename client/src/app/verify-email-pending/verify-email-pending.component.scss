@@ -1,0 +1,232 @@
+.verify-container {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 20px;
+}
+
+.verify-card {
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    width: 100%;
+    max-width: 440px;
+    overflow: hidden;
+}
+
+.verify-header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 40px 30px;
+    text-align: center;
+    color: white;
+
+    .logo {
+        font-size: 2rem;
+        font-weight: 700;
+        margin-bottom: 20px;
+    }
+
+    h1 {
+        font-size: 1.75rem;
+        font-weight: 600;
+        margin-bottom: 10px;
+    }
+
+    .subtitle {
+        font-size: 1rem;
+        opacity: 0.9;
+        margin-bottom: 5px;
+    }
+
+    .email {
+        font-size: 1.1rem;
+        font-weight: 600;
+        word-break: break-all;
+    }
+}
+
+.verify-content {
+    padding: 30px;
+
+    .instruction {
+        text-align: center;
+        color: #444;
+        margin-bottom: 25px;
+        font-size: 1rem;
+    }
+}
+
+.code-inputs {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 30px;
+
+    input {
+        width: 50px;
+        height: 60px;
+        text-align: center;
+        font-size: 1.75rem;
+        font-weight: 700;
+        border: 2px solid #ddd;
+        border-radius: 12px;
+        transition: all 0.3s ease;
+        color: #333;
+
+        &:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+        }
+
+        &.filled {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.05);
+        }
+    }
+}
+
+.btn-verify {
+    width: 100%;
+    padding: 15px;
+    border: none;
+    border-radius: 25px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: white;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    cursor: pointer;
+    transition: all 0.3s ease;
+
+    &:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+    }
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+}
+
+.loading-spinner {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    border-top-color: #fff;
+    animation: spin 1s ease-in-out infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.divider {
+    text-align: center;
+    margin: 25px 0;
+    position: relative;
+
+    &::before,
+    &::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        width: 30%;
+        height: 1px;
+        background: #ddd;
+    }
+
+    &::before {
+        left: 0;
+    }
+
+    &::after {
+        right: 0;
+    }
+
+    span {
+        background: white;
+        padding: 0 15px;
+        color: #888;
+        font-size: 0.9rem;
+    }
+}
+
+.btn-resend {
+    width: 100%;
+    padding: 12px;
+    border: 2px solid #667eea;
+    border-radius: 25px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: #667eea;
+    background: transparent;
+    cursor: pointer;
+    transition: all 0.3s ease;
+
+    &:hover:not(:disabled) {
+        background: rgba(102, 126, 234, 0.1);
+    }
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+}
+
+.mobile-hint {
+    margin-top: 25px;
+    padding: 15px;
+    background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+    border-radius: 12px;
+    text-align: center;
+    font-size: 0.9rem;
+    color: #555;
+    line-height: 1.5;
+}
+
+.verify-footer {
+    padding: 20px 30px;
+    text-align: center;
+    background: #f8f9fa;
+    border-top: 1px solid #eee;
+
+    .back-link {
+        color: #667eea;
+        text-decoration: none;
+        font-weight: 500;
+        cursor: pointer;
+        transition: color 0.3s ease;
+
+        &:hover {
+            color: #764ba2;
+        }
+    }
+}
+
+// Responsive adjustments
+@media (max-width: 480px) {
+    .verify-header {
+        padding: 30px 20px;
+
+        h1 {
+            font-size: 1.5rem;
+        }
+    }
+
+    .code-inputs {
+        gap: 8px;
+
+        input {
+            width: 42px;
+            height: 52px;
+            font-size: 1.5rem;
+        }
+    }
+}

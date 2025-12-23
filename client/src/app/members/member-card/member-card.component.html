@@ -1,159 +1,112 @@
 @if(member && member.userName){
-    <div class="match-card"
-         [routerLink]="disableNavigate ? null : '/members/' + member.userName"
-         (click)="handleClick($event)">
-        <div class="card-image-wrapper">
-            <img 
-                [src]="getPhotoUrl()" 
-                [alt]="member.knownAs || 'User'" 
-                class="card-image"
-                (error)="handleImageError($event)">
-            
-            <!-- Photo Navigation Arrows -->
-            @if(getTotalPhotos() > 1) {
-                <button class="photo-nav-btn photo-nav-prev" (click)="prevPhoto($event)" (mousedown)="$event.stopPropagation()">
-                    <i class="fas fa-chevron-left"></i>
-                </button>
-                <button class="photo-nav-btn photo-nav-next" (click)="nextPhoto($event)" (mousedown)="$event.stopPropagation()">
-                    <i class="fas fa-chevron-right"></i>
-                </button>
-                
-                <!-- Photo Indicators -->
-                <div class="photo-indicators" (mousedown)="$event.stopPropagation()">
-                    @for(photo of getPhotos(); track $index) {
-                        <button 
-                            class="photo-indicator" 
-                            [class.active]="$index === currentPhotoIndex"
-                            (click)="goToPhoto($index, $event)">
-                        </button>
-                    }
-                </div>
+<div class="match-card" [routerLink]="disableNavigate ? null : '/members/' + member.userName"
+    (click)="handleClick($event)">
+    <div class="card-image-wrapper">
+        <img [src]="getPhotoUrl()" [alt]="member.knownAs || 'User'" class="card-image"
+            (error)="handleImageError($event)">
+
+        <!-- Photo Navigation Arrows -->
+        @if(getTotalPhotos() > 1) {
+        <button class="photo-nav-btn photo-nav-prev" (click)="prevPhoto($event)" (mousedown)="$event.stopPropagation()">
+            <i class="fas fa-chevron-left"></i>
+        </button>
+        <button class="photo-nav-btn photo-nav-next" (click)="nextPhoto($event)" (mousedown)="$event.stopPropagation()">
+            <i class="fas fa-chevron-right"></i>
+        </button>
+
+        <!-- Photo Indicators -->
+        <div class="photo-indicators" (mousedown)="$event.stopPropagation()">
+            @for(photo of getPhotos(); track $index) {
+            <button class="photo-indicator" [class.active]="$index === currentPhotoIndex"
+                (click)="goToPhoto($index, $event)">
+            </button>
             }
-            
-            <div class="card-overlay">
-                <div class="card-info">
-                    <div class="card-header-row">
-                        <h3 class="card-name">
-                            {{ member.knownAs || 'Unknown' }}{{ member.age ? ', ' + member.age : '' }}
-                        </h3>
-                    </div>
-                    
-                    @if(getDetailsForPhoto(); as details) {
-                        <!-- Photo 0: Basic Info Section -->
-                        @if(details.section === 'basic') {
-                            @if(details.distance) {
-                                <p class="card-location">
-                                    <i class="fas fa-map-marker-alt me-1"></i>{{ details.distance }}
-                                </p>
-                            }
-                            @if(details.relationshipGoal) {
-                                <p class="card-detail">
-                                    <i class="fas fa-heart me-1"></i>{{ details.relationshipGoal }}
-                                </p>
-                            }
-                            @if(details.personalityType) {
-                                <p class="card-detail">
-                                    <i class="fas fa-user-circle me-1"></i>{{ details.personalityType }}
-                                </p>
-                            }
-                            @if(details.height) {
-                                <p class="card-detail">
-                                    <i class="fas fa-ruler-vertical me-1"></i>{{ details.height }}
-                                </p>
-                            }
-                        }
-                        
-                        <!-- Photo 1: Passions Section -->
-                        @if(details.section === 'passions') {
-                            @if(details.passions && details.passions.length > 0) {
-                                <div class="card-passions">
-                                    @for(passion of details.passions; track passion) {
-                                        <span class="passion-badge">{{ passion }}</span>
-                                    }
-                                </div>
-                            } @else {
-                                <p class="card-detail">No passions listed</p>
-                            }
-                        }
-                        
-                        <!-- Photo 2: Lifestyle Section -->
-                        @if(details.section === 'lifestyle') {
-                            <div class="card-lifestyle">
-                                @if(details.drinking) {
-                                    <span class="lifestyle-badge"><i class="fas fa-wine-glass"></i> {{ details.drinking }}</span>
-                                }
-                                @if(details.smoking) {
-                                    <span class="lifestyle-badge"><i class="fas fa-smoking"></i> {{ details.smoking }}</span>
-                                }
-                                @if(details.workout) {
-                                    <span class="lifestyle-badge"><i class="fas fa-dumbbell"></i> {{ details.workout }}</span>
-                                }
-                                @if(details.pets) {
-                                    <span class="lifestyle-badge"><i class="fas fa-paw"></i> {{ details.pets }}</span>
-                                }
-                            </div>
-                            @if(!details.drinking && !details.smoking && !details.workout && !details.pets) {
-                                <p class="card-detail">No lifestyle info listed</p>
-                            }
-                        }
-                        
-                        <!-- Photo 3: Education/Career Section -->
-                        @if(details.section === 'career') {
-                            @if(details.jobTitle) {
-                                <p class="card-detail">
-                                    <i class="fas fa-briefcase me-1"></i>{{ details.jobTitle }}{{ details.company ? ' at ' + details.company : '' }}
-                                </p>
-                            }
-                            @if(details.education) {
-                                <p class="card-detail">
-                                    <i class="fas fa-graduation-cap me-1"></i>{{ details.education }}
-                                </p>
-                            }
-                            @if(details.school) {
-                                <p class="card-detail">
-                                    <i class="fas fa-school me-1"></i>{{ details.school }}
-                                </p>
-                            }
-                            @if(!details.jobTitle && !details.education && !details.school) {
-                                <p class="card-detail">No career info listed</p>
-                            }
-                        }
-                        
-                        <!-- Photo 4+: Communication/Love Section -->
-                        @if(details.section === 'communication') {
-                            @if(details.communicationStyle) {
-                                <p class="card-detail">
-                                    <i class="fas fa-comments me-1"></i>{{ details.communicationStyle }}
-                                </p>
-                            }
-                            @if(details.loveStyle) {
-                                <p class="card-detail">
-                                    <i class="fas fa-heart me-1"></i>{{ details.loveStyle }}
-                                </p>
-                            }
-                            @if(details.zodiac) {
-                                <p class="card-detail">
-                                    <i class="fas fa-star me-1"></i>{{ details.zodiac }}
-                                </p>
-                            }
-                            @if(details.languages && details.languages.length > 0) {
-                                <p class="card-detail">
-                                    <i class="fas fa-language me-1"></i>{{ details.languages.join(', ') }}
-                                </p>
-                            }
-                            @if(!details.communicationStyle && !details.loveStyle && !details.zodiac && (!details.languages || details.languages.length === 0)) {
-                                <p class="card-detail">No communication info listed</p>
-                            }
-                        }
+        </div>
+        }
+
+        <div class="card-overlay">
+            <!-- Recently Active badge - ONLY on first photo, inline without background -->
+            @if(currentPhotoIndex === 0 && (presenceService.onlineUsers$ | async)?.includes(member.userName)) {
+            <div class="recently-active-inline">
+                <span class="active-dot"></span>
+                <span>Recently Active</span>
+            </div>
+            }
+            <div class="card-info">
+                <div class="card-header-row">
+                    <h3 class="card-name">
+                        {{ member.knownAs || 'Unknown' }}{{ member.age ? ', ' + member.age : '' }}
+                    </h3>
+                </div>
+
+                @if(getDetailsForPhoto(); as details) {
+                <!-- Photo 0: Basic - just location -->
+                @if(details.section === 'basic' && details.location) {
+                <p class="card-location">
+                    <i class="fas fa-map-marker-alt"></i> {{ details.location }}
+                </p>
+                }
+
+                <!-- Photo 1: Looking For -->
+                @if(details.section === 'lookingFor' && details.value) {
+                <div class="card-section-label">
+                    <i class="fas fa-search"></i> {{ details.label }}
+                </div>
+                <div class="card-section-value">
+                    <i class="fas fa-heart"></i> {{ details.value }}
+                </div>
+                }
+
+                <!-- Photo 2: Interests/Passions -->
+                @if(details.section === 'interests' && details.items?.length > 0) {
+                <div class="card-section-label">
+                    <i class="fas fa-star"></i> {{ details.label }}
+                </div>
+                <div class="card-badges">
+                    @for(item of details.items; track item) {
+                    <span class="card-badge">{{ item }}</span>
                     }
                 </div>
-                @if((presenceService.onlineUsers$ | async)?.includes(member.userName)) {
-                    <div class="online-indicator">
-                        <span class="online-dot"></span>
-                        <span class="online-text">Online</span>
-                    </div>
+                }
+
+                <!-- Photo 3: Lifestyle -->
+                @if(details.section === 'lifestyle' && details.items?.length > 0) {
+                <div class="card-section-label">
+                    <i class="fas fa-user"></i> {{ details.label }}
+                </div>
+                <div class="card-badges">
+                    @for(item of details.items; track item) {
+                    <span class="card-badge"><i class="fas {{ item.icon }}"></i> {{ item.text }}</span>
+                    }
+                </div>
+                }
+
+                <!-- Photo 4: Career -->
+                @if(details.section === 'career' && details.value) {
+                <div class="card-section-label">
+                    <i class="fas fa-briefcase"></i> {{ details.label }}
+                </div>
+                <div class="card-section-value">
+                    @if(details.icon) {
+                    <i class="fas {{ details.icon }}"></i>
+                    }
+                    {{ details.value }}
+                </div>
+                }
+
+                <!-- Photo 5+: Other single details -->
+                @if(details.section === 'other' && details.value) {
+                <div class="card-section-label">
+                    @if(details.icon) {
+                    <i class="fas {{ details.icon }}"></i>
+                    }
+                    {{ details.label }}
+                </div>
+                <div class="card-section-value">{{ details.value }}</div>
+                }
                 }
             </div>
         </div>
     </div>
+</div>
 }

@@ -154,8 +154,16 @@ export class MembersService {
     return this.http.delete(this.baseUrl + 'users/block/' + username);
   }
 
-  reportUser(username: string, reason: string, description?: string){
-    return this.http.post(this.baseUrl + 'users/report/' + username, { reason, description });
+  reportUser(username: string, reason: string, description?: string, screenshot?: File){
+    const formData = new FormData();
+    formData.append('reason', reason);
+    if (description) {
+      formData.append('description', description);
+    }
+    if (screenshot) {
+      formData.append('screenshot', screenshot);
+    }
+    return this.http.post(this.baseUrl + 'users/report/' + username, formData);
   }
 
   hideUser(username: string){
@@ -184,5 +192,14 @@ export class MembersService {
 
   updateNotificationPreferences(preferences: NotificationPreferences){
     return this.http.put(this.baseUrl + 'users/notification-preferences', preferences);
+  }
+
+  // Photo rejection methods
+  getPhotoRejections() {
+    return this.http.get<any[]>(this.baseUrl + 'users/photo-rejections');
+  }
+
+  markRejectionAsRead(rejectionId: number) {
+    return this.http.put(this.baseUrl + 'users/photo-rejections/' + rejectionId + '/read', {});
   }
 }

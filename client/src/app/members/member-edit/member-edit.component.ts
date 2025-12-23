@@ -12,7 +12,10 @@ import { ToastrService } from 'ngx-toastr';
 import { CommonModule } from '@angular/common';
 import { PhotoEditorComponent } from "../photo-editor/photo-editor.component";
 import { PassionsSelectorComponent } from '../passions-selector/passions-selector.component';
+import { LanguagesSelectorComponent } from '../languages-selector/languages-selector.component';
 import { SpotifySearchComponent } from '../spotify-search/spotify-search.component';
+import { SwipeCardComponent } from '../../shared/swipe-card/swipe-card.component';
+import { ProfilePreviewComponent } from '../../shared/profile-preview/profile-preview.component';
 import { TimeagoPipe } from '../../_pipes/timeago.pipe';
 import { Router } from '@angular/router';
 import { Prompt } from '../../_models/prompt';
@@ -40,25 +43,25 @@ import {
 @Component({
   selector: 'app-member-edit',
   standalone: true,
-  imports: [FormsModule, CommonModule, PhotoEditorComponent, PassionsSelectorComponent, SpotifySearchComponent, TimeagoPipe],
+  imports: [FormsModule, CommonModule, PhotoEditorComponent, PassionsSelectorComponent, LanguagesSelectorComponent, SpotifySearchComponent, SwipeCardComponent, ProfilePreviewComponent, TimeagoPipe],
   templateUrl: './member-edit.component.html',
   styleUrl: './member-edit.component.scss'
 })
 export class MemberEditComponent implements OnInit, AfterViewInit {
 
   @ViewChild('editForm') editForm: NgForm | undefined;
-  
-  @HostListener('window:beforeunload', ['$event']) unloadNotification($event: any){
-    if(this.editForm?.dirty){
+
+  @HostListener('window:beforeunload', ['$event']) unloadNotification($event: any) {
+    if (this.editForm?.dirty) {
       $event.returnValue = true;
     }
   }
-  
+
   member: Member | undefined;
   user: User | null = null;
   currentUser: User | null = null;
   activeTab: 'edit' | 'preview' = 'edit';
-  
+
   // Settings
   hasBio = false;
   keyboardShortcuts = false;
@@ -67,7 +70,7 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
   isEnhancing = false;
   originalText = '';
   isAnalyzing = false;
-  
+
   // Constants for dropdowns
   RELATIONSHIP_GOALS = RELATIONSHIP_GOALS;
   LANGUAGES = LANGUAGES;
@@ -86,26 +89,30 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
   GENDER_OPTIONS = GENDER_OPTIONS;
   COMMON_PASSIONS = COMMON_PASSIONS;
   PROFILE_PROMPTS = PROFILE_PROMPTS;
-  
+
   // Modal states
   showPassionsModal = false;
   showLanguagesModal = false;
   showSpotifyAnthemModal = false;
   showSpotifyArtistsModal = false;
-  
+  showProfilePreviewModal = false;
+
   // Location detection state
   isDetectingLocation = false;
   locationError: string | null = null;
-  
+
   // Spotify state
   selectedAnthem: SpotifyTrack | null = null;
   selectedArtists: SpotifyArtist[] = [];
   anthemEmbedUrl: SafeResourceUrl | null = null;
-  
+
   // Blocked users state
   blockedUsers: any[] = [];
   isLoadingBlockedUsers = false;
-  
+
+  // Preview card navigation state
+
+
   private accountService: AccountService = inject(AccountService);
   private membersService: MembersService = inject(MembersService);
   private machineLearningService: MachineLearningService = inject(MachineLearningService);
@@ -114,8 +121,8 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
   private sanitizer: DomSanitizer = inject(DomSanitizer);
   private toastr: ToastrService = inject(ToastrService);
   private router: Router = inject(Router);
-  
-  constructor(){
+
+  constructor() {
     this.accountService.currentUser$.pipe(take(1)).subscribe({
       next: user => {
         this.user = user;
@@ -148,10 +155,10 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
           this.member.country = location.country;
           this.member.latitude = location.latitude;
           this.member.longitude = location.longitude;
-          
+
           // Automatically save location to database
           this.saveLocationUpdate();
-          
+
           this.toastr.success(`Location detected: ${location.city}, ${location.country}`);
         }
       },
@@ -189,25 +196,25 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
     });
   }
 
-  loadMember(){
-    if(!this.user) return;
+  loadMember() {
+    if (!this.user) return;
     this.membersService.getMember(this.user.username).subscribe({
       next: member => {
         this.member = member;
-        if(!this.member) return;
+        if (!this.member) return;
         // Initialize arrays if undefined
-        if(!this.member.passions) this.member.passions = [];
-        if(!this.member.languages) this.member.languages = [];
-        if(!this.member.prompts) this.member.prompts = [];
-        if(!this.member.spotifyArtists) this.member.spotifyArtists = [];
+        if (!this.member.passions) this.member.passions = [];
+        if (!this.member.languages) this.member.languages = [];
+        if (!this.member.prompts) this.member.prompts = [];
+        if (!this.member.spotifyArtists) this.member.spotifyArtists = [];
         // Initialize enableDiscovery if undefined
-        if(this.member.enableDiscovery === undefined) this.member.enableDiscovery = true;
+        if (this.member.enableDiscovery === undefined) this.member.enableDiscovery = true;
         // Store original text for revert functionality
         this.originalText = this.member.introduction || '';
-        
+
         // Load Spotify anthem if exists
         this.loadSpotifyAnthem();
-        
+
         // Load Spotify artists if exists
         this.loadSpotifyArtists();
       }
@@ -335,9 +342,9 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
     });
   }
 
-  updateMember(){
-    if(!this.member) return;
-    
+  updateMember() {
+    if (!this.member) return;
+
     // Prepare update data - only send fields that can be updated
     const updateData: any = {
       introduction: this.member.introduction,
@@ -367,6 +374,7 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
       prompts: this.member.prompts || [],
       spotifyAnthem: this.member.spotifyAnthem,
       spotifyArtists: this.member.spotifyArtists || [],
+      spotifyArtistsData: this.member.spotifyArtistsData || [],
       hideAge: this.member.hideAge || false,
       hideDistance: this.member.hideDistance || false,
       enableDiscovery: this.member.enableDiscovery !== undefined ? this.member.enableDiscovery : true,
@@ -374,7 +382,7 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
       latitude: this.member.latitude,
       longitude: this.member.longitude
     };
-    
+
     this.membersService.updateMember(updateData as any).subscribe({
       next: _ => {
         this.toastr.success('Profile updated successfully');
@@ -388,84 +396,100 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
     });
   }
 
-  addPrompt(){
-    if(!this.member) return;
-    if(!this.member.prompts) this.member.prompts = [];
-    if(this.member.prompts.length < 3) {
+  addPrompt() {
+    if (!this.member) return;
+    if (!this.member.prompts) this.member.prompts = [];
+    if (this.member.prompts.length < 3) {
       this.member.prompts.push({ question: '', answer: '' });
     }
   }
 
-  removePrompt(index: number){
-    if(this.member?.prompts) {
+  removePrompt(index: number) {
+    if (this.member?.prompts) {
       this.member.prompts.splice(index, 1);
     }
   }
 
-  openPassionsModal(){
+  openPassionsModal() {
     this.showPassionsModal = true;
   }
 
-  closePassionsModal(){
+  closePassionsModal() {
     this.showPassionsModal = false;
   }
 
-  addPassion(passion: string){
-    if(!this.member) return;
-    if(!this.member.passions) this.member.passions = [];
-    if(this.member.passions.length < 5 && !this.member.passions.includes(passion)) {
+  addPassion(passion: string) {
+    if (!this.member) return;
+    if (!this.member.passions) this.member.passions = [];
+    if (this.member.passions.length < 5 && !this.member.passions.includes(passion)) {
       this.member.passions.push(passion);
     }
   }
 
-  removePassion(passion: string){
-    if(this.member?.passions) {
+  removePassion(passion: string) {
+    if (this.member?.passions) {
       const index = this.member.passions.indexOf(passion);
-      if(index > -1) {
+      if (index > -1) {
         this.member.passions.splice(index, 1);
       }
     }
   }
 
-  openLanguagesModal(){
+  openLanguagesModal() {
     this.showLanguagesModal = true;
   }
 
-  closeLanguagesModal(){
+  closeLanguagesModal() {
     this.showLanguagesModal = false;
   }
 
-  addLanguage(language: string){
-    if(!this.member) return;
-    if(!this.member.languages) this.member.languages = [];
-    if(!this.member.languages.includes(language)) {
+  addLanguage(language: string) {
+    if (!this.member) return;
+    if (!this.member.languages) this.member.languages = [];
+    if (!this.member.languages.includes(language)) {
       this.member.languages.push(language);
     }
   }
 
-  removeLanguage(language: string){
-    if(this.member?.languages) {
+  removeLanguage(language: string) {
+    if (this.member?.languages) {
       const index = this.member.languages.indexOf(language);
-      if(index > -1) {
+      if (index > -1) {
         this.member.languages.splice(index, 1);
       }
     }
   }
 
-  openSpotifyAnthemModal(){
+  onLanguagesChange(languages: string[]) {
+    if (this.member) {
+      this.member.languages = languages;
+      this.editForm?.form.markAsDirty();
+      this.closeLanguagesModal();
+    }
+  }
+
+  openSpotifyAnthemModal() {
     this.showSpotifyAnthemModal = true;
   }
 
-  closeSpotifyAnthemModal(){
+  closeSpotifyAnthemModal() {
     this.showSpotifyAnthemModal = false;
   }
 
-  openSpotifyArtistsModal(){
+  openSpotifyArtistsModal() {
     this.showSpotifyArtistsModal = true;
   }
 
-  closeSpotifyArtistsModal(){
+  closeSpotifyArtistsModal() {
     this.showSpotifyArtistsModal = false;
+  }
+
+  openProfilePreviewModal() {
+    this.showProfilePreviewModal = true;
+  }
+
+  closeProfilePreviewModal() {
+    this.showProfilePreviewModal = false;
   }
 
   onAnthemSelected(track: SpotifyTrack): void {
@@ -531,22 +555,22 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
     }
   }
 
-  logout(){
+  logout() {
     this.accountService.logout();
     this.router.navigateByUrl('/');
   }
 
   calculateProfileCompletion(): number {
-    if(!this.member) return 0;
+    if (!this.member) return 0;
     let completed = 0;
     let total = 0;
-    
+
     // Basic fields
     total += 3;
-    if(this.member.introduction) completed++;
-    if(this.member.lookingFor) completed++;
-    if(this.member.city) completed++;
-    
+    if (this.member.introduction) completed++;
+    if (this.member.lookingFor) completed++;
+    if (this.member.city) completed++;
+
     // New fields (each worth 3%)
     const fields = [
       'height', 'relationshipGoal', 'zodiac', 'education', 'familyPlans',
@@ -554,22 +578,22 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
       'smoking', 'workout', 'dietaryPreference', 'sleepingHabits', 'jobTitle',
       'company', 'school'
     ];
-    
+
     fields.forEach(field => {
       total += 3;
-      if((this.member as any)[field]) completed += 3;
+      if ((this.member as any)[field]) completed += 3;
     });
-    
+
     // Languages, Passions, Prompts
     total += 3;
-    if(this.member.languages && this.member.languages.length > 0) completed += 3;
-    
+    if (this.member.languages && this.member.languages.length > 0) completed += 3;
+
     total += 15;
-    if(this.member.passions && this.member.passions.length >= 3) completed += 15;
-    
+    if (this.member.passions && this.member.passions.length >= 3) completed += 15;
+
     total += 3;
-    if(this.member.prompts && this.member.prompts.length > 0) completed += 3;
-    
+    if (this.member.prompts && this.member.prompts.length > 0) completed += 3;
+
     return Math.round((completed / total) * 100);
   }
 
@@ -610,7 +634,7 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-    
+
     if (diffDays === 0) return 'today';
     if (diffDays === 1) return 'yesterday';
     if (diffDays < 7) return `${diffDays} days ago`;
@@ -633,4 +657,6 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
     }
     return [];
   }
+
+
 }

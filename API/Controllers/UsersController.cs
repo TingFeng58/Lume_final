@@ -8,6 +8,7 @@ using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 
 namespace API.Controllers
@@ -22,6 +23,7 @@ namespace API.Controllers
         private readonly UserManager<AppUser> _userManager;
         private readonly IConfiguration _config;
         private readonly ILogger<UsersController> _logger;
+        private readonly Data.DataContext _context;
 
         public UsersController(
             IUnitOfWork uow, 
@@ -30,7 +32,8 @@ namespace API.Controllers
             IFaceVerificationService faceService,
             UserManager<AppUser> userManager,
             IConfiguration config,
-            ILogger<UsersController> logger)
+            ILogger<UsersController> logger,
+            Data.DataContext context)
         {
             _uow = uow;
             _mapper = mapper;
@@ -39,6 +42,7 @@ namespace API.Controllers
             _userManager = userManager;
             _config = config;
             _logger = logger;
+            _context = context;
         }
 
         [HttpGet]
@@ -93,11 +97,27 @@ namespace API.Controllers
 
             if(user == null) return NotFound();
 
+            // Check if email is being changed and if the new email already exists
+            if (!string.IsNullOrEmpty(memberUpdateDto.Email) && 
+                !memberUpdateDto.Email.Equals(user.Email, StringComparison.OrdinalIgnoreCase))
+            {
+                var normalizedEmail = memberUpdateDto.Email.ToLower().Trim();
+                var existingUserWithEmail = await _userManager.FindByEmailAsync(normalizedEmail);
+                
+                if (existingUserWithEmail != null && existingUserWithEmail.Id != user.Id)
+                {
+                    return BadRequest(new { 
+                        message = "This email address is already registered. Please try a different email.",
+                        code = "EMAIL_ALREADY_EXISTS"
+                    });
+                }
+            }
+
             _mapper.Map(memberUpdateDto, user);
 
             if(await _uow.Complete()) return NoContent();
 
-            return BadRequest("Failed to update user.");
+            return BadRequest(new { message = "Failed to update user. Please try again." });
         }
 
         [HttpPost("add-photo")]
@@ -357,7 +377,7 @@ namespace API.Controllers
         }
 
         [HttpPost("report/{username}")]
-        public async Task<ActionResult> ReportUser(string username, [FromBody] ReportUserDto reportDto)
+        public async Task<ActionResult> ReportUser(string username, [FromForm] string reason, [FromForm] string description, IFormFile screenshot)
         {
             var currentUsername = User.GetUsername();
             var currentUser = await _uow.UserRepository.GetUserByUsernameAsync(currentUsername);
@@ -372,15 +392,31 @@ namespace API.Controllers
             if(currentUser.UserName == username)
                 return BadRequest("You cannot report yourself.");
 
-            if(string.IsNullOrWhiteSpace(reportDto?.Reason))
+            if(string.IsNullOrWhiteSpace(reason))
                 return BadRequest("Report reason is required.");
+
+            string screenshotUrl = null;
+            string screenshotPublicId = null;
+
+            // Upload screenshot if provided
+            if (screenshot != null)
+            {
+                var uploadResult = await _photoService.AddPhotoAsync(screenshot);
+                if (uploadResult.Error == null)
+                {
+                    screenshotUrl = uploadResult.SecureUrl.AbsoluteUri;
+                    screenshotPublicId = uploadResult.PublicId;
+                }
+            }
 
             // Store report in database
             var report = await _uow.ReportRepository.CreateReportAsync(
                 currentUser.Id,
                 userToReport.Id,
-                reportDto.Reason,
-                reportDto.Description ?? ""
+                reason,
+                description ?? "",
+                screenshotUrl,
+                screenshotPublicId
             );
 
             if(report == null)
@@ -558,6 +594,53 @@ namespace API.Controllers
             {
                 return BadRequest(new { message = $"Failed to update notification preferences: {ex.Message}" });
             }
+        }
+
+        /// <summary>
+        /// Get current user's rejected photos with reasons
+        /// </summary>
+        [HttpGet("photo-rejections")]
+        public async Task<ActionResult<IEnumerable<PhotoRejectionDto>>> GetMyPhotoRejections()
+        {
+            var currentUsername = User.GetUsername();
+            var user = await _userManager.FindByNameAsync(currentUsername);
+            if (user == null) return Unauthorized();
+
+            var rejections = await _context.PhotoRejections
+                .Where(r => r.AppUserId == user.Id)
+                .OrderByDescending(r => r.RejectedAt)
+                .Select(r => new PhotoRejectionDto
+                {
+                    Id = r.Id,
+                    ThumbnailUrl = r.ThumbnailUrl,
+                    Reason = r.Reason,
+                    RejectedAt = r.RejectedAt,
+                    IsRead = r.IsRead
+                })
+                .ToListAsync();
+
+            return Ok(rejections);
+        }
+
+        /// <summary>
+        /// Mark a rejection as read
+        /// </summary>
+        [HttpPut("photo-rejections/{rejectionId}/read")]
+        public async Task<ActionResult> MarkRejectionAsRead(int rejectionId)
+        {
+            var currentUsername = User.GetUsername();
+            var user = await _userManager.FindByNameAsync(currentUsername);
+            if (user == null) return Unauthorized();
+
+            var rejection = await _context.PhotoRejections.FindAsync(rejectionId);
+            if (rejection == null) return NotFound();
+            
+            // Ensure user owns this rejection
+            if (rejection.AppUserId != user.Id) return Forbid();
+            
+            rejection.IsRead = true;
+            await _context.SaveChangesAsync();
+            return Ok();
         }
     }
 

@@ -18,56 +18,56 @@ export class AccountService {
 
   private currentUserSource = new BehaviorSubject<User | null>(null);
   currentUser$ = this.currentUserSource.asObservable();
-  
-  constructor() {}
 
-  login(model: any){
+  constructor() { }
+
+  login(model: any) {
     return this.http.post<User>(this.baseUrl + "account/login", model).pipe(
       map(user => {
-          if(user){
-            this.setCurrentUser(user);
-            return user;
-          }
+        if (user) {
+          this.setCurrentUser(user);
           return user;
         }
+        return user;
+      }
       )
     )
   }
 
-  register(model: any){
+  register(model: any) {
     return this.http.post<User>(this.baseUrl + "account/register", model).pipe(
       map(user => {
-          if(user){
-            this.setCurrentUser(user);
-            return user;
-          }
+        if (user) {
+          this.setCurrentUser(user);
           return user;
         }
+        return user;
+      }
       )
     )
   }
 
-  logout(){
-    if (isPlatformBrowser(this.platformId)){
+  logout() {
+    if (isPlatformBrowser(this.platformId)) {
       localStorage.removeItem("user");
     }
     this.currentUserSource.next(null);
     this.presenceService.stopHubConnection();
   }
 
-  setCurrentUser(user: User){
+  setCurrentUser(user: User) {
     user.roles = [];
     const roles = this.getDecodedToken(user.token).role;
-    Array.isArray(roles) ? user.roles = roles: user.roles.push(roles);
-    
-    if (isPlatformBrowser(this.platformId)){
+    Array.isArray(roles) ? user.roles = roles : user.roles.push(roles);
+
+    if (isPlatformBrowser(this.platformId)) {
       localStorage.setItem("user", JSON.stringify(user));
     }
     this.currentUserSource.next(user);
     this.presenceService.createHubConnection(user);
   }
 
-  getDecodedToken(token: string){
+  getDecodedToken(token: string) {
     return JSON.parse(atob(token.split('.')[1]));
   }
 
@@ -92,18 +92,23 @@ export class AccountService {
   }
 
   googleLogin(googleUser: { googleId: string; email: string; name: string; imageUrl?: string }) {
-    return this.http.post<User>(this.baseUrl + 'account/google-login', {
+    return this.http.post<any>(this.baseUrl + 'account/google-login', {
       GoogleId: googleUser.googleId,
       Email: googleUser.email,
       Name: googleUser.name,
       PhotoUrl: googleUser.imageUrl || ''
     }).pipe(
-      map(user => {
-        if (user) {
-          this.setCurrentUser(user);
-          return user;
+      map(response => {
+        // Check if this is a needsRegistration response (new user)
+        if (response && response.needsRegistration) {
+          // Return as-is without calling setCurrentUser
+          return response;
         }
-        return user;
+        // Existing user - set current user
+        if (response && response.token) {
+          this.setCurrentUser(response);
+        }
+        return response;
       })
     );
   }
@@ -116,5 +121,13 @@ export class AccountService {
         return true;
       })
     );
+  }
+
+  verifyEmailCode(email: string, code: string) {
+    return this.http.post<any>(this.baseUrl + 'account/verify-email-code', { email, code });
+  }
+
+  resendVerificationEmail(email: string) {
+    return this.http.post<any>(this.baseUrl + 'account/resend-verification-email', { email });
   }
 }

@@ -48,7 +48,7 @@
                 <th>Reporter</th>
                 <th>Reported User</th>
                 <th>Reason</th>
-                <th>Description</th>
+                <th>Screenshot</th>
                 <th>Status</th>
                 <th>Date</th>
                 <th>Actions</th>
@@ -75,7 +75,14 @@
                     </div>
                   </td>
                   <td>{{ report.reason }}</td>
-                  <td>{{ report.description }}</td>
+                  <td>
+                    @if(report.screenshotUrl) {
+                      <img [src]="report.screenshotUrl" alt="Evidence" class="screenshot-thumb" 
+                        (click)="viewScreenshot(report.screenshotUrl)">
+                    } @else {
+                      <span class="text-muted">-</span>
+                    }
+                  </td>
                   <td>
                     <span class="badge" [ngClass]="getStatusBadgeClass(report.status)">
                       {{ report.status }}
@@ -140,8 +147,16 @@
                 <strong>Reason:</strong> {{ selectedReport.reason }}
               </div>
               <div class="detail-row">
-                <strong>Description:</strong> {{ selectedReport.description }}
+                <strong>Description:</strong> {{ selectedReport.description || 'No description provided' }}
               </div>
+              @if(selectedReport.screenshotUrl) {
+                <div class="detail-row">
+                  <strong>Screenshot Evidence:</strong>
+                  <div class="screenshot-preview mt-2">
+                    <img [src]="selectedReport.screenshotUrl" alt="Evidence screenshot" class="screenshot-full">
+                  </div>
+                </div>
+              }
               <div class="detail-row">
                 <strong>Status:</strong> 
                 <span class="badge" [ngClass]="getStatusBadgeClass(selectedReport.status)">

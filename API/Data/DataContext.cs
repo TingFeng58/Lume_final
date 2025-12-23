@@ -15,6 +15,7 @@ public class DataContext : IdentityDbContext<AppUser, AppRole, int,
 
     public DbSet<UserLike> Likes { get; set; }
     public DbSet<Message> Messages { get; set; }
+    public DbSet<MessageReaction> MessageReactions { get; set; }
     public DbSet<Group> Groups { get; set; }
     public DbSet<Connection> Connections { get; set; }
     public DbSet<Photo> Photos { get; set; }
@@ -22,6 +23,7 @@ public class DataContext : IdentityDbContext<AppUser, AppRole, int,
     public DbSet<UserBlock> UserBlocks { get; set; }
     public DbSet<UserHide> UserHides { get; set; }
     public DbSet<UnsuspendRequest> UnsuspendRequests { get; set; }
+    public DbSet<PhotoRejection> PhotoRejections { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -63,6 +65,31 @@ public class DataContext : IdentityDbContext<AppUser, AppRole, int,
             .HasOne(u => u.Sender)
             .WithMany(m => m.MessagesSent)
             .OnDelete(DeleteBehavior.Restrict);
+        
+        // Message self-reference for replies
+        builder.Entity<Message>()
+            .HasOne(m => m.ReplyToMessage)
+            .WithMany()
+            .HasForeignKey(m => m.ReplyToMessageId)
+            .OnDelete(DeleteBehavior.SetNull);
+        
+        // MessageReaction configuration
+        builder.Entity<MessageReaction>()
+            .HasOne(r => r.Message)
+            .WithMany(m => m.Reactions)
+            .HasForeignKey(r => r.MessageId)
+            .OnDelete(DeleteBehavior.Cascade);
+        
+        builder.Entity<MessageReaction>()
+            .HasOne(r => r.User)
+            .WithMany()
+            .HasForeignKey(r => r.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        
+        // Prevent duplicate reactions from same user with same emoji on same message
+        builder.Entity<MessageReaction>()
+            .HasIndex(r => new { r.MessageId, r.UserId, r.Emoji })
+            .IsUnique();
         
         builder.Entity<Photo>()
             .HasQueryFilter(p => p.IsApproved);

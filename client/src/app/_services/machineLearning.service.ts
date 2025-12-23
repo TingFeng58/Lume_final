@@ -43,7 +43,7 @@ export interface ProfileTextEnhancementResponse {
 export class MachineLearningService {
   apiUrl = environment.machineLearningUrl;
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient) { }
 
   analyzeSentimentBatch(
     payload: SentimentPayload[]
@@ -156,7 +156,7 @@ export class MachineLearningService {
 
   private getFallbackQuickReplies(messages: Message[], lastMessage: Message | null): string[] {
     const lastMessageText = lastMessage?.content?.toLowerCase() || '';
-    
+
     if (lastMessageText.includes('meet') || lastMessageText.includes('coffee') || lastMessageText.includes('date')) {
       return [
         "That sounds great! I'd love to meet up ☕",

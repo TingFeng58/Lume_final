@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, output } from '@angular/core';
+import { Component, OnInit, OnChanges, SimpleChanges, inject, output, input } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 import { AccountService } from '../_services/account.service';
 import { TextInputComponent } from "../_forms/text-input/text-input.component";
@@ -14,7 +14,7 @@ import { FaceCaptureModalComponent } from '../modals/face-capture-modal/face-cap
   styleUrl: './register.component.scss',
   imports: [ReactiveFormsModule, TextInputComponent, DatePickerComponent]
 })
-export class RegisterComponent implements OnInit {
+export class RegisterComponent implements OnInit, OnChanges {
   private accountService = inject(AccountService);
   private fb = inject(FormBuilder);
   private router = inject(Router);
@@ -24,16 +24,35 @@ export class RegisterComponent implements OnInit {
   maxDate = new Date();
   validationErrors: string[] | undefined;
 
+  // Google sign-up inputs from parent component
+  googleEmail = input<string | null>(null);
+  googleId = input<string | null>(null);
+  googleName = input<string | null>(null);
+
+  get isGoogleSignUp(): boolean {
+    return !!(this.googleEmail() && this.googleId());
+  }
+
   ngOnInit(): void {
     this.initializeForm();
-    this.maxDate.setFullYear(this.maxDate.getFullYear() - 18)
+    this.maxDate.setFullYear(this.maxDate.getFullYear() - 18);
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    // Reinitialize form when inputs change
+    if (changes['googleEmail'] || changes['googleId'] || changes['googleName']) {
+      this.initializeForm();
+    }
   }
 
   initializeForm() {
+    const name = this.googleName();
+    const email = this.googleEmail();
+
     this.registerForm = this.fb.group({
       gender: ['male'],
-      username: ['', Validators.required],
-      email: ['', [Validators.required, Validators.email]],
+      username: [name ? name.toLowerCase().replace(/\s+/g, '') : '', Validators.required],
+      email: [{ value: email || '', disabled: this.isGoogleSignUp }, [Validators.required, Validators.email]],
       dateOfBirth: ['', Validators.required],
       password: ['', [
         Validators.required,
@@ -44,7 +63,7 @@ export class RegisterComponent implements OnInit {
     });
     this.registerForm.controls['password'].valueChanges.subscribe({
       next: () => this.registerForm.controls['confirmPassword'].updateValueAndValidity()
-    })
+    });
   }
 
   matchValues(matchTo: string): ValidatorFn {
@@ -55,11 +74,41 @@ export class RegisterComponent implements OnInit {
 
   register() {
     const dob = this.getDateOnly(this.registerForm.get('dateOfBirth')?.value);
-    this.registerForm.patchValue({ dateOfBirth: dob });
-    this.accountService.register(this.registerForm.value).subscribe({
-      next: (user) => {
-        // Show face capture modal after successful registration
-        this.showFaceCaptureModal(user);
+
+    // Get form values including disabled fields
+    const formData = this.registerForm.getRawValue();
+    formData.dateOfBirth = dob;
+
+    // Add googleId if this is a Google sign-up
+    const gId = this.googleId();
+    if (this.isGoogleSignUp && gId) {
+      formData.googleId = gId;
+    }
+
+    this.accountService.register(formData).subscribe({
+      next: (response: any) => {
+        // Check if this is a Google sign-up (returns token directly)
+        if (response?.token) {
+          // Google sign-up - set user and redirect
+          this.accountService.setCurrentUser(response);
+          this.router.navigateByUrl('/members');
+          return;
+        }
+
+        // Check if email verification is required (regular sign-up)
+        if (response?.emailVerificationRequired) {
+          // Redirect to verification pending page
+          this.router.navigate(['/verify-email-pending'], {
+            queryParams: {
+              email: response.email,
+              username: response.username
+            }
+          });
+          return;
+        }
+
+        // Fallback: Show face capture modal for legacy flow
+        this.showFaceCaptureModal(response);
       },
       error: error => this.validationErrors = error
     })

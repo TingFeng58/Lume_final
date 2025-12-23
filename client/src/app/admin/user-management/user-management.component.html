@@ -80,44 +80,95 @@
                   </td>
                   <td>{{ user.email }}</td>
                   <td>
-                    @for(role of getDisplayRoles(user.roles); track role) {
-                      <span class="badge bg-primary me-1">{{ role }}</span>
-                    }
+                    <!-- Inline Role Dropdown -->
+                    <div class="dropdown">
+                      <button class="btn btn-sm dropdown-toggle p-0 border-0" type="button" 
+                        data-bs-toggle="dropdown" aria-expanded="false">
+                        @for(role of getDisplayRoles(user.roles); track role) {
+                          <span class="badge bg-primary me-1">{{ role }}</span>
+                        }
+                      </button>
+                      <ul class="dropdown-menu dropdown-menu-sm">
+                        <li><a class="dropdown-item" (click)="changeRole(user, 'Member')">
+                          <i class="fas fa-user me-2"></i>Member
+                        </a></li>
+                        <li><a class="dropdown-item" (click)="changeRole(user, 'Admin')">
+                          <i class="fas fa-user-shield me-2"></i>Admin
+                        </a></li>
+                      </ul>
+                    </div>
                   </td>
                   <td>
-                    <span class="badge" [ngClass]="user.isVerified ? 'bg-success' : 'bg-secondary'">
-                      {{ user.isVerified ? 'Verified' : 'Not Verified' }}
-                    </span>
+                    <!-- Inline Verified Dropdown -->
+                    <div class="dropdown">
+                      <button class="btn btn-sm dropdown-toggle p-0 border-0" type="button" 
+                        data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="badge" [ngClass]="user.isVerified ? 'bg-success' : 'bg-secondary'">
+                          {{ user.isVerified ? 'Verified' : 'Not Verified' }}
+                        </span>
+                      </button>
+                      <ul class="dropdown-menu dropdown-menu-sm">
+                        <li><a class="dropdown-item" (click)="setVerification(user, true)">
+                          <i class="fas fa-check-circle text-success me-2"></i>Verified
+                        </a></li>
+                        <li><a class="dropdown-item" (click)="setVerification(user, false)">
+                          <i class="fas fa-times-circle text-secondary me-2"></i>Not Verified
+                        </a></li>
+                      </ul>
+                    </div>
                   </td>
                   <td>
-                    <span class="badge" [ngClass]="getStatusBadgeClass(user.status)">
-                      {{ user.status }}
-                    </span>
+                    <!-- Inline Status Dropdown -->
+                    <div class="dropdown">
+                      <button class="btn btn-sm dropdown-toggle p-0 border-0" type="button" 
+                        data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="badge" [ngClass]="getStatusBadgeClass(user.status)">
+                          {{ user.status }}
+                        </span>
+                      </button>
+                      <ul class="dropdown-menu dropdown-menu-sm">
+                        <li><a class="dropdown-item" (click)="setStatus(user, 'Active')">
+                          <i class="fas fa-check text-success me-2"></i>Active
+                        </a></li>
+                        <li><a class="dropdown-item" (click)="setStatus(user, 'Suspended')">
+                          <i class="fas fa-pause text-warning me-2"></i>Suspended
+                        </a></li>
+                        <li><a class="dropdown-item" (click)="setStatus(user, 'Banned')">
+                          <i class="fas fa-ban text-danger me-2"></i>Banned
+                        </a></li>
+                      </ul>
+                    </div>
                   </td>
                   <td>{{ user.created | date:'shortDate' }}</td>
                   <td>
-                    <div class="btn-group">
-                      <button class="btn btn-sm btn-outline-primary" (click)="openRolesModal(user)">
-                        Edit
+                    <!-- Actions Dropdown -->
+                    <div class="dropdown">
+                      <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" 
+                        data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fas fa-ellipsis-v"></i>
                       </button>
-                      <button class="btn btn-sm" 
-                        [ngClass]="user.isVerified ? 'btn-outline-warning' : 'btn-outline-success'"
-                        (click)="toggleVerification(user)">
-                        {{ user.isVerified ? 'Unverify' : 'Verify' }}
-                      </button>
-                      @if(user.status === 'Active') {
-                        <button class="btn btn-sm btn-outline-warning" (click)="suspendUser(user)">
-                          Suspend
-                        </button>
-                        <button class="btn btn-sm btn-outline-danger" (click)="banUser(user)">
-                          Ban
-                        </button>
-                      }
-                      @if(user.status === 'Suspended' || user.status === 'Banned') {
-                        <button class="btn btn-sm btn-outline-success" (click)="activateUser(user)">
-                          Activate
-                        </button>
-                      }
+                      <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" (click)="openRolesModal(user)">
+                          <i class="fas fa-edit me-2"></i>Edit Roles
+                        </a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" (click)="toggleVerification(user)">
+                          <i class="fas fa-check-circle me-2"></i>{{ user.isVerified ? 'Unverify' : 'Verify' }}
+                        </a></li>
+                        @if(user.status === 'Active') {
+                          <li><a class="dropdown-item text-warning" (click)="suspendUser(user)">
+                            <i class="fas fa-pause me-2"></i>Suspend
+                          </a></li>
+                          <li><a class="dropdown-item text-danger" (click)="banUser(user)">
+                            <i class="fas fa-ban me-2"></i>Ban
+                          </a></li>
+                        }
+                        @if(user.status === 'Suspended' || user.status === 'Banned') {
+                          <li><a class="dropdown-item text-success" (click)="activateUser(user)">
+                            <i class="fas fa-check me-2"></i>Activate
+                          </a></li>
+                        }
+                      </ul>
                     </div>
                   </td>
                 </tr>

@@ -12,6 +12,8 @@ namespace API.Entities
         public AppUser ReportedUser { get; set; }
         public string Reason { get; set; }
         public string Description { get; set; }
+        public string ScreenshotUrl { get; set; }  // URL of attached screenshot
+        public string ScreenshotPublicId { get; set; }  // Cloudinary public ID
         public ReportStatus Status { get; set; } = ReportStatus.Pending;
         public DateTime Created { get; set; } = DateTime.UtcNow;
         public DateTime? ResolvedAt { get; set; }

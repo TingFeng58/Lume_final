@@ -152,4 +152,8 @@ export class ReportsComponent implements OnInit {
   getResolvedCount(): number {
     return this.reports.filter(r => r.status === 'Resolved').length;
   }
+
+  viewScreenshot(url: string) {
+    window.open(url, '_blank');
+  }
 }

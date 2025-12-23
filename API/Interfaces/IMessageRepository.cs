@@ -17,5 +17,13 @@ namespace API.Interfaces
         Task<Connection> GetConnection(string connectionId);
         Task<Group> GetMessagegroup(string groupName);
         Task<Group> GetGroupForConnection(string connectionId);
+        
+        // Reaction methods
+        void AddReaction(MessageReaction reaction);
+        void RemoveReaction(MessageReaction reaction);
+        Task<MessageReaction> GetReaction(int messageId, int userId, string emoji);
+        
+        // Message count for pre-match limit
+        Task<int> GetMessageCountBetweenUsers(int senderId, int recipientId);
     }
 }

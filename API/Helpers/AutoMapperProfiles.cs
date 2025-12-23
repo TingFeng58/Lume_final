@@ -90,7 +90,16 @@ namespace API.Helpers
                 .ForMember(d => d.SenderPhotoUrl, 
                     o => o.MapFrom(s => s.Sender.Photos.FirstOrDefault(x => x.IsMain).Url))
                 .ForMember(d => d.RecipientPhotoUrl, 
-                    o => o.MapFrom(s => s.Recipient.Photos.FirstOrDefault(x => x.IsMain).Url));
+                    o => o.MapFrom(s => s.Recipient.Photos.FirstOrDefault(x => x.IsMain).Url))
+                .ForMember(d => d.Reactions,
+                    o => o.MapFrom(s => s.Reactions))
+                .ForMember(d => d.ReplyToMessage,
+                    o => o.MapFrom(s => s.ReplyToMessage));
+
+            CreateMap<Message, ReplyMessageDto>();
+            
+            CreateMap<MessageReaction, MessageReactionDto>()
+                .ForMember(d => d.Username, o => o.MapFrom(s => s.User.UserName));
 
             CreateMap<DateTime, DateTime>().ConvertUsing(d => DateTime.SpecifyKind(d, DateTimeKind.Utc));
             CreateMap<DateTime?, DateTime?>().ConvertUsing(d => d.HasValue ? 

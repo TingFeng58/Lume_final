@@ -101,6 +101,63 @@ export class UserManagementComponent implements OnInit {
     });
   }
 
+  // New inline dropdown methods
+  changeRole(user: UserWithDetails, newRole: string) {
+    const newRoles = [newRole];
+    if (JSON.stringify(newRoles.sort()) === JSON.stringify(user.roles.sort())) return;
+    
+    this.adminService.updatedUserRoles(user.username, newRoles).subscribe({
+      next: roles => {
+        user.roles = roles;
+        this.toastr.success(`Role changed to ${newRole}`);
+      },
+      error: () => this.toastr.error('Failed to change role')
+    });
+  }
+
+  setVerification(user: UserWithDetails, verified: boolean) {
+    if (user.isVerified === verified) return;
+    
+    this.adminService.toggleUserVerification(user.username).subscribe({
+      next: result => {
+        user.isVerified = result.isVerified;
+        this.toastr.success(`User ${result.isVerified ? 'verified' : 'unverified'}`);
+      },
+      error: () => this.toastr.error('Failed to update verification')
+    });
+  }
+
+  setStatus(user: UserWithDetails, status: string) {
+    if (user.status === status) return;
+    
+    if (status === 'Active') {
+      this.adminService.activateUser(user.username).subscribe({
+        next: result => {
+          user.status = result.status;
+          this.toastr.success('User activated');
+        },
+        error: () => this.toastr.error('Failed to activate user')
+      });
+    } else if (status === 'Suspended') {
+      this.adminService.suspendUser(user.username).subscribe({
+        next: result => {
+          user.status = result.status;
+          this.toastr.success('User suspended');
+        },
+        error: () => this.toastr.error('Failed to suspend user')
+      });
+    } else if (status === 'Banned') {
+      if (!confirm(`Are you sure you want to ban ${user.username}?`)) return;
+      this.adminService.banUser(user.username).subscribe({
+        next: result => {
+          user.status = result.status;
+          this.toastr.success('User banned');
+        },
+        error: () => this.toastr.error('Failed to ban user')
+      });
+    }
+  }
+
   suspendUser(user: UserWithDetails) {
     if (!confirm(`Are you sure you want to suspend ${user.username}?`)) return;
 

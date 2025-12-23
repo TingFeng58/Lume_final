@@ -73,8 +73,9 @@
                   <img [src]="user.photoUrl || '/assets/user.png'" alt="User" class="user-avatar"
                     onerror="this.src='/assets/user.png'">
                   <div>
-                    <h6>{{ user.knownAs || user.username }}</h6>
-                    <small class="text-muted">ID: #{{ user.id }}</small>
+                    <h6>{{ user.knownAs }}</h6>
+                    <small class="text-muted">&#64;{{ user.username }} <span class="mx-1">•</span> ID: #{{ user.id
+                      }}</small>
                   </div>
                 </div>
               </td>

@@ -446,7 +446,7 @@ try
         }
     
     await context.Database.ExecuteSqlRawAsync("DELETE FROM [Connections]");
-    await Seed.SeedUsers(userManager, roleManager);
+    await Seed.SeedUsers(context, userManager, roleManager);
     
     // Initialize matchmaking model
     try
@@ -581,7 +581,7 @@ try
 }
 catch (Exception ex)
 {
-    var logger = services.GetRequiredService<ILogger>();
+    var logger = services.GetRequiredService<ILogger<Program>>();
     logger.LogError(ex, "An error occured during migration.");
 }
 

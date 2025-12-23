@@ -4,7 +4,7 @@
 
   <div class="mb-3">
     <label style="margin-right: 10px;">I am a: </label>
-    <label class="form-check-label">
+    <label class="form-check-label me-3">
       <input type="radio" class="form-check-input" value="male" formControlName="gender"> Male
     </label>
     <label class="form-check-label">
@@ -22,6 +22,10 @@
   <app-date-picker [formControl]="$any(registerForm.controls['dateOfBirth'])" [label]="'Date of birth'"
     [maxDate]="maxDate">
   </app-date-picker>
+
+  <div style="margin-top: -12px; margin-bottom: 1rem; font-size: 0.85rem;" class="text-danger">
+    <i class="fas fa-exclamation-circle me-1"></i>This app is only for 18+ years old users
+  </div>
 
   <app-text-input [formControl]="$any(registerForm.controls['password'])" [label]="'Password'" [type]="'password'"
     [showToggle]="true"

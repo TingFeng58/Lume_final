@@ -2,9 +2,11 @@ using API.DTOs;
 using API.Entities;
 using API.Extensions;
 using API.Interfaces;
+using API.Services;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using System.Text.Json;
 
 namespace API.SignalR
 {
@@ -13,12 +15,17 @@ namespace API.SignalR
         private readonly IUnitOfWork _uow;
         private readonly IMapper _mapper;
         private readonly IHubContext<PresenceHub> _presenceHub;
+        private readonly IEmailService _emailService;
+        private readonly ILogger<MessageHub> _logger;
 
-        public MessageHub(IUnitOfWork uow, IMapper mapper, IHubContext<PresenceHub> presenceHub)
+        public MessageHub(IUnitOfWork uow, IMapper mapper, IHubContext<PresenceHub> presenceHub, 
+            IEmailService emailService, ILogger<MessageHub> logger)
         {
             _uow = uow;
             _mapper = mapper;
             _presenceHub = presenceHub;
+            _emailService = emailService;
+            _logger = logger;
         }
 
         public override async Task OnConnectedAsync()
@@ -94,9 +101,11 @@ namespace API.SignalR
 
             var group = await _uow.MessageRepository.GetMessagegroup(groupName);
 
+            bool recipientOnline = false;
             if(group.Connections.Any(x => x.Username == recipient.UserName))
             {
                 message.DateRead = DateTime.UtcNow;
+                recipientOnline = true;
             }
             else
             {
@@ -106,6 +115,7 @@ namespace API.SignalR
                 {
                     await _presenceHub.Clients.Clients(connections).SendAsync("NewMessageReceived", 
                         new {username = sender.UserName, knownAs = sender.KnownAs});
+                    recipientOnline = true;
                 }
             }
 
@@ -114,6 +124,59 @@ namespace API.SignalR
             if(await _uow.Complete()) 
             {
                 await Clients.Group(groupName).SendAsync("NewMessage" , _mapper.Map<MessageDto>(message));
+                
+                // Send email notification if recipient is offline and has message notifications enabled
+                if (!recipientOnline)
+                {
+                    await SendMessageEmailNotificationAsync(sender, recipient, createMessageDto.Content);
+                }
+            }
+        }
+
+        private async Task SendMessageEmailNotificationAsync(AppUser sender, AppUser recipient, string messageContent)
+        {
+            try
+            {
+                // Check if recipient should receive message email notifications
+                if (!ShouldSendMessageEmail(recipient))
+                {
+                    _logger.LogDebug("Skipping message email for {User} - notifications disabled or email not confirmed", recipient.UserName);
+                    return;
+                }
+
+                await _emailService.SendNewMessageEmailAsync(
+                    recipient.Email,
+                    recipient.KnownAs ?? recipient.UserName,
+                    sender.KnownAs ?? sender.UserName,
+                    messageContent
+                );
+                _logger.LogInformation("Sent message notification email to {User}", recipient.UserName);
+            }
+            catch (Exception ex)
+            {
+                // Don't fail the message send if email fails
+                _logger.LogError(ex, "Error sending message notification email to {User}", recipient.UserName);
+            }
+        }
+
+        private bool ShouldSendMessageEmail(AppUser user)
+        {
+            // Check if user has email and email is confirmed
+            if (string.IsNullOrEmpty(user.Email) || !user.EmailConfirmed)
+                return false;
+
+            // Check email notification preferences
+            if (string.IsNullOrEmpty(user.EmailNotificationsJson))
+                return true; // Default to sending if no preferences set
+
+            try
+            {
+                var preferences = JsonSerializer.Deserialize<EmailNotificationPreferencesDto>(user.EmailNotificationsJson);
+                return preferences?.Messages ?? true;
+            }
+            catch
+            {
+                return true; // Default to sending if preferences can't be parsed
             }
         }
 

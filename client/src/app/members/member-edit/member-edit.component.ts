@@ -65,11 +65,9 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
   // Settings
   hasBio = false;
   keyboardShortcuts = false;
-  smartPhotos = false;
   askMeAbout = '';
   isEnhancing = false;
   originalText = '';
-  isAnalyzing = false;
 
   // Constants for dropdowns
   RELATIONSHIP_GOALS = RELATIONSHIP_GOALS;
@@ -308,39 +306,7 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
     }
   }
 
-  updateSmartPhotos() {
-    this.membersService.updateSmartPhotos(this.smartPhotos).subscribe({
-      next: () => {
-        this.toastr.success('Smart Photos setting updated');
-      },
-      error: (error) => {
-        this.toastr.error('Failed to update Smart Photos setting');
-        // Revert toggle on error
-        this.smartPhotos = !this.smartPhotos;
-        console.error('Smart Photos update error:', error);
-      }
-    });
-  }
 
-  analyzePhotos() {
-    if (!this.member || !this.member.photos || this.member.photos.length < 2) {
-      this.toastr.warning('You need at least 2 photos to analyze');
-      return;
-    }
-
-    this.isAnalyzing = true;
-    this.membersService.analyzePhotos().subscribe({
-      next: (response: any) => {
-        this.isAnalyzing = false;
-        this.toastr.info(response.message || 'Photo analysis completed. Feature coming soon!');
-      },
-      error: (error) => {
-        this.isAnalyzing = false;
-        this.toastr.error('Failed to analyze photos. Please try again.');
-        console.error('Photo analysis error:', error);
-      }
-    });
-  }
 
   updateMember() {
     if (!this.member) return;
@@ -378,7 +344,6 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
       hideAge: this.member.hideAge || false,
       hideDistance: this.member.hideDistance || false,
       enableDiscovery: this.member.enableDiscovery !== undefined ? this.member.enableDiscovery : true,
-      smartPhotosEnabled: this.smartPhotos,
       latitude: this.member.latitude,
       longitude: this.member.longitude
     };

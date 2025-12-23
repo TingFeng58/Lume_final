@@ -59,9 +59,6 @@ namespace API
         // Discovery preference: "balanced" or "recent"
         public string DiscoveryPreference { get; set; } = "balanced";
         
-        // Smart Photos: automatically test and select best photo
-        public bool SmartPhotosEnabled { get; set; } = false;
-        
         // Admin management fields
         public bool IsVerified { get; set; } = false;
         public UserStatus Status { get; set; } = UserStatus.Active;
@@ -80,9 +77,6 @@ namespace API
         // Notification preferences (stored as JSON)
         public string EmailNotificationsJson { get; set; }
         public string PushNotificationsJson { get; set; }
-        
-        // Theme preference
-        public string ThemePreference { get; set; } = "system";
         
         // Face Verification Fields
         public string? ReferenceFaceUrl { get; set; }           // Cloudinary URL of captured face

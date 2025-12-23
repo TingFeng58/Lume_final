@@ -25,31 +25,31 @@
                 <div class="sidebar-content goal-section-container">
                     <div class="goal-section">
                         <h5 class="goal-title">GOAL-DRIVEN DATING</h5>
-                        <p class="goal-subtitle">Find people with similar relationship goals</p>
-                        <div class="goal-buttons">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <p class="goal-subtitle mb-0">Find people with similar relationship goals</p>
+                            @if(selectedGoal || selectedInterests.length > 0) {
+                            <button class="btn btn-sm btn-link text-danger p-0 text-decoration-none"
+                                (click)="clearAllFilters($event)">
+                                <i class="fas fa-times me-1"></i>Clear
+                            </button>
+                            }
+                        </div>
+                        <div class="goal-buttons" [class.has-selection]="selectedGoal !== null">
                             <button class="goal-btn goal-purple" [class.active]="selectedGoal === 'long-term'"
-                                [class.disabled]="selectedGoal !== null && selectedGoal !== 'long-term'"
-                                [disabled]="selectedGoal !== null && selectedGoal !== 'long-term'"
                                 (click)="filterByGoal('long-term', $event)">
                                 <i class="fas fa-heart"></i>
                                 <span>Long-term partner</span>
                             </button>
                             <button class="goal-btn goal-orange" [class.active]="selectedGoal === 'short-term'"
-                                [class.disabled]="selectedGoal !== null && selectedGoal !== 'short-term'"
-                                [disabled]="selectedGoal !== null && selectedGoal !== 'short-term'"
                                 (click)="filterByGoal('short-term', $event)">
                                 <span>Short-term fun</span>
                             </button>
                             <button class="goal-btn goal-pink" [class.active]="selectedGoal === 'friends'"
-                                [class.disabled]="selectedGoal !== null && selectedGoal !== 'friends'"
-                                [disabled]="selectedGoal !== null && selectedGoal !== 'friends'"
                                 (click)="filterByGoal('friends', $event)">
                                 <i class="fas fa-users"></i>
                                 <span>New friends</span>
                             </button>
                             <button class="goal-btn goal-orange-verified" [class.active]="selectedGoal === 'verified'"
-                                [class.disabled]="selectedGoal !== null && selectedGoal !== 'verified'"
-                                [disabled]="selectedGoal !== null && selectedGoal !== 'verified'"
                                 (click)="filterByGoal('verified', $event)">
                                 <i class="fas fa-check-circle"></i>
                                 <span>Photo Verified</span>
@@ -63,47 +63,40 @@
                     <div class="interests-section">
                         <h5 class="interests-title">SHARED INTERESTS OR HOBBIES</h5>
                         <p class="interests-subtitle">Find people with similar interests</p>
-                        <div class="interests-buttons">
+                        <div class="interests-buttons" [class.has-selection]="selectedInterests.length > 0">
                             <button class="interest-btn interest-travel" [class.active]="isInterestSelected('Travel')"
-                                [class.disabled]="selectedGoal !== null" [disabled]="selectedGoal !== null"
                                 (click)="filterByInterest('Travel', $event)">
                                 <i class="fas fa-plane"></i>
                                 <span>Travel</span>
                             </button>
                             <button class="interest-btn interest-sporty" [class.active]="isInterestSelected('Sporty')"
-                                [class.disabled]="selectedGoal !== null" [disabled]="selectedGoal !== null"
                                 (click)="filterByInterest('Sporty', $event)">
                                 <i class="fas fa-running"></i>
                                 <span>Sporty</span>
                             </button>
                             <button class="interest-btn interest-date-night"
                                 [class.active]="isInterestSelected('Date Night')"
-                                [class.disabled]="selectedGoal !== null" [disabled]="selectedGoal !== null"
                                 (click)="filterByInterest('Date Night', $event)">
                                 <i class="fas fa-moon"></i>
                                 <span>Date Night</span>
                             </button>
                             <button class="interest-btn interest-foodies" [class.active]="isInterestSelected('Foodies')"
-                                [class.disabled]="selectedGoal !== null" [disabled]="selectedGoal !== null"
                                 (click)="filterByInterest('Foodies', $event)">
                                 <i class="fas fa-utensils"></i>
                                 <span>Foodies</span>
                             </button>
                             <button class="interest-btn interest-music"
                                 [class.active]="isInterestSelected('Music Lovers')"
-                                [class.disabled]="selectedGoal !== null" [disabled]="selectedGoal !== null"
                                 (click)="filterByInterest('Music Lovers', $event)">
                                 <i class="fas fa-music"></i>
                                 <span>Music Lovers</span>
                             </button>
                             <button class="interest-btn interest-gamers" [class.active]="isInterestSelected('Gamers')"
-                                [class.disabled]="selectedGoal !== null" [disabled]="selectedGoal !== null"
                                 (click)="filterByInterest('Gamers', $event)">
                                 <i class="fas fa-gamepad"></i>
                                 <span>Gamers</span>
                             </button>
                             <button class="interest-btn interest-pet" [class.active]="isInterestSelected('Pet Lover')"
-                                [class.disabled]="selectedGoal !== null" [disabled]="selectedGoal !== null"
                                 (click)="filterByInterest('Pet Lover', $event)">
                                 <i class="fas fa-paw"></i>
                                 <span>Pet Lover</span>
@@ -225,76 +218,82 @@
                     <!-- Account Settings Section -->
                     <div class="settings-section">
                         <h6 class="settings-title">ACCOUNT SETTINGS</h6>
-                        <ul class="settings-list">
-                            <li class="settings-item"
-                                style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 0;">
-                                <span>Email</span>
-                                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                    @if(userEmail) {
-                                    <span class="settings-value">{{ userEmail }}</span>
-                                    @if(!emailVerified) {
-                                    <button class="btn btn-sm btn-primary" (click)="sendVerificationEmail()"
-                                        style="padding: 0.25rem 0.5rem; font-size: 0.75rem;">Verify</button>
-                                    }
-                                    @if(emailVerified) {
-                                    <i class="fas fa-check-circle" style="color: green;"></i>
-                                    }
+
+                        <!-- Email Setting -->
+                        <div class="settings-field">
+                            <label class="settings-field-label">Email</label>
+                            <div class="settings-field-value-row">
+                                @if(userEmail) {
+                                <span class="settings-field-value">{{ userEmail }}</span>
+                                @if(emailVerified) {
+                                <i class="fas fa-check" style="color: #4285f4; font-size: 1rem;"></i>
+                                } @else {
+                                <button class="btn-verify-small" (click)="sendVerificationEmail()">Verify</button>
+                                }
+                                } @else {
+                                <span class="settings-field-value text-muted">Not set</span>
+                                <button class="btn-set-email" (click)="openSetEmailModal()">Set Email</button>
+                                }
+                            </div>
+                        </div>
+
+                        <!-- Divider -->
+                        <div class="settings-divider"></div>
+
+                        <!-- Connected Accounts Setting -->
+                        <div class="settings-field">
+                            <div class="settings-field-header">
+                                @if(googleConnected) {
+                                <svg width="20" height="20" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg"
+                                    class="google-icon-header">
+                                    <path fill="#4285F4"
+                                        d="M16.51 8H8.98v3h4.3c-.18 1-.74 1.48-1.6 2.04v2.01h2.6a7.8 7.8 0 0 0 2.38-5.88c0-.57-.05-.66-.15-1.18z" />
+                                    <path fill="#34A853"
+                                        d="M8.98 17c2.16 0 3.97-.72 5.3-1.94l-2.6-2a4.8 4.8 0 0 1-7.18-2.54H1.83v2.07A8 8 0 0 0 8.98 17z" />
+                                    <path fill="#FBBC05"
+                                        d="M4.5 10.52a4.8 4.8 0 0 1 0-3.04V5.41H1.83a8 8 0 0 0 0 7.18l2.67-2.07z" />
+                                    <path fill="#EA4335"
+                                        d="M8.98 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.59A8 8 0 0 0 1.83 5.4l2.67 2.07a4.8 4.8 0 0 1 4.48-3.9z" />
+                                </svg>
+                                }
+                                <label class="settings-field-label">Connected Accounts</label>
+                            </div>
+                            @if(googleConnected) {
+                            <div class="settings-field-value-row">
+                                <span class="settings-field-value-small">{{ googleEmail }}</span>
+                                <i class="fas fa-check" style="color: #4285f4; font-size: 0.9rem;"></i>
+                            </div>
+                            <div class="google-account-actions">
+                                <span class="password-status">
+                                    @if(hasPassword) {
+                                    <i class="fas fa-key"></i> Password set
                                     } @else {
-                                    <span class="settings-value" style="color: var(--text-muted, #888);">Not set</span>
-                                    <button class="btn btn-sm" (click)="openSetEmailModal()"
-                                        style="padding: 0.25rem 0.75rem; font-size: 0.75rem; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 4px;">Set
-                                        Email</button>
+                                    <i class="fas fa-exclamation-triangle" style="color: orange;"></i> No password
                                     }
-                                </div>
-                            </li>
-                            <li class="settings-item" style="padding: 0.75rem 0;">
-                                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                                    <span>Connected Accounts</span>
-                                    @if(googleConnected) {
-                                    <div
-                                        style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem;">
-                                        <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                            <span class="settings-value" style="font-size: 0.875rem;">Google: {{
-                                                googleEmail }}</span>
-                                            <i class="fas fa-check-circle" style="color: green;"></i>
-                                        </div>
-                                        <div style="display: flex; align-items: center; gap: 0.75rem;">
-                                            <small style="color: var(--text-muted, #888);">
-                                                @if(hasPassword) {
-                                                <i class="fas fa-key" style="margin-right: 0.25rem;"></i>Password set
-                                                } @else {
-                                                <i class="fas fa-exclamation-triangle"
-                                                    style="margin-right: 0.25rem; color: orange;"></i>No password
-                                                }
-                                            </small>
-                                            <button class="btn btn-sm btn-outline-secondary"
-                                                (click)="unlinkGoogleAccount()"
-                                                style="padding: 0.2rem 0.5rem; font-size: 0.7rem;">
-                                                <i class="fas fa-unlink" style="margin-right: 0.25rem;"></i>Unlink
-                                            </button>
-                                        </div>
-                                    </div>
-                                    } @else {
-                                    <button class="google-link-btn" (click)="linkGoogleAccount()"
-                                        style="display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; border: 1px solid #ddd; border-radius: 4px; background: white; cursor: pointer; font-size: 0.875rem;">
-                                        <svg width="18" height="18" viewBox="0 0 18 18"
-                                            xmlns="http://www.w3.org/2000/svg">
-                                            <path fill="#4285F4"
-                                                d="M16.51 8H8.98v3h4.3c-.18 1-.74 1.48-1.6 2.04v2.01h2.6a7.8 7.8 0 0 0 2.38-5.88c0-.57-.05-.66-.15-1.18z" />
-                                            <path fill="#34A853"
-                                                d="M8.98 17c2.16 0 3.97-.72 5.3-1.94l-2.6-2a4.8 4.8 0 0 1-7.18-2.54H1.83v2.07A8 8 0 0 0 8.98 17z" />
-                                            <path fill="#FBBC05"
-                                                d="M4.5 10.52a4.8 4.8 0 0 1 0-3.04V5.41H1.83a8 8 0 0 0 0 7.18l2.67-2.07z" />
-                                            <path fill="#EA4335"
-                                                d="M8.98 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.59A8 8 0 0 0 1.83 5.4l2.67 2.07a4.8 4.8 0 0 1 4.48-3.9z" />
-                                        </svg>
-                                        <span>Link Google</span>
-                                    </button>
-                                    }
-                                </div>
-                            </li>
-                        </ul>
-                        <p class="settings-note">Verified Email helps secure your account.</p>
+                                </span>
+                                <button class="btn-unlink" (click)="unlinkGoogleAccount()">
+                                    <i class="fas fa-unlink"></i> UNLINK
+                                </button>
+                            </div>
+                            } @else {
+                            <button class="btn-continue-google" (click)="linkGoogleAccount()">
+                                <svg width="20" height="20" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg"
+                                    class="google-icon-circle">
+                                    <path fill="#4285F4"
+                                        d="M16.51 8H8.98v3h4.3c-.18 1-.74 1.48-1.6 2.04v2.01h2.6a7.8 7.8 0 0 0 2.38-5.88c0-.57-.05-.66-.15-1.18z" />
+                                    <path fill="#34A853"
+                                        d="M8.98 17c2.16 0 3.97-.72 5.3-1.94l-2.6-2a4.8 4.8 0 0 1-7.18-2.54H1.83v2.07A8 8 0 0 0 8.98 17z" />
+                                    <path fill="#FBBC05"
+                                        d="M4.5 10.52a4.8 4.8 0 0 1 0-3.04V5.41H1.83a8 8 0 0 0 0 7.18l2.67-2.07z" />
+                                    <path fill="#EA4335"
+                                        d="M8.98 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.59A8 8 0 0 0 1.83 5.4l2.67 2.07a4.8 4.8 0 0 1 4.48-3.9z" />
+                                </svg>
+                                <span>Continue with Google</span>
+                            </button>
+                            }
+                        </div>
+
+                        <p class="settings-note">Verify instantly by connecting your Google Account</p>
                     </div>
 
                     <!-- Control Who You See -->
@@ -367,88 +366,17 @@
                                 </div>
                             </div>
                             <p class="notification-note">Control the emails you want to get — all of them, just the
-                                important stuff, or the bare minimum. You can always unsubscribe from the bottom of any
-                                email.</p>
+                                important stuff, or the bare minimum.</p>
                         </div>
-
-                        <!-- Push Notifications -->
-                        <div class="notification-subsection">
-                            <h6 class="notification-subtitle">Push Notifications</h6>
-                            <div class="notification-item">
-                                <div class="notification-content">
-                                    <span class="notification-label">New Matches</span>
-                                    <small class="notification-description">You just got a new match.</small>
-                                </div>
-                                <div class="toggle-switch">
-                                    <input type="checkbox" id="pushNewMatches" [checked]="pushNotifications.newMatches"
-                                        (change)="updatePushNotification('newMatches')">
-                                    <label for="pushNewMatches" class="toggle-label"></label>
-                                </div>
-                            </div>
-                            <div class="notification-item">
-                                <div class="notification-content">
-                                    <span class="notification-label">Messages</span>
-                                    <small class="notification-description">Someone sent you a new message.</small>
-                                </div>
-                                <div class="toggle-switch">
-                                    <input type="checkbox" id="pushMessages" [checked]="pushNotifications.messages"
-                                        (change)="updatePushNotification('messages')">
-                                    <label for="pushMessages" class="toggle-label"></label>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Appearance -->
-                    <div class="settings-section">
-                        <h6 class="settings-title">APPEARANCE</h6>
-                        <div class="radio-group">
-                            <label class="radio-option">
-                                <input type="radio" name="appearance" value="system"
-                                    [checked]="themePreference === 'system'" (change)="updateThemePreference('system')">
-                                <span>Use System Setting</span>
-                            </label>
-                            <label class="radio-option">
-                                <input type="radio" name="appearance" value="light"
-                                    [checked]="themePreference === 'light'" (change)="updateThemePreference('light')">
-                                <span>Light Mode</span>
-                            </label>
-                            <label class="radio-option">
-                                <input type="radio" name="appearance" value="dark"
-                                    [checked]="themePreference === 'dark'" (change)="updateThemePreference('dark')">
-                                <span>Dark Mode</span>
-                            </label>
-                        </div>
-                    </div>
-
-                    <!-- Help & Support -->
-                    <div class="settings-section">
-                        <h6 class="settings-title">HELP & SUPPORT</h6>
-                        <a href="#" class="settings-item"><span>Help & Support</span> <i
-                                class="fas fa-external-link-alt"></i></a>
                     </div>
 
                     <!-- Safety -->
                     <div class="settings-section">
                         <h6 class="settings-title">SAFETY</h6>
-                        <a href="#" class="settings-item"><span>Community Guidelines</span> <i
-                                class="fas fa-external-link-alt"></i></a>
-                        <a href="#" class="settings-item"><span>Safety & Policy</span> <i
-                                class="fas fa-external-link-alt"></i></a>
-                    </div>
-
-                    <!-- Legal -->
-                    <div class="settings-section">
-                        <h6 class="settings-title">LEGAL</h6>
-                        <a href="#" class="settings-item"><span>Privacy Settings</span></a>
-                        <a href="#" class="settings-item"><span>Cookie Policy</span> <i
-                                class="fas fa-external-link-alt"></i></a>
-                        <a href="#" class="settings-item"><span>Privacy Policy</span> <i
-                                class="fas fa-external-link-alt"></i></a>
-                        <a href="#" class="settings-item"><span>Terms of Service</span> <i
-                                class="fas fa-external-link-alt"></i></a>
-                        <a href="#" class="settings-item"><span>Accessibility Statement</span> <i
-                                class="fas fa-external-link-alt"></i></a>
+                        <a routerLink="/community-guidelines" class="settings-item"><span>Community Guidelines</span> <i
+                                class="fas fa-chevron-right"></i></a>
+                        <a routerLink="/safety-policy" class="settings-item no-border"><span>Safety & Policy</span> <i
+                                class="fas fa-chevron-right"></i></a>
                     </div>
 
                     <!-- Action Buttons -->

@@ -1,18 +1,20 @@
 import { Component, OnInit, OnChanges, SimpleChanges, inject, output, input } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
+import { CommonModule } from '@angular/common';
 import { AccountService } from '../_services/account.service';
 import { TextInputComponent } from "../_forms/text-input/text-input.component";
 import { DatePickerComponent } from '../_forms/date-picker/date-picker.component';
 import { Router } from '@angular/router';
 import { BsModalService } from 'ngx-bootstrap/modal';
 import { FaceCaptureModalComponent } from '../modals/face-capture-modal/face-capture-modal.component';
+import { OtpVerificationModalComponent } from '../modals/otp-verification-modal/otp-verification-modal.component';
 
 @Component({
   selector: 'app-register',
   standalone: true,
   templateUrl: './register.component.html',
   styleUrl: './register.component.scss',
-  imports: [ReactiveFormsModule, TextInputComponent, DatePickerComponent]
+  imports: [CommonModule, ReactiveFormsModule, TextInputComponent, DatePickerComponent, OtpVerificationModalComponent]
 })
 export class RegisterComponent implements OnInit, OnChanges {
   private accountService = inject(AccountService);
@@ -23,6 +25,10 @@ export class RegisterComponent implements OnInit, OnChanges {
   registerForm: FormGroup = new FormGroup({});
   maxDate = new Date();
   validationErrors: string[] | undefined;
+
+  // OTP Verification modal state
+  showOtpModal = false;
+  verificationEmail = '';
 
   // Google sign-up inputs from parent component
   googleEmail = input<string | null>(null);
@@ -97,21 +103,72 @@ export class RegisterComponent implements OnInit, OnChanges {
 
         // Check if email verification is required (regular sign-up)
         if (response?.emailVerificationRequired) {
-          // Redirect to verification pending page
-          this.router.navigate(['/verify-email-pending'], {
-            queryParams: {
-              email: response.email,
-              username: response.username
-            }
-          });
+          // Show OTP verification modal instead of redirecting
+          this.verificationEmail = response.email;
+          this.showOtpModal = true;
+          this.validationErrors = undefined; // Clear any previous errors
           return;
         }
 
         // Fallback: Show face capture modal for legacy flow
         this.showFaceCaptureModal(response);
       },
-      error: error => this.validationErrors = error
+      error: error => {
+        // Handle different error formats safely
+        this.validationErrors = [];
+
+        if (Array.isArray(error)) {
+          this.validationErrors = error;
+        } else if (typeof error === 'string') {
+          this.validationErrors = [error];
+        } else if (error && typeof error === 'object') {
+          // Check if it's an HttpErrorResponse with 'error' property
+          const errorBody = error.error;
+
+          if (errorBody) {
+            if (typeof errorBody === 'string') {
+              this.validationErrors = [errorBody];
+            } else if (Array.isArray(errorBody)) {
+              this.validationErrors = errorBody;
+            } else if (errorBody.message) {
+              this.validationErrors = [errorBody.message];
+            } else if (errorBody.errors) {
+              // Validation errors object
+              const valHandler = [];
+              for (const key in errorBody.errors) {
+                if (errorBody.errors[key]) {
+                  valHandler.push(...errorBody.errors[key]);
+                }
+              }
+              this.validationErrors = valHandler;
+            } else if (errorBody.title) {
+              this.validationErrors = [errorBody.title];
+            }
+          }
+
+          // If we still don't have errors, try top-level properties
+          if (this.validationErrors.length === 0) {
+            if (error.message) this.validationErrors.push(error.message);
+            else if (error.statusText) this.validationErrors.push(error.statusText);
+          }
+        }
+
+        if (!this.validationErrors || this.validationErrors.length === 0) {
+          this.validationErrors = ['An unexpected error occurred during registration.'];
+        }
+      }
     })
+  }
+
+  onOtpVerified() {
+    // Email verified successfully and user logged in - close modal and redirect to discovery page
+    this.showOtpModal = false;
+    this.router.navigateByUrl('/members');
+  }
+
+  onOtpModalClose() {
+    // User closed the modal - they can try to verify later
+    this.showOtpModal = false;
   }
 
   private showFaceCaptureModal(user: any): void {

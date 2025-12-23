@@ -16,7 +16,7 @@
   </app-text-input>
 
   <app-text-input [formControl]="$any(registerForm.controls['email'])" [label]="'Email'" [type]="'email'"
-    [hint]="isGoogleSignUp ? 'Email verified via Google' : 'We will send a verification link to this email address'">
+    [hint]="isGoogleSignUp ? 'Email verified via Google' : 'We will send a verification code to this email'">
   </app-text-input>
 
   <app-date-picker [formControl]="$any(registerForm.controls['dateOfBirth'])" [label]="'Date of birth'"
@@ -47,3 +47,9 @@
     <button class="btn btn-default me-2" (click)="cancel()" type="button">Cancel</button>
   </div>
 </form>
+
+<!-- OTP Verification Modal -->
+@if (showOtpModal) {
+<app-otp-verification-modal [email]="verificationEmail" (close)="onOtpModalClose()" (verified)="onOtpVerified()">
+</app-otp-verification-modal>
+}

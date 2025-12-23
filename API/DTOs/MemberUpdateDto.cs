@@ -37,7 +37,6 @@ namespace API.DTOs
         public bool HideDistance { get; set; }
         public bool EnableDiscovery { get; set; } = true;
         public string DiscoveryPreference { get; set; } = "balanced";
-        public bool SmartPhotosEnabled { get; set; } = false;
         
         // Location coordinates for distance calculation
         public double? Latitude { get; set; }
@@ -46,6 +45,5 @@ namespace API.DTOs
         // Notification preferences
         public string EmailNotificationsJson { get; set; }
         public string PushNotificationsJson { get; set; }
-        public string ThemePreference { get; set; }
     }
 }

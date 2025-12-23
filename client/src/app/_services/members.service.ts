@@ -24,11 +24,11 @@ export class MembersService {
   memberCache = new Map();
   userParams: UserParams | undefined;
   user: User | undefined;
-  
-  constructor() { 
+
+  constructor() {
     this.accountService.currentUser$.pipe(take(1)).subscribe({
       next: user => {
-        if(user){
+        if (user) {
           this.userParams = new UserParams(user);
           this.user = user;
         }
@@ -36,16 +36,16 @@ export class MembersService {
     })
   }
 
-  getUserParams(){
+  getUserParams() {
     return this.userParams;
   }
 
-  setUserParams(params: UserParams){
+  setUserParams(params: UserParams) {
     this.userParams = params;
   }
 
-  resetUserParams(){
-    if(this.user){
+  resetUserParams() {
+    if (this.user) {
       this.userParams = new UserParams(this.user);
       return this.userParams;
     }
@@ -53,10 +53,10 @@ export class MembersService {
     return;
   }
 
-  getMembers(userParams: UserParams){
+  getMembers(userParams: UserParams) {
     const response = this.memberCache.get(Object.values(userParams).join('-'));
 
-    if(response) return of (response);
+    if (response) return of(response);
 
     let params = getPaginationHeaders(userParams.pageNumber, userParams.pageSize);
 
@@ -64,10 +64,10 @@ export class MembersService {
     params = params.append('maxAge', userParams.maxAge);
     params = params.append('gender', userParams.gender);
     params = params.append('orderBy', userParams.orderBy);
-    if(userParams.goal) {
+    if (userParams.goal) {
       params = params.append('goal', userParams.goal);
     }
-    if(userParams.interests && userParams.interests.length > 0) {
+    if (userParams.interests && userParams.interests.length > 0) {
       params = params.append('interests', userParams.interests.join(','));
     }
 
@@ -79,24 +79,24 @@ export class MembersService {
     );
   }
 
-  getMember(username: string){
+  getMember(username: string) {
     const member = [...this.memberCache.values()]
       .reduce((arr, elem) => arr.concat(elem.result), [])
       .find((member: Member) => member.userName === username);
-    
-    if(member) return of(member);
+
+    if (member) return of(member);
 
     return this.http.get<Member>(this.baseUrl + 'users/' + username);
   }
 
-  updateMember(member: Partial<Member>){
+  updateMember(member: Partial<Member>) {
     return this.http.put(this.baseUrl + 'users', member).pipe(
       map(() => {
         // Update local cache if member exists in members array
-        if(this.members && member.userName) {
+        if (this.members && member.userName) {
           const index = this.members.findIndex(m => m.userName === member.userName);
-          if(index > -1) {
-            this.members[index] = {...this.members[index], ...member};
+          if (index > -1) {
+            this.members[index] = { ...this.members[index], ...member };
           }
         }
         // Clear cache to force refresh
@@ -105,19 +105,19 @@ export class MembersService {
     );
   }
 
-  setMainPhoto(photoId: number){
+  setMainPhoto(photoId: number) {
     return this.http.put(this.baseUrl + 'users/set-main-photo/' + photoId, {});
   }
 
-  deletePhoto(photoId: number){
+  deletePhoto(photoId: number) {
     return this.http.delete(this.baseUrl + 'users/delete-photo/' + photoId);
   }
 
-  addLike(username: string){
+  addLike(username: string) {
     return this.http.post(this.baseUrl + 'likes/' + username, {});
   }
 
-  getLikes(predicate: string, pageNumber: number, pageSize: number){
+  getLikes(predicate: string, pageNumber: number, pageSize: number) {
 
     let params = getPaginationHeaders(pageNumber, pageSize);
 
@@ -126,15 +126,15 @@ export class MembersService {
     return getPaginatedResult<Member[]>(this.baseUrl + 'likes', params, this.http);
   }
 
-  getMutualLikes(pageNumber: number, pageSize: number){
+  getMutualLikes(pageNumber: number, pageSize: number) {
     return this.getLikes('mutual', pageNumber, pageSize);
   }
 
-  checkMutualMatch(username: string){
+  checkMutualMatch(username: string) {
     // This would require a new endpoint, but for now we can check by getting mutual likes
     return this.getMutualLikes(1, 100).pipe(
       map(response => {
-        if(response.result){
+        if (response.result) {
           return response.result.some(member => member.userName === username);
         }
         return false;
@@ -142,19 +142,19 @@ export class MembersService {
     );
   }
 
-  removeLike(username: string){
+  removeLike(username: string) {
     return this.http.delete(this.baseUrl + 'likes/' + username);
   }
 
-  blockUser(username: string){
+  blockUser(username: string) {
     return this.http.post(this.baseUrl + 'users/block/' + username, {});
   }
 
-  unblockUser(username: string){
+  unblockUser(username: string) {
     return this.http.delete(this.baseUrl + 'users/block/' + username);
   }
 
-  reportUser(username: string, reason: string, description?: string, screenshot?: File){
+  reportUser(username: string, reason: string, description?: string, screenshot?: File) {
     const formData = new FormData();
     formData.append('reason', reason);
     if (description) {
@@ -166,31 +166,23 @@ export class MembersService {
     return this.http.post(this.baseUrl + 'users/report/' + username, formData);
   }
 
-  hideUser(username: string){
+  hideUser(username: string) {
     return this.http.post(this.baseUrl + 'users/hide/' + username, {});
   }
 
-  unhideUser(username: string){
+  unhideUser(username: string) {
     return this.http.delete(this.baseUrl + 'users/hide/' + username);
   }
 
-  getBlockedUsers(){
+  getBlockedUsers() {
     return this.http.get<any[]>(this.baseUrl + 'users/blocked');
   }
 
-  updateSmartPhotos(enabled: boolean){
-    return this.http.put(this.baseUrl + 'users/smart-photos', enabled);
-  }
-
-  analyzePhotos(){
-    return this.http.post(this.baseUrl + 'users/analyze-photos', {});
-  }
-
-  getNotificationPreferences(){
+  getNotificationPreferences() {
     return this.http.get<NotificationPreferences>(this.baseUrl + 'users/notification-preferences');
   }
 
-  updateNotificationPreferences(preferences: NotificationPreferences){
+  updateNotificationPreferences(preferences: NotificationPreferences) {
     return this.http.put(this.baseUrl + 'users/notification-preferences', preferences);
   }
 

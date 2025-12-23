@@ -8,7 +8,7 @@ import { ToastrService } from 'ngx-toastr';
 import { TimeagoPipe } from '../../_pipes/timeago.pipe';
 import { BsModalService, ModalModule } from 'ngx-bootstrap/modal';
 import { UnsuspendRequestModalComponent } from '../../modals/unsuspend-request-modal/unsuspend-request-modal.component';
-import { interval, Subscription } from 'rxjs';
+import { interval, Subscription, forkJoin } from 'rxjs';
 
 @Component({
   selector: 'app-dashboard',
@@ -43,7 +43,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   loadDashboardData() {
     this.loading = true;
-    
+
     // Load stats
     this.adminService.getDashboardStats().subscribe({
       next: (stats) => {
@@ -85,7 +85,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   getActivityColor(activityType: string): string {
-    switch(activityType) {
+    switch (activityType) {
       case 'PhotoUpload':
         return 'bg-warning';
       case 'UserRegistered':
@@ -114,6 +114,63 @@ export class DashboardComponent implements OnInit, OnDestroy {
         // Reload activities after modal closes
         this.loadDashboardData();
       });
+    }
+  }
+
+  exportAllData() {
+    this.loading = true;
+    this.toastr.info('Starting data export...');
+
+    forkJoin({
+      users: this.adminService.getUsers(),
+      reports: this.adminService.getReports()
+    }).subscribe({
+      next: (result) => {
+        this.downloadCsv(result.users, 'users_export');
+        this.downloadCsv(result.reports, 'reports_export');
+        this.toastr.success('Data exported successfully');
+        this.loading = false;
+      },
+      error: (error) => {
+        console.error('Export error:', error);
+        this.toastr.error('Failed to export data');
+        this.loading = false;
+      }
+    });
+  }
+
+  private downloadCsv(data: any[], filename: string) {
+    if (!data || data.length === 0) return;
+
+    const separator = ',';
+    // Handle flattening of objects if necessary, but simple key extraction is a good start
+    // If data[0] is complex, this might just print [object Object], but custom DTOs usually have flat props
+    const keys = Object.keys(data[0]);
+    const csvContent =
+      keys.join(separator) +
+      '\n' +
+      data.map((row) => {
+        return keys.map((k) => {
+          let cell = row[k] === null || row[k] === undefined ? '' : row[k];
+          // Simple escaping
+          cell = cell instanceof Date ? cell.toLocaleString() : cell.toString().replace(/"/g, '""');
+          if (cell.search(/("|,|\n)/g) >= 0) {
+            cell = `"${cell}"`;
+          }
+          return cell;
+        }).join(separator);
+      }).join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    if (link.download !== undefined) {
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', `${filename}_${new Date().toISOString().split('T')[0]}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
     }
   }
 

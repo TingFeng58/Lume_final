@@ -6,7 +6,7 @@
 
 .admin-header {
   margin-bottom: 2rem;
-  
+
   h2 {
     color: #2c3e50;
     font-weight: 700;
@@ -30,7 +30,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  
+
   h5 {
     margin: 0;
     font-weight: 600;
@@ -45,7 +45,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr 2fr auto;
   gap: 1rem;
-  
+
   @media (max-width: 992px) {
     grid-template-columns: 1fr;
   }
@@ -54,7 +54,7 @@
 .filter-group {
   display: flex;
   flex-direction: column;
-  
+
   &.button-group {
     justify-content: flex-end;
   }
@@ -66,12 +66,13 @@
   margin-bottom: 0.5rem;
 }
 
-.form-select, .form-control {
+.form-select,
+.form-control {
   border-radius: 8px;
   border: 2px solid #e1e8ed;
   padding: 0.75rem;
   background: #ffffff;
-  
+
   &:focus {
     border-color: #3498db;
     box-shadow: 0 0 0 0.1rem rgba(52, 152, 219, 0.15);
@@ -80,7 +81,7 @@
 
 .table {
   margin: 0;
-  
+
   th {
     border-top: none;
     font-weight: 600;
@@ -89,12 +90,22 @@
     background: #f8f9fa;
     border-bottom: 2px solid #e1e8ed;
   }
-  
+
   td {
     padding: 1rem 0.75rem;
     vertical-align: middle;
     border-bottom: 1px solid #ecf0f1;
   }
+}
+
+.email-truncate {
+  max-width: 150px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.7rem;
+  color: #5d6778;
+  display: block;
 }
 
 .table-hover tbody tr:hover {
@@ -130,27 +141,27 @@
   font-weight: 500;
   padding: 0.5rem 0.75rem;
   border-radius: 20px;
-  
+
   &.bg-primary {
     background: #3498db !important;
   }
-  
+
   &.bg-success {
     background: #27ae60 !important;
   }
-  
+
   &.bg-warning {
     background: #f39c12 !important;
   }
-  
+
   &.bg-danger {
     background: #e74c3c !important;
   }
-  
+
   &.bg-info {
     background: #17a2b8 !important;
   }
-  
+
   &.bg-secondary {
     background: #6c757d !important;
   }
@@ -161,46 +172,46 @@
   font-weight: 500;
   transition: all 0.3s ease;
   border: 1px solid transparent;
-  
+
   &:hover {
     transform: translateY(-1px);
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
   }
-  
+
   &.btn-outline-primary {
     color: #3498db;
     border-color: #3498db;
-    
+
     &:hover {
       background: #3498db;
       color: white;
     }
   }
-  
+
   &.btn-outline-success {
     color: #27ae60;
     border-color: #27ae60;
-    
+
     &:hover {
       background: #27ae60;
       color: white;
     }
   }
-  
+
   &.btn-outline-warning {
     color: #f39c12;
     border-color: #f39c12;
-    
+
     &:hover {
       background: #f39c12;
       color: white;
     }
   }
-  
+
   &.btn-outline-danger {
     color: #e74c3c;
     border-color: #e74c3c;
-    
+
     &:hover {
       background: #e74c3c;
       color: white;
@@ -215,48 +226,48 @@
       margin-left: 0.5rem;
       opacity: 0.5;
     }
-    
+
     &.p-0.border-0 {
       background: transparent;
-      
+
       &:hover {
         opacity: 0.8;
       }
-      
+
       &::after {
         font-size: 0.6rem;
         vertical-align: middle;
       }
     }
   }
-  
+
   .dropdown-menu {
     border-radius: 10px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
     border: 1px solid #e1e8ed;
     padding: 0.5rem 0;
     min-width: 140px;
-    
+
     &.dropdown-menu-sm {
       min-width: 120px;
       font-size: 0.875rem;
     }
-    
+
     .dropdown-item {
       padding: 0.5rem 1rem;
       cursor: pointer;
       transition: all 0.2s ease;
-      
+
       &:hover {
         background: #f8f9fa;
       }
-      
+
       i {
         width: 16px;
         text-align: center;
       }
     }
-    
+
     .dropdown-divider {
       margin: 0.25rem 0;
     }
@@ -268,12 +279,12 @@
   &.dropdown-toggle {
     padding: 0.25rem 0.5rem;
     border-color: #dee2e6;
-    
+
     &:hover {
       background: #f8f9fa;
       border-color: #adb5bd;
     }
-    
+
     i {
       font-size: 0.875rem;
     }

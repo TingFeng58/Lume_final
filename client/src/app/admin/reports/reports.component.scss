@@ -6,7 +6,7 @@
 
 .admin-header {
   margin-bottom: 2rem;
-  
+
   h2 {
     color: #2c3e50;
     font-weight: 700;
@@ -29,7 +29,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  
+
   h5 {
     margin: 0;
     font-weight: 600;
@@ -62,7 +62,7 @@
   border: 2px solid #e1e8ed;
   padding: 0.75rem;
   background: #ffffff;
-  
+
   &:focus {
     border-color: #3498db;
     box-shadow: 0 0 0 0.1rem rgba(52, 152, 219, 0.15);
@@ -71,7 +71,7 @@
 
 .table {
   margin: 0;
-  
+
   th {
     border-top: none;
     font-weight: 600;
@@ -80,7 +80,7 @@
     background: #f8f9fa;
     border-bottom: 2px solid #e1e8ed;
   }
-  
+
   td {
     padding: 1rem 0.75rem;
     vertical-align: middle;
@@ -98,7 +98,7 @@
     font-weight: 600;
     color: #2c3e50;
   }
-  
+
   small {
     color: #7f8c8d;
     font-size: 0.8rem;
@@ -109,11 +109,11 @@
   font-weight: 500;
   padding: 0.5rem 0.75rem;
   border-radius: 20px;
-  
+
   &.bg-warning {
     background: #f39c12 !important;
   }
-  
+
   &.bg-success {
     background: #27ae60 !important;
   }
@@ -123,17 +123,17 @@
   border-radius: 8px;
   font-weight: 500;
   transition: all 0.3s ease;
-  
+
   &:hover {
     transform: translateY(-1px);
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
   }
-  
+
   &.print-btn {
     background: linear-gradient(135deg, #34495e 0%, #2c3e50 100%);
     border-color: #2c3e50;
     color: white;
-    
+
     &:hover {
       background: #2c3e50;
     }
@@ -149,14 +149,17 @@
 }
 
 @media print {
-  .print-header, .print-footer {
+
+  .print-header,
+  .print-footer {
     display: block !important;
   }
-  
-  .card-header .btn, .btn-group {
+
+  .card-header .btn,
+  .btn-group {
     display: none !important;
   }
-  
+
   .admin-header {
     display: none !important;
   }
@@ -205,11 +208,11 @@
   .detail-row {
     padding: 0.75rem 0;
     border-bottom: 1px solid #ecf0f1;
-    
+
     &:last-child {
       border-bottom: none;
     }
-    
+
     strong {
       color: #2c3e50;
       margin-right: 0.5rem;
@@ -231,7 +234,7 @@
   cursor: pointer;
   border: 2px solid #e1e8ed;
   transition: transform 0.2s ease, border-color 0.2s ease;
-  
+
   &:hover {
     transform: scale(1.1);
     border-color: #3498db;
@@ -248,8 +251,85 @@
   border-radius: 8px;
   border: 1px solid #e1e8ed;
   cursor: pointer;
-  
+
   &:hover {
     opacity: 0.9;
+  }
+}
+
+// Inline dropdown styles for table columns
+.dropdown {
+  .dropdown-toggle {
+    &::after {
+      margin-left: 0.5rem;
+      opacity: 0.5;
+    }
+
+    &.p-0.border-0 {
+      background: transparent;
+
+      &:hover {
+        opacity: 0.8;
+      }
+
+      &::after {
+        font-size: 0.6rem;
+        vertical-align: middle;
+      }
+    }
+  }
+
+  .dropdown-menu {
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    border: 1px solid #e1e8ed;
+    padding: 0.5rem 0;
+    min-width: 140px;
+
+    &.dropdown-menu-end {
+      right: 0;
+      left: auto;
+    }
+
+    &.dropdown-menu-sm {
+      min-width: 120px;
+      font-size: 0.875rem;
+    }
+
+    .dropdown-item {
+      padding: 0.5rem 1rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      &:hover {
+        background: #f8f9fa;
+      }
+
+      i {
+        width: 16px;
+        text-align: center;
+      }
+    }
+
+    .dropdown-divider {
+      margin: 0.25rem 0;
+    }
+  }
+}
+
+// Actions button styling
+.btn-outline-secondary {
+  &.dropdown-toggle {
+    padding: 0.25rem 0.5rem;
+    border-color: #dee2e6;
+
+    &:hover {
+      background: #f8f9fa;
+      border-color: #adb5bd;
+    }
+
+    i {
+      font-size: 0.875rem;
+    }
   }
 }

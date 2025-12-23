@@ -58,6 +58,5 @@ namespace API.DTOs
         // Notification preferences
         public string EmailNotificationsJson { get; set; }
         public string PushNotificationsJson { get; set; }
-        public string ThemePreference { get; set; }
     }
 }

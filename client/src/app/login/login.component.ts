@@ -17,12 +17,13 @@ import { BannedAccountModalComponent } from '../modals/banned-account-modal/bann
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss'
 })
-export class LoginComponent implements OnInit, AfterViewInit {
+export class LoginComponent implements OnInit, AfterViewInit, OnDestroy {
   model: any = {};
   registerMode = false;
   showPassword = false;
   googleClientId = '';
   googleButtonInitialized = false;
+  googleButtonReady = false; // Track if button is rendered successfully
 
   // Google signup data to pass to register component
   googleSignupEmail: string | null = null;
@@ -40,6 +41,10 @@ export class LoginComponent implements OnInit, AfterViewInit {
   private cdr = inject(ChangeDetectorRef);
 
   ngOnInit(): void {
+    // Reset button state on each init (important for navigation back)
+    this.googleButtonInitialized = false;
+    this.googleButtonReady = false;
+
     // Check for Google signup query params
     this.route.queryParams.subscribe(params => {
       if (params['googleId'] && params['email']) {
@@ -75,7 +80,8 @@ export class LoginComponent implements OnInit, AfterViewInit {
         },
         error: () => {
           console.warn('Failed to load Google Client ID');
-          this.hideGoogleLoading();
+          this.googleButtonReady = true; // Show fallback
+          this.cdr.detectChanges();
         }
       });
     }
@@ -89,8 +95,14 @@ export class LoginComponent implements OnInit, AfterViewInit {
 
     // If we already have the client ID (rare case where API responded very fast), init now
     if (this.googleClientId && !this.registerMode && !this.googleButtonInitialized) {
-      this.initializeGoogleButton();
+      setTimeout(() => this.initializeGoogleButton(), 100);
     }
+  }
+
+  ngOnDestroy(): void {
+    // Reset state when component is destroyed
+    this.googleButtonInitialized = false;
+    this.googleButtonReady = false;
   }
 
   private waitForGoogleAndInit(attempts = 0): void {
@@ -107,7 +119,8 @@ export class LoginComponent implements OnInit, AfterViewInit {
         if (attempts < maxAttempts) {
           setTimeout(() => this.waitForGoogleAndInit(attempts + 1), retryDelay);
         } else {
-          this.hideGoogleLoading();
+          this.googleButtonReady = true;
+          this.cdr.detectChanges();
           console.warn('Google Sign-In: Client ID not available after max attempts');
         }
       }
@@ -116,7 +129,8 @@ export class LoginComponent implements OnInit, AfterViewInit {
       if (attempts < maxAttempts) {
         setTimeout(() => this.waitForGoogleAndInit(attempts + 1), retryDelay);
       } else {
-        this.hideGoogleLoading();
+        this.googleButtonReady = true;
+        this.cdr.detectChanges();
         console.warn('Google Sign-In script failed to load after maximum attempts');
       }
     }
@@ -130,15 +144,17 @@ export class LoginComponent implements OnInit, AfterViewInit {
   }
 
   initializeGoogleButton(): void {
-    if (this.googleButtonInitialized) {
-      return; // Already initialized
-    }
-
+    // Don't check googleButtonInitialized here - we need to re-render when toggling
     if (!this.googleClientId || typeof window === 'undefined' || !(window as any).google?.accounts?.id) {
+      // Wait and retry if Google SDK not loaded yet
+      if (!this.googleButtonInitialized) {
+        this.waitForGoogleAndInit(0);
+      }
       return;
     }
 
     try {
+      // Always initialize with callback (Google SDK supports re-initialization)
       (window as any).google.accounts.id.initialize({
         client_id: this.googleClientId,
         callback: (response: any) => {
@@ -150,8 +166,8 @@ export class LoginComponent implements OnInit, AfterViewInit {
       // Render the button
       const buttonElement = document.getElementById('google-signin-button');
       if (buttonElement) {
-        // Clear the loading placeholder first
-        this.hideGoogleLoading();
+        // Clear any existing content (loading placeholder or previous button)
+        buttonElement.innerHTML = '';
 
         (window as any).google.accounts.id.renderButton(buttonElement, {
           type: 'standard',
@@ -161,10 +177,13 @@ export class LoginComponent implements OnInit, AfterViewInit {
           width: 250
         });
         this.googleButtonInitialized = true;
+        this.googleButtonReady = true;
+        this.cdr.detectChanges();
       }
     } catch (error) {
       console.error('Error initializing Google Sign-In:', error);
-      this.hideGoogleLoading();
+      this.googleButtonReady = true;
+      this.cdr.detectChanges();
     }
   }
 
@@ -228,7 +247,7 @@ export class LoginComponent implements OnInit, AfterViewInit {
       next: (response: any) => {
         // Check if email verification is required
         if (response?.emailVerificationRequired) {
-          this.toastr.info('Please verify your email to continue.');
+          this.toastr.warning('Please verify your email to continue. Check your inbox for the verification code.');
           this.router.navigate(['/verify-email-pending'], {
             queryParams: {
               email: response.email,
@@ -280,9 +299,23 @@ export class LoginComponent implements OnInit, AfterViewInit {
 
   toggleRegisterMode() {
     this.registerMode = !this.registerMode;
+
+    // If switching to login mode, re-initialize the Google button
+    if (!this.registerMode && this.googleClientId && isPlatformBrowser(this.platformId)) {
+      this.googleButtonInitialized = false;
+      // Wait for DOM to render the button container
+      setTimeout(() => this.initializeGoogleButton(), 150);
+    }
   }
 
   cancelRegisterMode(event: boolean) {
     this.registerMode = event;
+
+    // If switching to login mode (event is false), re-initialize the Google button
+    if (!event && this.googleClientId && isPlatformBrowser(this.platformId)) {
+      this.googleButtonInitialized = false;
+      // Wait for DOM to render the button container
+      setTimeout(() => this.initializeGoogleButton(), 150);
+    }
   }
 }

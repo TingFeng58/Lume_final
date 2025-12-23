@@ -22,6 +22,8 @@ import { ForgotPasswordComponent } from './forgot-password/forgot-password.compo
 import { ResetPasswordComponent } from './reset-password/reset-password.component';
 import { VerifyEmailComponent } from './verify-email/verify-email.component';
 import { VerifyEmailPendingComponent } from './verify-email-pending/verify-email-pending.component';
+import { CommunityGuidelinesComponent } from './pages/community-guidelines/community-guidelines.component';
+import { SafetyPolicyComponent } from './pages/safety-policy/safety-policy.component';
 
 export const routes: Routes = [
     { path: 'login', component: LoginComponent },
@@ -54,7 +56,9 @@ export const routes: Routes = [
             { path: 'members/:username', component: MemberDetailComponent, resolve: { member: memberDetailedResolver } },
             { path: 'member/edit', component: MemberEditComponent, canDeactivate: [preventUnsavedChangesGuard] },
             { path: 'lists', component: ListsComponent },
-            { path: 'messages', component: MessagesComponent }
+            { path: 'messages', component: MessagesComponent },
+            { path: 'community-guidelines', component: CommunityGuidelinesComponent },
+            { path: 'safety-policy', component: SafetyPolicyComponent }
         ]
     },
     { path: 'not-found', component: NotFoundComponent },

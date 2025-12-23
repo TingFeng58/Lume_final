@@ -11,6 +11,5 @@ export interface PushNotificationPreferences {
 export interface NotificationPreferences {
   emailNotifications: EmailNotificationPreferences;
   pushNotifications: PushNotificationPreferences;
-  themePreference: 'system' | 'light' | 'dark';
 }
 

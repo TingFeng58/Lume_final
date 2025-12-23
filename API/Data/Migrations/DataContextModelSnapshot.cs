@@ -198,9 +198,6 @@ namespace API.Data.Migrations
                     b.Property<string>("SleepingHabits")
                         .HasColumnType("TEXT");
 
-                    b.Property<bool>("SmartPhotosEnabled")
-                        .HasColumnType("INTEGER");
-
                     b.Property<string>("Smoking")
                         .HasColumnType("TEXT");
 

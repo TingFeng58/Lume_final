@@ -21,30 +21,6 @@
                         <photo-editor [member]="member"></photo-editor>
                     </div>
 
-                    <!-- Smart Photos -->
-                    <div class="form-section">
-                        <div class="form-control-toggle">
-                            <label>Smart Photos</label>
-                            <div class="toggle-switch">
-                                <input type="checkbox" id="smartPhotos" [(ngModel)]="smartPhotos" name="smartPhotos"
-                                    (change)="updateSmartPhotos()">
-                                <label for="smartPhotos" class="toggle-label"></label>
-                            </div>
-                        </div>
-                        <p class="form-note">Smart Photos continuously tests all of your profile photos and picks the
-                            best one to show first.</p>
-                        @if(smartPhotos && member && member.photos && member.photos.length >= 2) {
-                        <button type="button" class="btn-analyze-photos" (click)="analyzePhotos()"
-                            [disabled]="isAnalyzing">
-                            @if(isAnalyzing) {
-                            <i class="fas fa-spinner fa-spin"></i> Analyzing...
-                            } @else {
-                            <i class="fas fa-magic"></i> Analyze Photos Now
-                            }
-                        </button>
-                        }
-                    </div>
-
                     <!-- About -->
                     <div class="form-section">
                         <div
@@ -182,7 +158,6 @@
                         <div class="form-field-row">
                             <label>Zodiac</label>
                             <select class="form-select" name="zodiac" [(ngModel)]="member.zodiac">
-                                <option value="">Select zodiac</option>
                                 @for(zodiac of ZODIAC_SIGNS; track zodiac) {
                                 <option [value]="zodiac">{{zodiac}}</option>
                                 }
@@ -191,7 +166,6 @@
                         <div class="form-field-row">
                             <label>Education</label>
                             <select class="form-select" name="education" [(ngModel)]="member.education">
-                                <option value="">Select education</option>
                                 @for(edu of EDUCATION_LEVELS; track edu) {
                                 <option [value]="edu">{{edu}}</option>
                                 }
@@ -200,7 +174,6 @@
                         <div class="form-field-row">
                             <label>Family Plans</label>
                             <select class="form-select" name="familyPlans" [(ngModel)]="member.familyPlans">
-                                <option value="">Select family plans</option>
                                 @for(plan of FAMILY_PLANS; track plan) {
                                 <option [value]="plan">{{plan}}</option>
                                 }
@@ -209,7 +182,6 @@
                         <div class="form-field-row">
                             <label>Personality Type</label>
                             <select class="form-select" name="personalityType" [(ngModel)]="member.personalityType">
-                                <option value="">Select personality</option>
                                 @for(type of PERSONALITY_TYPES; track type) {
                                 <option [value]="type">{{type}}</option>
                                 }
@@ -219,7 +191,6 @@
                             <label>Communication Style</label>
                             <select class="form-select" name="communicationStyle"
                                 [(ngModel)]="member.communicationStyle">
-                                <option value="">Select style</option>
                                 @for(style of COMMUNICATION_STYLES; track style) {
                                 <option [value]="style">{{style}}</option>
                                 }
@@ -228,7 +199,6 @@
                         <div class="form-field-row">
                             <label>Love Style</label>
                             <select class="form-select" name="loveStyle" [(ngModel)]="member.loveStyle">
-                                <option value="">Select love style</option>
                                 @for(style of LOVE_STYLES; track style) {
                                 <option [value]="style">{{style}}</option>
                                 }
@@ -242,7 +212,6 @@
                         <div class="form-field-row">
                             <label>Pets</label>
                             <select class="form-select" name="pets" [(ngModel)]="member.pets">
-                                <option value="">Select pets</option>
                                 @for(pet of PETS_OPTIONS; track pet) {
                                 <option [value]="pet">{{pet}}</option>
                                 }
@@ -251,7 +220,6 @@
                         <div class="form-field-row">
                             <label>Drinking</label>
                             <select class="form-select" name="drinking" [(ngModel)]="member.drinking">
-                                <option value="">Select drinking</option>
                                 @for(option of DRINKING_OPTIONS; track option) {
                                 <option [value]="option">{{option}}</option>
                                 }
@@ -260,7 +228,6 @@
                         <div class="form-field-row">
                             <label>Smoking</label>
                             <select class="form-select" name="smoking" [(ngModel)]="member.smoking">
-                                <option value="">Select smoking</option>
                                 @for(option of SMOKING_OPTIONS; track option) {
                                 <option [value]="option">{{option}}</option>
                                 }
@@ -269,7 +236,6 @@
                         <div class="form-field-row">
                             <label>Workout</label>
                             <select class="form-select" name="workout" [(ngModel)]="member.workout">
-                                <option value="">Select workout</option>
                                 @for(option of WORKOUT_OPTIONS; track option) {
                                 <option [value]="option">{{option}}</option>
                                 }
@@ -278,7 +244,6 @@
                         <div class="form-field-row">
                             <label>Dietary Preference</label>
                             <select class="form-select" name="dietaryPreference" [(ngModel)]="member.dietaryPreference">
-                                <option value="">Select diet</option>
                                 @for(pref of DIETARY_PREFERENCES; track pref) {
                                 <option [value]="pref">{{pref}}</option>
                                 }
@@ -287,7 +252,6 @@
                         <div class="form-field-row">
                             <label>Sleeping Habits</label>
                             <select class="form-select" name="sleepingHabits" [(ngModel)]="member.sleepingHabits">
-                                <option value="">Select sleeping</option>
                                 @for(habit of SLEEPING_HABITS; track habit) {
                                 <option [value]="habit">{{habit}}</option>
                                 }
@@ -526,14 +490,13 @@
                         }
                     </div>
 
-                    <!-- Gender -->
+                    <!-- Gender (Read-only) -->
                     <div class="form-section">
                         <h5 class="section-title">GENDER</h5>
-                        <select class="form-select" name="gender" [(ngModel)]="member.gender">
-                            @for(genderOption of GENDER_OPTIONS; track genderOption) {
-                            <option [value]="genderOption.toLowerCase()">{{genderOption}}</option>
-                            }
-                        </select>
+                        <div class="gender-display">
+                            <span class="gender-value">{{member.gender | titlecase}}</span>
+                            <small class="gender-note">Gender cannot be changed after registration</small>
+                        </div>
                     </div>
 
                     <!-- Save Button -->

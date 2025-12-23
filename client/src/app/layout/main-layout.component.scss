@@ -328,6 +328,10 @@
   font-size: 0.75rem;
 }
 
+.settings-sections .settings-item.no-border {
+  border-bottom: none;
+}
+
 .settings-sections .settings-value {
   color: #6c757d;
   font-size: 0.9rem;
@@ -445,13 +449,202 @@
   font-size: 0.85rem;
   color: var(--text-muted);
   line-height: 1.5;
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border-color);
+  margin-top: 0.5rem;
 }
 
 // Note: Toggle switch colors are now consistent - all use #fe3c72 coral/pink
 // The general .settings-sections .toggle-switch styles apply to all toggles
+
+// Account Settings Field Styles - Clean Stacked Layout
+.settings-field {
+  margin-bottom: 1.25rem;
+}
+
+.settings-field-label {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-color, #333);
+  margin-bottom: 0.5rem;
+}
+
+.settings-field-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+
+  .settings-field-label {
+    margin-bottom: 0;
+  }
+}
+
+.google-icon-header {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.settings-field-value-small {
+  font-size: 0.8rem;
+  color: var(--text-secondary, #666);
+  word-break: break-all;
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-field-value-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.settings-field-value {
+  font-size: 0.8rem;
+  color: var(--text-secondary, #666);
+  word-break: break-all;
+  flex: 1;
+  min-width: 0;
+
+  &.text-muted {
+    color: var(--text-muted, #999);
+  }
+}
+
+.settings-divider {
+  height: 1px;
+  background: #e5e7eb;
+  margin: 1.25rem 0;
+}
+
+// Verify and Set Email Buttons
+.btn-verify-small {
+  padding: 0.25rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  background: #4285f4;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+
+  &:hover {
+    background: #3367d6;
+  }
+}
+
+.btn-set-email {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+
+  &:hover {
+    opacity: 0.9;
+  }
+}
+
+// Google Account Display
+.google-account-display {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.google-icon-circle {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  background: #f8f9fa;
+  border-radius: 50%;
+  padding: 2px;
+}
+
+.google-account-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+.password-status {
+  font-size: 0.85rem;
+  color: var(--text-muted, #888);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+
+  i {
+    font-size: 0.8rem;
+  }
+}
+
+.btn-unlink {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  background: white;
+  color: #666;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+
+  i {
+    font-size: 0.7rem;
+  }
+
+  &:hover {
+    background: #f5f5f5;
+    border-color: #ccc;
+  }
+}
+
+// Continue with Google Button
+.btn-continue-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+
+  .google-icon-circle {
+    background: white;
+    border-radius: 50%;
+    padding: 2px;
+    width: 18px;
+    height: 18px;
+  }
+
+  &:hover {
+    opacity: 0.9;
+  }
+}
 
 .settings-sections .tinder-logo {
   font-size: 1.2rem;
@@ -801,6 +994,21 @@
 .goal-btn:hover {
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  z-index: 2;
+}
+
+/* Visual feedback for selection */
+.goal-buttons.has-selection .goal-btn:not(.active) {
+  opacity: 0.5;
+  transform: scale(0.95);
+  filter: grayscale(0.5);
+}
+
+.goal-buttons.has-selection .goal-btn:not(.active):hover {
+  opacity: 0.9;
+  transform: scale(1);
+  filter: grayscale(0);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
 .goal-btn.active {
@@ -896,6 +1104,21 @@
 
 .interest-btn:hover {
   transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  z-index: 2;
+}
+
+/* Visual feedback for selection */
+.interests-buttons.has-selection .interest-btn:not(.active) {
+  opacity: 0.5;
+  transform: scale(0.95);
+  filter: grayscale(0.5);
+}
+
+.interests-buttons.has-selection .interest-btn:not(.active):hover {
+  opacity: 0.9;
+  transform: scale(1);
+  filter: grayscale(0);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 

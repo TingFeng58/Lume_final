@@ -16,7 +16,6 @@ namespace API.DTOs
     {
         public EmailNotificationPreferencesDto EmailNotifications { get; set; } = new();
         public PushNotificationPreferencesDto PushNotifications { get; set; } = new();
-        public string ThemePreference { get; set; } = "system";
     }
 }
 

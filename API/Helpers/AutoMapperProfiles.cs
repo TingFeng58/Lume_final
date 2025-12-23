@@ -41,9 +41,7 @@ namespace API.Helpers
                 .ForMember(dest => dest.EmailNotificationsJson,
                         opt => opt.MapFrom(src => src.EmailNotificationsJson))
                 .ForMember(dest => dest.PushNotificationsJson,
-                        opt => opt.MapFrom(src => src.PushNotificationsJson))
-                .ForMember(dest => dest.ThemePreference,
-                        opt => opt.MapFrom(src => src.ThemePreference));
+                        opt => opt.MapFrom(src => src.PushNotificationsJson));
 
             // Create a simple mapping between the Photo class and the PhotoDto class, where all matching properties will be mapped automatically
             CreateMap<Photo, PhotoDto>();
@@ -70,8 +68,6 @@ namespace API.Helpers
                         opt => opt.MapFrom(src => src.EmailNotificationsJson))
                 .ForMember(dest => dest.PushNotificationsJson,
                         opt => opt.MapFrom(src => src.PushNotificationsJson))
-                .ForMember(dest => dest.ThemePreference,
-                        opt => opt.MapFrom(src => src.ThemePreference))
                 // Ignore properties that shouldn't be updated from DTO
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
                 .ForMember(dest => dest.UserName, opt => opt.Ignore())

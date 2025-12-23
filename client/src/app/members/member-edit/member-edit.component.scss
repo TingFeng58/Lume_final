@@ -448,36 +448,6 @@
   }
 }
 
-.btn-analyze-photos {
-  padding: 0.5rem 1rem;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  border: none;
-  border-radius: 8px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-
-  &:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  i {
-    font-size: 0.9rem;
-  }
-}
-
 .form-note {
   font-size: 0.85rem;
   color: #6c757d;
@@ -1989,4 +1959,27 @@
       text-overflow: ellipsis;
     }
   }
+}
+
+// Gender Display (Read-only)
+.gender-display {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  background: #f8f9fa;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+}
+
+.gender-value {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--dark-color, #2c3e50);
+}
+
+.gender-note {
+  font-size: 0.8rem;
+  color: #6c757d;
+  font-style: italic;
 }

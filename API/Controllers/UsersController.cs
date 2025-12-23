@@ -280,44 +280,6 @@ namespace API.Controllers
             return BadRequest("Problem deleting photo");
         }
 
-        [HttpPut("smart-photos")]
-        public async Task<ActionResult> UpdateSmartPhotos([FromBody] bool enabled)
-        {
-            var user = await _uow.UserRepository.GetUserByUsernameAsync(User.GetUsername());
-            if (user == null) return NotFound();
-
-            user.SmartPhotosEnabled = enabled;
-            
-            if (await _uow.Complete()) return NoContent();
-            return BadRequest("Failed to update Smart Photos setting.");
-        }
-
-        [HttpPost("analyze-photos")]
-        public async Task<ActionResult> AnalyzePhotos()
-        {
-            var user = await _uow.UserRepository.GetUserByUsernameAsync(User.GetUsername());
-            if (user == null) return NotFound();
-
-            if (user.Photos == null || user.Photos.Count < 2)
-            {
-                return BadRequest("You need at least 2 photos to analyze.");
-            }
-
-            // TODO: Call Python backend to analyze photos using Gemini Vision API
-            // For now, return a placeholder response
-            // The actual implementation would:
-            // 1. Send photo URLs to Python backend
-            // 2. Python backend uses Gemini Vision API to analyze each photo
-            // 3. Rank photos by quality, composition, attractiveness
-            // 4. Return ranked list
-            // 5. Automatically set best photo as main if SmartPhotosEnabled is true
-
-            return Ok(new { 
-                message = "Photo analysis feature coming soon. For now, manually select your best photo.",
-                photos = user.Photos.Select(p => new { p.Id, p.Url, p.IsMain }).ToList()
-            });
-        }
-
         [HttpPost("block/{username}")]
         public async Task<ActionResult> BlockUser(string username)
         {
@@ -516,7 +478,6 @@ namespace API.Controllers
 
             var preferences = new NotificationPreferencesDto
             {
-                ThemePreference = user.ThemePreference ?? "system"
             };
 
             // Deserialize email notifications
@@ -577,12 +538,6 @@ namespace API.Controllers
                 if (preferences.PushNotifications != null)
                 {
                     user.PushNotificationsJson = System.Text.Json.JsonSerializer.Serialize(preferences.PushNotifications);
-                }
-
-                // Update theme preference
-                if (!string.IsNullOrEmpty(preferences.ThemePreference))
-                {
-                    user.ThemePreference = preferences.ThemePreference;
                 }
 
                 if (await _uow.Complete())

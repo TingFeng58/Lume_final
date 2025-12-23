@@ -37,13 +37,13 @@ export class AccountService {
   register(model: any) {
     return this.http.post<User>(this.baseUrl + "account/register", model).pipe(
       map(user => {
-        if (user) {
+        // Only set current user if we get a token (fully authenticated)
+        // If email verification is required, token will be null/undefined
+        if (user && user.token) {
           this.setCurrentUser(user);
-          return user;
         }
         return user;
-      }
-      )
+      })
     )
   }
 

@@ -36,85 +36,104 @@
       </div>
 
       @if(loading) {
-        <div class="text-center p-4">
-          <i class="fas fa-spinner fa-spin fa-2x"></i>
-        </div>
+      <div class="text-center p-4">
+        <i class="fas fa-spinner fa-spin fa-2x"></i>
+      </div>
       } @else {
-        <div class="table-responsive">
-          <table class="table table-hover" id="reportsTable">
-            <thead>
-              <tr>
-                <th>Report ID</th>
-                <th>Reporter</th>
-                <th>Reported User</th>
-                <th>Reason</th>
-                <th>Screenshot</th>
-                <th>Status</th>
-                <th>Date</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for(report of filteredReports; track report.id) {
-                <tr>
-                  <td>#RPT{{ report.id.toString().padStart(3, '0') }}</td>
-                  <td>
-                    <div class="user-info">
-                      <div>
-                        <h6>{{ report.reporterUsername }}</h6>
-                        <small>ID: #{{ report.reporterId }}</small>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <div class="user-info">
-                      <div>
-                        <h6>{{ report.reportedUserUsername }}</h6>
-                        <small>ID: #{{ report.reportedUserId }}</small>
-                      </div>
-                    </div>
-                  </td>
-                  <td>{{ report.reason }}</td>
-                  <td>
-                    @if(report.screenshotUrl) {
-                      <img [src]="report.screenshotUrl" alt="Evidence" class="screenshot-thumb" 
-                        (click)="viewScreenshot(report.screenshotUrl)">
-                    } @else {
-                      <span class="text-muted">-</span>
+      <div class="table-responsive">
+        <table class="table table-hover" id="reportsTable">
+          <thead>
+            <tr>
+              <th>Report ID</th>
+              <th>Reporter</th>
+              <th>Reported User</th>
+              <th>Reason</th>
+              <th>Screenshot</th>
+              <th>Status</th>
+              <th>Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for(report of filteredReports; track report.id) {
+            <tr>
+              <td>#RPT{{ report.id.toString().padStart(3, '0') }}</td>
+              <td>
+                <div class="user-info">
+                  <div>
+                    <h6>{{ report.reporterUsername }}</h6>
+                    <small>ID: #{{ report.reporterId }}</small>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div class="user-info">
+                  <div>
+                    <h6>{{ report.reportedUserUsername }}</h6>
+                    <small>ID: #{{ report.reportedUserId }}</small>
+                  </div>
+                </div>
+              </td>
+              <td>{{ report.reason }}</td>
+              <td>
+                @if(report.screenshotUrl) {
+                <img [src]="report.screenshotUrl" alt="Evidence" class="screenshot-thumb"
+                  (click)="viewScreenshot(report.screenshotUrl)">
+                } @else {
+                <span class="text-muted">-</span>
+                }
+              </td>
+              <td>
+                <span class="badge" [ngClass]="getStatusBadgeClass(report.status)">
+                  {{ report.status }}
+                </span>
+              </td>
+              <td>{{ report.created | date:'short' }}</td>
+              <td>
+                <div class="dropdown">
+                  <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+                    data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="fas fa-ellipsis-v"></i>
+                  </button>
+                  <ul class="dropdown-menu dropdown-menu-end">
+                    <li>
+                      <a class="dropdown-item" (click)="viewReportDetails(report)">
+                        <i class="fas fa-eye me-2"></i>{{ report.status === 'Pending' ? 'Review' : 'View Details' }}
+                      </a>
+                    </li>
+                    @if(report.status === 'Pending') {
+                    <li>
+                      <hr class="dropdown-divider">
+                    </li>
+                    <li>
+                      <a class="dropdown-item text-success" (click)="resolveReport(report.id)">
+                        <i class="fas fa-check me-2"></i>Resolve
+                      </a>
+                    </li>
+                    <li>
+                      <a class="dropdown-item text-warning" (click)="suspendUserFromReport(report.id)">
+                        <i class="fas fa-pause me-2"></i>Suspend User
+                      </a>
+                    </li>
+                    <li>
+                      <a class="dropdown-item text-danger" (click)="banUserFromReport(report.id)">
+                        <i class="fas fa-ban me-2"></i>Ban User
+                      </a>
+                    </li>
                     }
-                  </td>
-                  <td>
-                    <span class="badge" [ngClass]="getStatusBadgeClass(report.status)">
-                      {{ report.status }}
-                    </span>
-                  </td>
-                  <td>{{ report.created | date:'short' }}</td>
-                  <td>
-                    <div class="btn-group">
-                      @if(report.status === 'Pending') {
-                        <button class="btn btn-sm btn-outline-primary" (click)="viewReportDetails(report)">
-                          Review
-                        </button>
-                        <button class="btn btn-sm btn-outline-danger" (click)="banUserFromReport(report.id)">
-                          Ban User
-                        </button>
-                      } @else {
-                        <button class="btn btn-sm btn-outline-info" (click)="viewReportDetails(report)">
-                          View Details
-                        </button>
-                      }
-                    </div>
-                  </td>
-                </tr>
-              }
-              @if(filteredReports.length === 0) {
-                <tr>
-                  <td colspan="8" class="text-center text-muted p-4">No reports found</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+                  </ul>
+                </div>
+              </td>
+            </tr>
+            }
+            @if(filteredReports.length === 0) {
+            <tr>
+              <td colspan="8" class="text-center text-muted p-4">No reports found</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
       }
     </div>
   </div>
@@ -127,73 +146,74 @@
 
   <!-- Report Details Modal -->
   @if(selectedReport) {
-    <div class="modal-backdrop" (click)="closeReportDetails()"></div>
-    <div class="modal show" style="display: block;">
-      <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h5 class="modal-title">Report Details - #RPT{{ selectedReport.id.toString().padStart(3, '0') }}</h5>
-            <button type="button" class="btn-close" (click)="closeReportDetails()"></button>
-          </div>
-          <div class="modal-body">
-            <div class="report-details">
-              <div class="detail-row">
-                <strong>Reporter:</strong> {{ selectedReport.reporterUsername }} (ID: #{{ selectedReport.reporterId }})
-              </div>
-              <div class="detail-row">
-                <strong>Reported User:</strong> {{ selectedReport.reportedUserUsername }} (ID: #{{ selectedReport.reportedUserId }})
-              </div>
-              <div class="detail-row">
-                <strong>Reason:</strong> {{ selectedReport.reason }}
-              </div>
-              <div class="detail-row">
-                <strong>Description:</strong> {{ selectedReport.description || 'No description provided' }}
-              </div>
-              @if(selectedReport.screenshotUrl) {
-                <div class="detail-row">
-                  <strong>Screenshot Evidence:</strong>
-                  <div class="screenshot-preview mt-2">
-                    <img [src]="selectedReport.screenshotUrl" alt="Evidence screenshot" class="screenshot-full">
-                  </div>
-                </div>
-              }
-              <div class="detail-row">
-                <strong>Status:</strong> 
-                <span class="badge" [ngClass]="getStatusBadgeClass(selectedReport.status)">
-                  {{ selectedReport.status }}
-                </span>
-              </div>
-              <div class="detail-row">
-                <strong>Created:</strong> {{ selectedReport.created | date:'full' }}
-              </div>
-              @if(selectedReport.resolvedAt) {
-                <div class="detail-row">
-                  <strong>Resolved:</strong> {{ selectedReport.resolvedAt | date:'full' }}
-                </div>
-                @if(selectedReport.resolvedByUsername) {
-                  <div class="detail-row">
-                    <strong>Resolved By:</strong> {{ selectedReport.resolvedByUsername }}
-                  </div>
-                }
-              }
+  <div class="modal-backdrop" (click)="closeReportDetails()"></div>
+  <div class="modal show" style="display: block;">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Report Details - #RPT{{ selectedReport.id.toString().padStart(3, '0') }}</h5>
+          <button type="button" class="btn-close" (click)="closeReportDetails()"></button>
+        </div>
+        <div class="modal-body">
+          <div class="report-details">
+            <div class="detail-row">
+              <strong>Reporter:</strong> {{ selectedReport.reporterUsername }} (ID: #{{ selectedReport.reporterId }})
             </div>
-          </div>
-          <div class="modal-footer">
-            @if(selectedReport.status === 'Pending') {
-              <button type="button" class="btn btn-success" (click)="resolveReport(selectedReport.id)">
-                Resolve Report
-              </button>
-              <button type="button" class="btn btn-warning" (click)="suspendUserFromReport(selectedReport.id)">
-                Suspend User
-              </button>
-              <button type="button" class="btn btn-danger" (click)="banUserFromReport(selectedReport.id)">
-                Ban User
-              </button>
+            <div class="detail-row">
+              <strong>Reported User:</strong> {{ selectedReport.reportedUserUsername }} (ID: #{{
+              selectedReport.reportedUserId }})
+            </div>
+            <div class="detail-row">
+              <strong>Reason:</strong> {{ selectedReport.reason }}
+            </div>
+            <div class="detail-row">
+              <strong>Description:</strong> {{ selectedReport.description || 'No description provided' }}
+            </div>
+            @if(selectedReport.screenshotUrl) {
+            <div class="detail-row">
+              <strong>Screenshot Evidence:</strong>
+              <div class="screenshot-preview mt-2">
+                <img [src]="selectedReport.screenshotUrl" alt="Evidence screenshot" class="screenshot-full">
+              </div>
+            </div>
             }
-            <button type="button" class="btn btn-secondary" (click)="closeReportDetails()">Close</button>
+            <div class="detail-row">
+              <strong>Status:</strong>
+              <span class="badge" [ngClass]="getStatusBadgeClass(selectedReport.status)">
+                {{ selectedReport.status }}
+              </span>
+            </div>
+            <div class="detail-row">
+              <strong>Created:</strong> {{ selectedReport.created | date:'full' }}
+            </div>
+            @if(selectedReport.resolvedAt) {
+            <div class="detail-row">
+              <strong>Resolved:</strong> {{ selectedReport.resolvedAt | date:'full' }}
+            </div>
+            @if(selectedReport.resolvedByUsername) {
+            <div class="detail-row">
+              <strong>Resolved By:</strong> {{ selectedReport.resolvedByUsername }}
+            </div>
+            }
+            }
           </div>
+        </div>
+        <div class="modal-footer">
+          @if(selectedReport.status === 'Pending') {
+          <button type="button" class="btn btn-success" (click)="resolveReport(selectedReport.id)">
+            Resolve Report
+          </button>
+          <button type="button" class="btn btn-warning" (click)="suspendUserFromReport(selectedReport.id)">
+            Suspend User
+          </button>
+          <button type="button" class="btn btn-danger" (click)="banUserFromReport(selectedReport.id)">
+            Ban User
+          </button>
+          }
+          <button type="button" class="btn btn-secondary" (click)="closeReportDetails()">Close</button>
         </div>
       </div>
     </div>
+  </div>
   }
 </div>

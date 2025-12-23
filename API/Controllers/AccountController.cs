@@ -41,12 +41,12 @@ namespace API.Controllers
         {
             // Check if the username already exists
             if(await UserExists(registerDto.Username)){
-                return BadRequest("Username is taken");
+                return BadRequest(new { message = "Username is taken" });
             }
 
             // Check if email already exists
             if(await _userManager.FindByEmailAsync(registerDto.Email) != null){
-                return BadRequest("Email is already registered");
+                return BadRequest(new { message = "Email is already registered" });
             }
 
             var user = _mapper.Map<AppUser>(registerDto);
@@ -108,9 +108,8 @@ namespace API.Controllers
                 // Regular sign-up - send verification email
                 try
                 {
-                    var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
-                    var encodedToken = WebUtility.UrlEncode(token);
-                    await _emailService.SendVerificationEmailAsync(user.Email, encodedToken, user.UserName, user.EmailVerificationCode);
+                    // No longer generating link token, using OTP only
+                    await _emailService.SendVerificationEmailAsync(user.Email, string.Empty, user.UserName, user.EmailVerificationCode);
                 }
                 catch
                 {
@@ -341,7 +340,25 @@ namespace API.Controllers
             var updateResult = await _userManager.UpdateAsync(user);
             
             if (updateResult.Succeeded)
-                return Ok(new { message = "Email verified successfully!", verified = true });
+            {
+                // Generate token for auto-login
+                var token = await _tokenService.CreateToken(user);
+                
+                return Ok(new 
+                { 
+                    message = "Email verified successfully!", 
+                    verified = true,
+                    user = new UserDTO
+                    {
+                        Username = user.UserName,
+                        Token = token,
+                        PhotoUrl = user.Photos.FirstOrDefault(x => x.IsMain)?.Url,
+                        KnownAs = user.KnownAs,
+                        Gender = user.Gender,
+                        Status = user.Status.ToString()
+                    }
+                });
+            }
             else
                 return BadRequest(new { message = "Failed to verify email. Please try again." });
         }

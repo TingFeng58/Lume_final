@@ -73,11 +73,6 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
     newMatches: true,
     messages: true
   };
-  pushNotifications = {
-    newMatches: true,
-    messages: true
-  };
-  themePreference: 'system' | 'light' | 'dark' = 'system';
   showDeleteAccountModal = false;
   deleteAccountConfirmed = false;
 
@@ -115,7 +110,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
     ).subscribe((event: any) => {
       const previousRoute = this.currentRoute;
       this.currentRoute = event.url;
-      this.isSettingsPage = this.currentRoute.includes('/member/edit');
+      this.isSettingsPage = this.isSettingsRelatedRoute(this.currentRoute);
 
       // Hide goal section when navigating away from members page
       if (!this.isActiveRoute('/members')) {
@@ -123,12 +118,12 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       }
 
       // Store previous route when navigating away from settings
-      if (previousRoute.includes('/member/edit') && !this.isSettingsPage) {
+      if (this.isSettingsRelatedRoute(previousRoute) && !this.isSettingsPage) {
         this.previousRoute = previousRoute;
       }
 
       // Store route when navigating to settings
-      if (this.isSettingsPage && !previousRoute.includes('/member/edit')) {
+      if (this.isSettingsPage && !this.isSettingsRelatedRoute(previousRoute)) {
         this.previousRoute = previousRoute;
         // Load settings data when navigating to settings page
         if (this.currentUser) {
@@ -147,7 +142,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
 
   ngOnInit(): void {
     this.currentRoute = this.router.url;
-    this.isSettingsPage = this.currentRoute.includes('/member/edit');
+    this.isSettingsPage = this.isSettingsRelatedRoute(this.currentRoute);
     this.setActiveTabFromRoute(this.router.url);
     // Only load content if user is authenticated and not on settings page
     if (this.currentUser && !this.isSettingsPage) {
@@ -162,11 +157,9 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
       this.loadNotificationPreferences();
     }
 
-    // Load theme preference from localStorage or apply default
-    this.loadThemePreference();
-
     // Read goal from query params on init and when they change
     this.route.queryParams.subscribe(params => {
+      // Handle goal parameter
       if (params['goal']) {
         this.selectedGoal = params['goal'];
         // Keep the filter section visible when a goal filter is active
@@ -177,16 +170,14 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
         this.selectedGoal = null;
       }
 
+      // Handle interests parameter
       if (params['interests']) {
         this.selectedInterests = params['interests'].split(',').filter((i: string) => i.trim() !== '');
         // Keep the filter section visible when interest filters are active
         if (this.isActiveRoute('/members')) {
           this.showGoalSection = true;
         }
-      }
-
-      // Clear interests when goal is selected (mutually exclusive)
-      if (this.selectedGoal) {
+      } else {
         this.selectedInterests = [];
       }
     });
@@ -412,9 +403,6 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
     this.membersService.getNotificationPreferences().pipe(take(1)).subscribe({
       next: (preferences: NotificationPreferences) => {
         this.emailNotifications = preferences.emailNotifications || this.emailNotifications;
-        this.pushNotifications = preferences.pushNotifications || this.pushNotifications;
-        this.themePreference = preferences.themePreference || 'system';
-        this.applyTheme(this.themePreference);
       },
       error: () => {
         // Use defaults if loading fails
@@ -426,8 +414,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
   updateNotificationPreferences() {
     const preferences: NotificationPreferences = {
       emailNotifications: this.emailNotifications,
-      pushNotifications: this.pushNotifications,
-      themePreference: this.themePreference
+      pushNotifications: { newMatches: false, messages: false } // Placeholder - feature not implemented
     };
 
     this.membersService.updateNotificationPreferences(preferences).subscribe({
@@ -447,52 +434,7 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
     this.updateNotificationPreferences();
   }
 
-  updatePushNotification(type: 'newMatches' | 'messages') {
-    this.pushNotifications[type] = !this.pushNotifications[type];
-    this.updateNotificationPreferences();
-  }
 
-  updateThemePreference(theme: 'system' | 'light' | 'dark') {
-    this.themePreference = theme;
-    this.applyTheme(theme);
-    this.updateNotificationPreferences();
-  }
-
-  loadThemePreference() {
-    // Try to load from localStorage first
-    const savedTheme = localStorage.getItem('themePreference') as 'system' | 'light' | 'dark' | null;
-    if (savedTheme) {
-      this.themePreference = savedTheme;
-      this.applyTheme(savedTheme);
-    } else {
-      // Apply system default
-      this.applyTheme('system');
-    }
-  }
-
-  applyTheme(theme: 'system' | 'light' | 'dark') {
-    const htmlElement = document.documentElement;
-
-    // Remove existing theme classes
-    htmlElement.classList.remove('light-theme', 'dark-theme');
-
-    if (theme === 'system') {
-      // Use system preference
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      if (prefersDark) {
-        htmlElement.classList.add('dark-theme');
-      } else {
-        htmlElement.classList.add('light-theme');
-      }
-    } else if (theme === 'dark') {
-      htmlElement.classList.add('dark-theme');
-    } else {
-      htmlElement.classList.add('light-theme');
-    }
-
-    // Save to localStorage
-    localStorage.setItem('themePreference', theme);
-  }
 
   loadConnectedAccounts() {
     // Reset initialization flag when loading accounts
@@ -876,8 +818,10 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
     const sidebarElement = document.querySelector('.sidebar-column') as HTMLElement;
     this.savedScrollPosition = sidebarElement ? sidebarElement.scrollTop : 0;
 
+    // Toggle logic: if clicking the same goal, unselect it
     this.selectedGoal = this.selectedGoal === goal ? null : goal;
-    // Navigate to discover page with goal filter
+
+    // Navigate to discover page with updated filters
     this.updateMembersQueryParams();
 
     // Restore scroll position aggressively
@@ -888,10 +832,6 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
     if (event) {
       event.preventDefault();
       event.stopPropagation();
-    }
-    // Disable interest filtering when a goal is selected
-    if (this.selectedGoal) {
-      return;
     }
 
     // Set filtering flag and save scroll position
@@ -951,12 +891,12 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
 
   private updateMembersQueryParams() {
     const queryParams: any = {};
+
     if (this.selectedGoal) {
       queryParams.goal = this.selectedGoal;
-      // Clear interests when goal is selected (mutually exclusive)
-      this.selectedInterests = [];
-    } else if (this.selectedInterests.length > 0) {
-      // Only include interests if no goal is selected
+    }
+
+    if (this.selectedInterests.length > 0) {
       queryParams.interests = this.selectedInterests.join(',');
     }
 
@@ -978,6 +918,19 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
         queryParamsHandling: 'merge'
       });
     }
+  }
+
+  clearAllFilters(event?: Event) {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+
+    this.selectedGoal = null;
+    this.selectedInterests = [];
+
+    // Navigate to members page without query params (clears filters)
+    this.router.navigate(['/members']);
   }
 
   navigateToMatches() {
@@ -1137,11 +1090,17 @@ export class MainLayoutComponent implements OnInit, AfterViewInit {
 
   navigateAwayFromSettings() {
     // Navigate back to previous route or default to discover page
-    if (this.previousRoute && this.previousRoute !== '/member/edit') {
+    if (this.previousRoute && !this.isSettingsRelatedRoute(this.previousRoute)) {
       this.router.navigateByUrl(this.previousRoute);
     } else {
       this.router.navigateByUrl('/members');
     }
+  }
+
+  // Helper method to check if a route should show the settings sidebar
+  isSettingsRelatedRoute(route: string): boolean {
+    const settingsRoutes = ['/member/edit', '/community-guidelines', '/safety-policy'];
+    return settingsRoutes.some(settingsRoute => route.includes(settingsRoute));
   }
 
   logout() {

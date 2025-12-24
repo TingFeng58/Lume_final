@@ -84,11 +84,37 @@ namespace API.Controllers
             
             var result = await _userManager.CreateAsync(user, registerDto.Password);
 
-            if(!result.Succeeded) return BadRequest(result.Errors);
+            if(!result.Succeeded)
+            {
+                // Convert IdentityResult errors to a format the frontend expects
+                var errors = new Dictionary<string, string[]>();
+                foreach (var error in result.Errors)
+                {
+                    var key = error.Code;
+                    if (!errors.ContainsKey(key))
+                        errors[key] = new[] { error.Description };
+                    else
+                        errors[key] = errors[key].Append(error.Description).ToArray();
+                }
+                return BadRequest(new { errors = errors });
+            }
             
             var roleResult = await _userManager.AddToRoleAsync(user, "Member");
 
-            if(!roleResult.Succeeded) return BadRequest(roleResult.Errors);
+            if(!roleResult.Succeeded)
+            {
+                // Convert role errors to proper format
+                var errors = new Dictionary<string, string[]>();
+                foreach (var error in roleResult.Errors)
+                {
+                    var key = error.Code;
+                    if (!errors.ContainsKey(key))
+                        errors[key] = new[] { error.Description };
+                    else
+                        errors[key] = errors[key].Append(error.Description).ToArray();
+                }
+                return BadRequest(new { errors = errors });
+            }
 
             if (isGoogleSignUp)
             {
@@ -131,21 +157,23 @@ namespace API.Controllers
         {
             // Check if input is an email format
             var isEmail = loginDto.UsernameOrEmail.Contains("@");
+            var normalizedInput = loginDto.UsernameOrEmail.ToLower().Trim();
             
             AppUser user = null;
             if (isEmail)
             {
-                // Search by email
+                // Search by email - use case-insensitive comparison
                 user = await _userManager.Users
                     .Include(p => p.Photos)
-                    .FirstOrDefaultAsync(x => x.Email == loginDto.UsernameOrEmail.ToLower());
+                    .FirstOrDefaultAsync(x => x.Email.ToLower() == normalizedInput || 
+                                               x.NormalizedEmail == normalizedInput.ToUpper());
             }
             else
             {
-                // Search by username
+                // Search by username - use case-insensitive comparison
                 user = await _userManager.Users
                     .Include(p => p.Photos)
-                    .FirstOrDefaultAsync(x => x.UserName == loginDto.UsernameOrEmail.ToLower());
+                    .FirstOrDefaultAsync(x => x.UserName.ToLower() == normalizedInput);
             }
 
             if(user == null){
@@ -226,13 +254,13 @@ namespace API.Controllers
 
             var user = await _userManager.FindByNameAsync(username);
             if (user == null)
-                return NotFound("User not found");
+                return NotFound(new { message = "User not found" });
 
             if (user.EmailConfirmed)
-                return BadRequest("Email is already verified");
+                return BadRequest(new { message = "Email is already verified" });
 
             if (string.IsNullOrEmpty(user.Email))
-                return BadRequest("No email address associated with this account");
+                return BadRequest(new { message = "No email address associated with this account" });
 
             // Generate 6-digit verification code for mobile users
             var random = new Random();
@@ -251,7 +279,7 @@ namespace API.Controllers
             if (emailSent)
                 return Ok(new { message = "Verification email sent successfully" });
             else
-                return BadRequest("Failed to send verification email. Please check email configuration.");
+                return BadRequest(new { message = "Failed to send verification email. Please check email configuration." });
         }
 
         [HttpPost("resend-verification-email")]
@@ -291,14 +319,14 @@ namespace API.Controllers
         public async Task<ActionResult> VerifyEmail([FromQuery] string token, [FromQuery] string email)
         {
             if (string.IsNullOrEmpty(token) || string.IsNullOrEmpty(email))
-                return BadRequest("Token and email are required");
+                return BadRequest(new { message = "Token and email are required" });
 
             var user = await _userManager.FindByEmailAsync(email);
             if (user == null)
-                return NotFound("User not found");
+                return NotFound(new { message = "User not found" });
 
             if (user.EmailConfirmed)
-                return BadRequest("Email is already verified");
+                return BadRequest(new { message = "Email is already verified" });
 
             var decodedToken = WebUtility.UrlDecode(token);
             var result = await _userManager.ConfirmEmailAsync(user, decodedToken);
@@ -306,7 +334,7 @@ namespace API.Controllers
             if (result.Succeeded)
                 return Ok(new { message = "Email verified successfully" });
             else
-                return BadRequest("Invalid or expired verification token");
+                return BadRequest(new { message = "Invalid or expired verification token" });
         }
 
         [HttpPost("verify-email-code")]
@@ -367,7 +395,7 @@ namespace API.Controllers
         public async Task<ActionResult<UserDTO>> GoogleLogin([FromBody] GoogleLoginDto googleLoginDto)
         {
             if (string.IsNullOrEmpty(googleLoginDto.GoogleId) || string.IsNullOrEmpty(googleLoginDto.Email))
-                return BadRequest("Google ID and email are required");
+                return BadRequest(new { message = "Google ID and email are required" });
 
             // First, check for existing user by GoogleId (priority)
             var userByGoogleId = await _userManager.Users
@@ -476,13 +504,13 @@ namespace API.Controllers
 
             var user = await _userManager.FindByNameAsync(username);
             if (user == null)
-                return NotFound("User not found");
+                return NotFound(new { message = "User not found" });
 
             if (!string.IsNullOrEmpty(user.GoogleId))
-                return BadRequest("Google account is already linked");
+                return BadRequest(new { message = "Google account is already linked" });
 
             if (string.IsNullOrEmpty(googleLoginDto.GoogleId) || string.IsNullOrEmpty(googleLoginDto.Email))
-                return BadRequest("Google ID and email are required");
+                return BadRequest(new { message = "Google ID and email are required" });
 
             // Check if Google email conflicts with another user's email
             var conflictingUser = await _userManager.Users
@@ -499,7 +527,7 @@ namespace API.Controllers
             // Check if Google account is already linked to another user
             var existingUser = await _userManager.Users.FirstOrDefaultAsync(u => u.GoogleId == googleLoginDto.GoogleId);
             if (existingUser != null && existingUser.Id != user.Id)
-                return BadRequest("This Google account is already linked to another user");
+                return BadRequest(new { message = "This Google account is already linked to another user" });
 
             user.GoogleId = googleLoginDto.GoogleId;
             user.GoogleEmail = googleLoginDto.Email;
@@ -508,7 +536,7 @@ namespace API.Controllers
             if (result.Succeeded)
                 return Ok(new { message = "Google account linked successfully" });
             else
-                return BadRequest("Failed to link Google account");
+                return BadRequest(new { message = "Failed to link Google account" });
         }
 
         [Authorize]
@@ -521,10 +549,10 @@ namespace API.Controllers
 
             var user = await _userManager.FindByNameAsync(username);
             if (user == null)
-                return NotFound("User not found");
+                return NotFound(new { message = "User not found" });
 
             if (string.IsNullOrEmpty(user.GoogleId))
-                return BadRequest("No Google account is linked");
+                return BadRequest(new { message = "No Google account is linked" });
 
             // SECURITY: Ensure user has a password before unlinking OAuth
             var hasPassword = await _userManager.HasPasswordAsync(user);
@@ -541,7 +569,7 @@ namespace API.Controllers
             if (result.Succeeded)
                 return Ok(new { message = "Google account unlinked successfully" });
             else
-                return BadRequest("Failed to unlink Google account");
+                return BadRequest(new { message = "Failed to unlink Google account" });
         }
 
         [Authorize]
@@ -554,7 +582,7 @@ namespace API.Controllers
 
             var user = await _userManager.FindByNameAsync(username);
             if (user == null)
-                return NotFound("User not found");
+                return NotFound(new { message = "User not found" });
 
             var hasPassword = await _userManager.HasPasswordAsync(user);
 
@@ -586,7 +614,7 @@ namespace API.Controllers
 
             var user = await _userManager.FindByNameAsync(username);
             if (user == null)
-                return NotFound("User not found");
+                return NotFound(new { message = "User not found" });
 
             // Check if user already has a password
             var hasPassword = await _userManager.HasPasswordAsync(user);
@@ -598,7 +626,7 @@ namespace API.Controllers
 
             // Validate password requirements
             if (string.IsNullOrEmpty(setPasswordDto.NewPassword))
-                return BadRequest("Password is required");
+                return BadRequest(new { message = "Password is required" });
 
             if (setPasswordDto.NewPassword != setPasswordDto.ConfirmPassword)
                 return BadRequest(new { message = "Passwords do not match" });
@@ -784,7 +812,7 @@ namespace API.Controllers
                 .FirstOrDefaultAsync(u => u.UserName == username);
 
             if (user == null)
-                return NotFound("User not found");
+                return NotFound(new { message = "User not found" });
 
             try
             {

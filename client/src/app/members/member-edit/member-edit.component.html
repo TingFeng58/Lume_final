@@ -18,7 +18,164 @@
                     <!-- Profile Photos -->
                     <div class="form-section">
                         <h5 class="section-title">PROFILE PHOTOS</h5>
-                        <photo-editor [member]="member"></photo-editor>
+                        <photo-editor [member]="member" (photosChanged)="loadVerificationStatus()"></photo-editor>
+                    </div>
+
+                    <!-- Verification Badge Section -->
+                    <div class="form-section verification-section">
+                        <h5 class="section-title">
+                            VERIFICATION BADGE
+                            @if(member.isVerified) {
+                            <span class="verified-badge"><i class="fas fa-check-circle"></i> Verified</span>
+                            }
+                        </h5>
+
+                        @if(isLoadingVerification) {
+                        <div class="verification-loading">
+                            <i class="fas fa-spinner fa-spin"></i> Loading verification status...
+                        </div>
+                        } @else if(member.isVerified) {
+                        <div class="verification-status verified">
+                            <i class="fas fa-shield-check"></i>
+                            <p>Your profile is verified! The verified badge is displayed on your profile.</p>
+                        </div>
+                        } @else if(verificationStatus?.hasPendingRequest) {
+                        <div class="verification-status pending">
+                            <i class="fas fa-clock"></i>
+                            <p>Your verification request is pending admin review.</p>
+                            <small>Submitted: {{ formatDate(verificationStatus.requestedAt) }}</small>
+
+                            <!-- Check Status Button -->
+                            <button type="button" class="btn-check-status" (click)="checkStatus()"
+                                [disabled]="isCheckingStatus">
+                                @if(isCheckingStatus) {
+                                <i class="fas fa-spinner fa-spin"></i> Checking...
+                                } @else {
+                                <i class="fas fa-sync-alt"></i> Check Status
+                                }
+                            </button>
+                        </div>
+                        } @else if(verificationStatus?.status === 'Rejected') {
+                        <div class="verification-status rejected">
+                            <i class="fas fa-times-circle"></i>
+                            <p>Your verification request was not approved.</p>
+                            @if(verificationStatus.rejectionReason) {
+                            <small>Reason: {{ verificationStatus.rejectionReason }}</small>
+                            }
+                            <button type="button" class="btn-request-verification" (click)="requestVerification()"
+                                [disabled]="isRequestingVerification || !verificationStatus?.completionBreakdown?.meetsMinimumRequirements">
+                                <i class="fas fa-redo"></i> Request Again
+                            </button>
+                        </div>
+                        }
+
+                        <!-- Progress Bar (Always Visible) -->
+                        <div class="verification-progress mt-4">
+                            <div class="progress-header">
+                                <span>Profile Completion</span>
+                                <span class="progress-percentage">{{ verificationStatus?.completionPercentage || 0
+                                    }}%</span>
+                            </div>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar-fill"
+                                    [style.width.%]="verificationStatus?.completionPercentage || 0"></div>
+                            </div>
+                        </div>
+
+                        <!-- Checklist Summary (Always Visible) -->
+                        @if(verificationStatus?.completionBreakdown) {
+                        <div class="verification-checklist">
+                            <div class="checklist-item"
+                                [class.completed]="verificationStatus.completionBreakdown.faceVerified">
+                                <i
+                                    [class]="verificationStatus.completionBreakdown.faceVerified ? 'fas fa-check-circle' : 'fas fa-circle'"></i>
+                                Face Verified
+                            </div>
+                            <div class="checklist-item"
+                                [class.completed]="verificationStatus.completionBreakdown.emailVerified || verificationStatus.completionBreakdown.googleConnected">
+                                <i
+                                    [class]="(verificationStatus.completionBreakdown.emailVerified || verificationStatus.completionBreakdown.googleConnected) ? 'fas fa-check-circle' : 'fas fa-circle'"></i>
+                                Email/Google Verified
+                            </div>
+                            <div class="checklist-item"
+                                [class.completed]="verificationStatus.completionBreakdown.hasFullPhotos">
+                                <i
+                                    [class]="verificationStatus.completionBreakdown.hasFullPhotos ? 'fas fa-check-circle' : 'fas fa-circle'"></i>
+                                Photos ({{ verificationStatus.completionBreakdown.approvedPhotoCount }}/3+)
+                            </div>
+                            <div class="checklist-item"
+                                [class.completed]="verificationStatus.completionBreakdown.meetsAutoApprovalRequirements">
+                                <i
+                                    [class]="verificationStatus.completionBreakdown.meetsAutoApprovalRequirements ? 'fas fa-check-circle' : 'fas fa-circle'"></i>
+                                Profile 100% Complete
+                            </div>
+                        </div>
+
+                        <!-- Request Button (Only if not verified/pending/rejected) -->
+                        @if(!member.isVerified && !verificationStatus?.hasPendingRequest && verificationStatus?.status
+                        !== 'Rejected') {
+                        <button type="button" class="btn-request-verification" (click)="requestVerification()"
+                            [disabled]="isRequestingVerification || !verificationStatus?.completionBreakdown?.meetsMinimumRequirements">
+                            @if(isRequestingVerification) {
+                            <i class="fas fa-spinner fa-spin"></i> Requesting...
+                            } @else if(verificationStatus?.completionBreakdown?.meetsAutoApprovalRequirements) {
+                            <i class="fas fa-check-circle"></i> Get Verified Instantly
+                            } @else if(verificationStatus?.completionBreakdown?.meetsMinimumRequirements) {
+                            <i class="fas fa-paper-plane"></i> Request Verification
+                            } @else {
+                            <i class="fas fa-lock"></i> Complete Requirements First
+                            }
+                        </button>
+                        }
+
+                        <!-- Requirements Info Boxes (Collapsible) -->
+                        <div class="verification-requirements-wrapper">
+                            <button type="button" class="requirements-toggle" (click)="toggleRequirementsTips()">
+                                <i class="fas" [class.fa-chevron-down]="!showRequirementsTips"
+                                    [class.fa-chevron-up]="showRequirementsTips"></i>
+                                {{ showRequirementsTips ? 'Hide Requirements Tips' : 'Show Requirements Tips' }}
+                            </button>
+
+                            @if(showRequirementsTips) {
+                            <div class="verification-requirements-container">
+                                <!-- Minimum Requirements Box -->
+                                <div class="requirements-box minimum">
+                                    <div class="requirements-header">
+                                        <i class="fas fa-clipboard-list"></i>
+                                        <span>Minimum Requirements (Manual Review)</span>
+                                    </div>
+                                    <ul class="requirements-list">
+                                        <li><i class="fas fa-image"></i> 1+ approved photo</li>
+                                        <li><i class="fas fa-user-check"></i> Face verified</li>
+                                        <li><i class="fas fa-envelope"></i> Email verified OR Google connected</li>
+                                    </ul>
+                                </div>
+
+                                <!-- Auto-Approval Tips Box -->
+                                <div class="requirements-box auto-approval">
+                                    <div class="requirements-header">
+                                        <i class="fas fa-bolt"></i>
+                                        <span>Auto-Approval (100% Complete)</span>
+                                    </div>
+                                    <ul class="requirements-list">
+                                        <li><i class="fas fa-images"></i> 3+ approved photos</li>
+                                        <li><i class="fas fa-user-check"></i> Face verified</li>
+                                        <li><i class="fas fa-envelope"></i> Email verified OR Google connected</li>
+                                        <li><i class="fas fa-heart"></i> 2+ passions, height, relationship goal, 1+
+                                            language</li>
+                                        <li><i class="fas fa-star"></i> All basics (zodiac, education, family,
+                                            personality, communication, love style)</li>
+                                        <li><i class="fas fa-leaf"></i> All lifestyle (pets, drinking, smoking, workout,
+                                            diet, sleep)</li>
+                                        <li><i class="fas fa-briefcase"></i> All work/education (city, job, company,
+                                            school)</li>
+                                        <li><i class="fab fa-spotify"></i> Spotify anthem and artists</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            }
+                        </div>
+                        }
                     </div>
 
                     <!-- About -->
@@ -101,8 +258,7 @@
                     <!-- Passions Modal -->
                     @if(showPassionsModal) {
                     <app-passions-selector [selectedPassions]="member.passions || []"
-                        (passionsChange)="member.passions = $event; closePassionsModal()"
-                        (close)="closePassionsModal()">
+                        (passionsChange)="onPassionsChange($event)" (close)="closePassionsModal()">
                     </app-passions-selector>
                     }
 
@@ -501,7 +657,7 @@
 
                     <!-- Save Button -->
                     <div class="form-actions">
-                        <button type="submit" class="btn-save" [disabled]="!editForm.dirty">
+                        <button type="submit" class="btn-save" [disabled]="!editForm.dirty && !hasChanges">
                             Save
                         </button>
                     </div>

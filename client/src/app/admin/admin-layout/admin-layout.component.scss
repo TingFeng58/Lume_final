@@ -129,7 +129,9 @@
   i {
     font-size: 1.1rem;
     color: inherit;
-    margin-right: 0.5rem;
+    width: 24px;
+    text-align: center;
+    flex-shrink: 0;
   }
 
   &:hover {

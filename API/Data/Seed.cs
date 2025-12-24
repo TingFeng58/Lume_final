@@ -10,26 +10,8 @@ namespace API.Data
     {
         public static async Task SeedUsers(DataContext context, UserManager<AppUser> userManager, RoleManager<AppRole> roleManager)
         {
-            // 1. Clear existing data
-            // We use raw SQL to ensure everything is wiped cleanly including sequences
-            if (await userManager.Users.AnyAsync())
-            {
-                await context.Database.ExecuteSqlRawAsync("DELETE FROM [UnsuspendRequests]");
-                await context.Database.ExecuteSqlRawAsync("DELETE FROM [PhotoRejections]");
-                await context.Database.ExecuteSqlRawAsync("DELETE FROM [MessageReactions]");
-                await context.Database.ExecuteSqlRawAsync("DELETE FROM [UserBlocks]");
-                await context.Database.ExecuteSqlRawAsync("DELETE FROM [UserHides]");
-                await context.Database.ExecuteSqlRawAsync("DELETE FROM [AspNetUserRoles]");
-                await context.Database.ExecuteSqlRawAsync("DELETE FROM [Connections]");
-                await context.Database.ExecuteSqlRawAsync("DELETE FROM [Messages]");
-                await context.Database.ExecuteSqlRawAsync("DELETE FROM [Likes]");
-                await context.Database.ExecuteSqlRawAsync("DELETE FROM [Reports]");
-                await context.Database.ExecuteSqlRawAsync("DELETE FROM [Photos]");
-                await context.Database.ExecuteSqlRawAsync("DELETE FROM [AspNetUsers]");
-                try {
-                    await context.Database.ExecuteSqlRawAsync("DELETE FROM sqlite_sequence WHERE name='AspNetUsers'");
-                } catch { /* Ignore if table doesn't exist */ }
-            }
+            // ONLY seed if the database is empty - do not re-seed on every restart
+            if (await userManager.Users.AnyAsync()) return;
 
             // 2. Setup Roles
             var roles = new List<AppRole>
@@ -45,7 +27,8 @@ namespace API.Data
 
 
             // 3. Data Banks for Random Generation
-            var random = new Random();
+            // Use a fixed seed for reproducible "random" data
+            var random = new Random(42);
 
             var maleNames = new[] { "Aiden", "Liam", "Noah", "Oliver", "Elijah", "James", "William", "Benjamin", "Lucas", "Henry", "Theodore", "Jack", "Levi", "Alexander", "Jackson", "Mateo", "Daniel", "Michael", "Mason", "Sebastian", "Ethan", "Logan", "Owen", "Samuel", "Jacob" };
             var femaleNames = new[] { "Sophia", "Emma", "Ava", "Olivia", "Isabella", "Mia", "Amelia", "Harper", "Evelyn", "Abigail", "Emily", "Ella", "Elizabeth", "Camila", "Luna", "Sofia", "Avery", "Mila", "Aria", "Scarlett", "Penelope", "Layla", "Chloe", "Victoria", "Madison" };
@@ -112,7 +95,8 @@ namespace API.Data
                 var isMale = i < 25;
                 var gender = isMale ? "male" : "female";
                 var name = isMale ? maleNames[i] : femaleNames[i - 25];
-                var username = name.ToLower() + (random.Next(10, 99));
+                // Use deterministic username with index instead of random number
+                var username = name.ToLower() + (i + 10);
 
                 var cityIndex = random.Next(cities.Length);
                 

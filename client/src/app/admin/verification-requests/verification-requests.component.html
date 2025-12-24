@@ -1,0 +1,308 @@
+<div class="verification-requests-container">
+    <div class="section-header">
+        <h2><i class="fas fa-check-circle me-2" style="color: #1DA1F2;"></i>Verification Requests</h2>
+        <p class="text-muted">Review and manage user verification badge requests</p>
+    </div>
+
+    <!-- Filters -->
+    <div class="filters-row">
+        <div class="filter-group">
+            <label for="statusFilter">Status</label>
+            <select id="statusFilter" class="form-select" [(ngModel)]="statusFilter"
+                (ngModelChange)="onStatusFilterChange()">
+                <option value="Pending">Pending</option>
+                <option value="Approved">Approved</option>
+                <option value="Rejected">Rejected</option>
+                <option value="All">All</option>
+            </select>
+        </div>
+        <div class="filter-group search-group">
+            <label for="searchInput">Search</label>
+            <input type="text" id="searchInput" class="form-control" placeholder="Search by username..."
+                [(ngModel)]="searchQuery" (ngModelChange)="onSearchChange()">
+        </div>
+        <div class="filter-actions">
+            <button class="btn btn-outline-secondary" (click)="loadRequests()">
+                <i class="fas fa-sync-alt"></i> Refresh
+            </button>
+        </div>
+    </div>
+
+    <!-- Loading State -->
+    @if (isLoading) {
+    <div class="loading-container">
+        <i class="fas fa-spinner fa-spin fa-2x"></i>
+        <p>Loading verification requests...</p>
+    </div>
+    } @else if (filteredRequests.length === 0) {
+    <!-- Empty State -->
+    <div class="empty-state">
+        <i class="fas fa-check-circle"></i>
+        <h4>No verification requests</h4>
+        <p>There are no {{ statusFilter.toLowerCase() || '' }} verification requests at this time.</p>
+    </div>
+    } @else {
+    <!-- Requests Table -->
+    <div class="requests-table-container">
+        <table class="requests-table">
+            <thead>
+                <tr>
+                    <th>User</th>
+                    <th>Requested</th>
+                    <th>Completion</th>
+                    <th>Review</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (request of filteredRequests; track request.id) {
+                <tr>
+                    <td class="user-cell">
+                        <div class="user-info">
+                            <img [src]="request.photoUrl || 'assets/images/default-avatar.png'" [alt]="request.username"
+                                class="user-avatar">
+                            <div class="user-details">
+                                <span class="user-name">{{ request.knownAs || request.username }}</span>
+                                <span class="user-username">&#64;{{ request.username }}</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="date-cell">
+                        {{ formatDate(request.requestedAt) }}
+                    </td>
+                    <td class="completion-cell">
+                        <div class="completion-bar">
+                            <div class="completion-fill" [style.width.%]="request.completionPercentage"></div>
+                        </div>
+                        <span class="completion-text">{{ request.completionPercentage }}%</span>
+                    </td>
+                    <td class="review-cell">
+                        <button class="btn btn-sm btn-review" (click)="openReviewModal(request)">
+                            <i class="fas fa-eye me-1"></i> Review
+                        </button>
+                    </td>
+                    <td class="status-cell">
+                        <span class="status-badge" [ngClass]="getStatusBadgeClass(request.status)">
+                            {{ request.status }}
+                        </span>
+                        @if (request.status === 'Rejected' && request.rejectionReason) {
+                        <div class="rejection-reason" title="{{ request.rejectionReason }}">
+                            <i class="fas fa-info-circle"></i>
+                            {{ request.rejectionReason | slice:0:30 }}{{ request.rejectionReason.length > 30 ? '...' :
+                            '' }}
+                        </div>
+                        }
+                    </td>
+                    <td class="actions-cell">
+                        <!-- 3-dots Dropdown Menu -->
+                        <div class="dropdown">
+                            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+                                data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="fas fa-ellipsis-v"></i>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                    <a class="dropdown-item" (click)="openReviewModal(request)">
+                                        <i class="fas fa-eye me-2"></i>View Details
+                                    </a>
+                                </li>
+                                @if (request.status === 'Pending') {
+                                <li>
+                                    <hr class="dropdown-divider">
+                                </li>
+                                <li>
+                                    <a class="dropdown-item text-success" (click)="approveRequest(request)">
+                                        <i class="fas fa-check-circle me-2"></i>Approve
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item text-danger" (click)="openRejectModal(request)">
+                                        <i class="fas fa-times-circle me-2"></i>Reject
+                                    </a>
+                                </li>
+                                }
+                            </ul>
+                        </div>
+                    </td>
+                </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    }
+</div>
+
+<!-- Review Modal -->
+@if (showReviewModal && selectedRequest) {
+<div class="modal-backdrop" (click)="closeReviewModal()"></div>
+<div class="review-modal">
+    <div class="modal-header">
+        <h5><i class="fas fa-user-check me-2"></i>Verification Review</h5>
+        <button class="close-btn" (click)="closeReviewModal()">
+            <i class="fas fa-times"></i>
+        </button>
+    </div>
+    <div class="modal-body custom-scrollbar">
+        <!-- User Identity Header -->
+        <div class="review-user-header">
+            <img [src]="selectedRequest.photoUrl || 'assets/images/default-avatar.png'" [alt]="selectedRequest.username"
+                class="review-avatar">
+            <div class="review-user-info">
+                <h4>{{ selectedRequest.knownAs || selectedRequest.username }} <small class="text-muted fs-6">&#64;{{
+                        selectedRequest.username }}</small></h4>
+                <div class="user-meta">
+                    <span><i class="fas fa-birthday-cake me-1"></i> {{ selectedRequest.age || 'N/A' }}</span>
+                    <span class="separator">•</span>
+                    <span><i class="fas fa-venus-mars me-1"></i> {{ selectedRequest.gender || 'Not specified' }}</span>
+                    <span class="separator">•</span>
+                    <span><i class="fas fa-map-marker-alt me-1"></i> {{ selectedRequest.city || 'Unknown' }}, {{
+                        selectedRequest.country }}</span>
+                </div>
+            </div>
+            <span class="status-badge" [ngClass]="getStatusBadgeClass(selectedRequest.status)">
+                {{ selectedRequest.status }}
+            </span>
+        </div>
+
+        <!-- Verification Status Cards -->
+        <div class="verification-cards-grid">
+            <!-- Email Status -->
+            <div class="verification-card"
+                [class.verified]="selectedRequest.completionBreakdown?.emailVerified || selectedRequest.completionBreakdown?.googleConnected">
+                <div class="card-label">Email Status</div>
+                <div class="card-value">
+                    <i class="fas"
+                        [class.fa-check-circle]="selectedRequest.completionBreakdown?.emailVerified || selectedRequest.completionBreakdown?.googleConnected"
+                        [class.fa-times-circle]="!(selectedRequest.completionBreakdown?.emailVerified || selectedRequest.completionBreakdown?.googleConnected)"></i>
+                    <span>{{ selectedRequest.email || 'No email' }}</span>
+                </div>
+                @if (selectedRequest.completionBreakdown?.googleConnected) {
+                <span class="verification-tag google"><i class="fab fa-google"></i> Connected</span>
+                } @else if (selectedRequest.completionBreakdown?.emailVerified) {
+                <span class="verification-tag email"><i class="fas fa-envelope"></i> Verified</span>
+                }
+            </div>
+
+            <!-- Face Verification -->
+            <div class="verification-card" [class.verified]="selectedRequest.completionBreakdown?.faceVerified">
+                <div class="card-label">Face Verification</div>
+                <div class="face-comparison">
+                    <div class="face-img-container">
+                        <span class="img-label">Reference</span>
+                        @if (selectedRequest.referenceFaceUrl) {
+                        <img [src]="selectedRequest.referenceFaceUrl" alt="Reference Selfie">
+                        } @else {
+                        <div class="no-img"><i class="fas fa-user-slash"></i></div>
+                        }
+                    </div>
+                    <i class="fas fa-exchange-alt comparison-icon"></i>
+                    <div class="face-img-container">
+                        <span class="img-label">Profile</span>
+                        <img [src]="selectedRequest.photoUrl || 'assets/images/default-avatar.png'" alt="Profile Photo">
+                    </div>
+                </div>
+                <div class="card-status text-center mt-2">
+                    @if (selectedRequest.completionBreakdown?.faceVerified || (selectedRequest.faceSimilarityScore || 0)
+                    > 0.55) {
+                    <span class="text-success"><i class="fas fa-check-circle"></i> Verified</span>
+                    } @else {
+                    <span class="text-danger"><i class="fas fa-times-circle"></i> Not Verified</span>
+                    @if (selectedRequest.faceSimilarityScore) {
+                    <div style="font-size: 0.7rem; color: #666; margin-top: 4px;">
+                        (Similarity: {{ (selectedRequest.faceSimilarityScore * 100).toFixed(1) }}%)
+                    </div>
+                    }
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Photos Grid -->
+        <div class="review-section">
+            <h6><i class="fas fa-images me-2"></i>Profile Photos ({{ selectedRequest.photos?.length || 0 }})</h6>
+            <div class="photos-grid">
+                @for (photo of selectedRequest.photos; track photo.id) {
+                <div class="photo-item" [class.main]="photo.isMain" [class.approved]="photo.isApproved">
+                    <img [src]="photo.url" alt="User photo">
+                    @if (photo.isMain) { <span class="badge-main">MAIN</span> }
+                    @if (photo.isApproved) {
+                    <span class="badge-approved"><i class="fas fa-check"></i></span>
+                    } @else {
+                    <span class="badge-pending"><i class="fas fa-clock"></i></span>
+                    }
+                </div>
+                }
+            </div>
+            <div class="photos-summary mt-2">
+                <small class="text-muted">Requires 3+ approved photos for auto-approval. Currently has {{
+                    selectedRequest.completionBreakdown?.approvedPhotoCount }} approved.</small>
+            </div>
+        </div>
+
+
+
+        <!-- Requested Date -->
+        <div class="review-section">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h6><i class="fas fa-calendar me-2"></i>Requested</h6>
+                    <span class="text-dark">{{ formatDate(selectedRequest.requestedAt) }}</span>
+                </div>
+                <div>
+                    <h6><i class="fas fa-chart-pie me-2"></i>Completion</h6>
+                    <span
+                        class="fw-bold {{ selectedRequest.completionPercentage === 100 ? 'text-success' : 'text-primary' }}">{{
+                        selectedRequest.completionPercentage }}%</span>
+                </div>
+            </div>
+        </div>
+
+        @if (selectedRequest.status === 'Rejected' && selectedRequest.rejectionReason) {
+        <div class="review-section rejection">
+            <h6><i class="fas fa-exclamation-triangle me-2"></i>Rejection Reason</h6>
+            <p class="review-detail">{{ selectedRequest.rejectionReason }}</p>
+        </div>
+        }
+    </div>
+    <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeReviewModal()">Close</button>
+        @if (selectedRequest.status === 'Pending') {
+        <button class="btn btn-success" (click)="approveRequest(selectedRequest); closeReviewModal()">
+            <i class="fas fa-check me-2"></i> Approve Verification
+        </button>
+        <button class="btn btn-danger" (click)="closeReviewModal(); openRejectModal(selectedRequest)">
+            <i class="fas fa-times me-2"></i> Reject
+        </button>
+        }
+    </div>
+</div>
+}
+
+<!-- Rejection Modal -->
+@if (showRejectModal && selectedRequest) {
+<div class="modal-backdrop" (click)="closeRejectModal()"></div>
+<div class="rejection-modal">
+    <div class="modal-header">
+        <h5><i class="fas fa-times-circle me-2"></i>Reject Verification</h5>
+        <button class="close-btn" (click)="closeRejectModal()">
+            <i class="fas fa-times"></i>
+        </button>
+    </div>
+    <div class="modal-body">
+        <p>Rejecting verification request for <strong>{{ selectedRequest.knownAs || selectedRequest.username }}</strong>
+        </p>
+        <div class="form-group">
+            <label for="rejectionReason">Rejection Reason <span class="required">*</span></label>
+            <textarea id="rejectionReason" class="form-control" rows="3" [(ngModel)]="rejectionReason"
+                placeholder="Please provide a reason for rejection..."></textarea>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeRejectModal()">Cancel</button>
+        <button class="btn btn-danger" (click)="confirmReject()" [disabled]="!rejectionReason.trim()">
+            <i class="fas fa-times"></i> Reject Request
+        </button>
+    </div>
+</div>
+}

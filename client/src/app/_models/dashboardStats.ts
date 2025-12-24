@@ -5,5 +5,6 @@ export interface DashboardStats {
   pendingReports: number;
   totalReports: number;
   resolvedReports: number;
+  pendingVerifications: number;
 }
 

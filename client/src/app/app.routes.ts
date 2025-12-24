@@ -25,6 +25,8 @@ import { VerifyEmailPendingComponent } from './verify-email-pending/verify-email
 import { CommunityGuidelinesComponent } from './pages/community-guidelines/community-guidelines.component';
 import { SafetyPolicyComponent } from './pages/safety-policy/safety-policy.component';
 
+import { VerificationRequestsComponent } from './admin/verification-requests/verification-requests.component';
+
 export const routes: Routes = [
     { path: 'login', component: LoginComponent },
     { path: 'forgot-password', component: ForgotPasswordComponent },
@@ -42,7 +44,8 @@ export const routes: Routes = [
             { path: '', component: AdminPanelComponent, pathMatch: 'full' },
             { path: 'users', component: UserManagementPageComponent, canActivate: [adminGuard] },
             { path: 'photos', component: PhotoManagementPageComponent, canActivate: [adminGuard] },
-            { path: 'reports', component: ReportsPageComponent, canActivate: [adminGuard] }
+            { path: 'reports', component: ReportsPageComponent, canActivate: [adminGuard] },
+            { path: 'verifications', component: VerificationRequestsComponent, canActivate: [adminGuard] }
         ]
     },
     {

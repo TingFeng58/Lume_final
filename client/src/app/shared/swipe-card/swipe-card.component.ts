@@ -30,16 +30,24 @@ export class SwipeCardComponent implements OnChanges {
     }
   }
 
-  // Check if user was active within the last 24 hours
+  // Check if user was active within the last 1 hour
   isRecentlyActive(): boolean {
     if (!this.member?.lastActive) return false;
 
-    const lastActiveDate = new Date(this.member.lastActive);
+    // Convert lastActive string to Date object
+    // Assuming lastActive is a UTC timestamp string
+    const lastActiveDate = new Date(this.member.lastActive + (this.member.lastActive.endsWith('Z') ? '' : 'Z'));
     const now = new Date();
-    const hoursSinceActive = (now.getTime() - lastActiveDate.getTime()) / (1000 * 60 * 60);
 
-    return hoursSinceActive <= 24;
+    // Difference in milliseconds
+    const diffMs = now.getTime() - lastActiveDate.getTime();
+
+    // Convert to hours
+    const hoursSinceActive = diffMs / (1000 * 60 * 60);
+
+    return hoursSinceActive <= 1;
   }
+
 
   // Get current photo URL
   getCurrentPhotoUrl(): string {

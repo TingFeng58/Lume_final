@@ -43,6 +43,17 @@
               </a>
             </li>
             <li class="nav-item" *appHasRole="['Admin']">
+              <a class="nav-link nav-link-with-badge" [class.active]="isActiveRoute('/admin/verifications')"
+                routerLink="/admin/verifications" routerLinkActive="active">
+                <span class="nav-link-content">
+                  <i class="fas fa-check-circle me-2" style="color: #1DA1F2;"></i>Verifications
+                </span>
+                @if(pendingVerificationsCount > 0) {
+                <span class="notification-badge">{{ pendingVerificationsCount }}</span>
+                }
+              </a>
+            </li>
+            <li class="nav-item" *appHasRole="['Admin']">
               <a class="nav-link nav-link-with-badge" [class.active]="isActiveRoute('/admin/photos')"
                 routerLink="/admin/photos" routerLinkActive="active">
                 <span class="nav-link-content">

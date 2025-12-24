@@ -184,6 +184,10 @@ namespace API.Controllers
             var allReportsList = allReports.ToList();
             var resolvedReports = allReportsList.Count(r => r.Status == "Resolved");
 
+            // Count pending verification requests
+            var pendingVerifications = await _context.VerificationRequests
+                .CountAsync(r => r.Status == VerificationStatus.Pending);
+
             return Ok(new DashboardStatsDto
             {
                 TotalUsers = totalUsers,
@@ -191,7 +195,8 @@ namespace API.Controllers
                 NewMatches = newMatches,
                 PendingReports = pendingReportsCount,
                 TotalReports = allReportsList.Count,
-                ResolvedReports = resolvedReports
+                ResolvedReports = resolvedReports,
+                PendingVerifications = pendingVerifications
             });
         }
 
@@ -569,6 +574,348 @@ namespace API.Controllers
                 return BadRequest("Failed to save changes.");
 
             return Ok(new { message = "Unsuspend request rejected." });
+        }
+
+        // Verification Request Endpoints
+        [Authorize(Policy = "RequireAdminRole")]
+        [HttpGet("verification-requests")]
+        public async Task<ActionResult<IEnumerable<VerificationRequestDto>>> GetVerificationRequests([FromQuery] string status = "Pending")
+        {
+            var query = _context.VerificationRequests
+                .Include(r => r.User)
+                    .ThenInclude(u => u.Photos)
+                .AsQueryable();
+
+            // Only filter by status if it's not empty/null and not "All"
+            if (!string.IsNullOrEmpty(status) && 
+                !status.Equals("All", StringComparison.OrdinalIgnoreCase) &&
+                Enum.TryParse<VerificationStatus>(status, true, out var statusEnum))
+            {
+                query = query.Where(r => r.Status == statusEnum);
+            }
+
+            var requestEntities = await query
+                .OrderByDescending(r => r.RequestedAt)
+                .ToListAsync();
+
+            var requests = requestEntities.Select(r => 
+            {
+                var breakdown = CalculateProfileCompletionForUser(r.User);
+                var completionPercentage = CalculateCompletionPercentage(r.User);
+                
+                return new VerificationRequestDto
+                {
+                    Id = r.Id,
+                    UserId = r.UserId,
+                    Username = r.User.UserName,
+                    KnownAs = r.User.KnownAs,
+                    PhotoUrl = r.User.Photos.FirstOrDefault(p => p.IsMain && p.IsApproved)?.Url,
+                    RequestedAt = r.RequestedAt,
+                    CompletionPercentage = completionPercentage, // Real-time
+                    Status = r.Status.ToString(),
+                    ReviewedByUsername = r.ReviewedBy != null ? r.ReviewedBy.UserName : null,
+                    ReviewedAt = r.ReviewedAt,
+                    RejectionReason = r.RejectionReason,
+                    
+                    // User Details for Manual Review
+                    Email = r.User.Email ?? r.User.GoogleEmail,
+                    ReferenceFaceUrl = r.User.ReferenceFaceUrl,
+                    FaceSimilarityScore = r.User.Photos.FirstOrDefault(p => p.IsMain)?.FaceSimilarityScore ?? 0,
+                    Introduction = r.User.Introduction,
+                    Interests = r.User.Interests,
+                    City = r.User.City,
+                    Country = r.User.Country,
+                    Age = r.User.DateOfBirth.CalculateAge(),
+                    Gender = r.User.Gender,
+                    Photos = r.User.Photos.Select(p => new PhotoDto
+                    {
+                        Id = p.Id,
+                        Url = p.Url,
+                        IsMain = p.IsMain,
+                        IsApproved = p.IsApproved
+                    }).ToList(),
+                    
+                    CompletionBreakdown = breakdown
+                };
+            }).ToList();
+
+            return Ok(requests);
+        }
+
+        [Authorize(Policy = "RequireAdminRole")]
+        [HttpGet("verification-requests/{requestId}")]
+        public async Task<ActionResult<VerificationRequestDto>> GetVerificationRequest(int requestId)
+        {
+            var request = await _context.VerificationRequests
+                .Include(r => r.User)
+                    .ThenInclude(u => u.Photos)
+                .Include(r => r.ReviewedBy)
+                .FirstOrDefaultAsync(r => r.Id == requestId);
+
+            if (request == null) return NotFound();
+
+            // Calculate completion breakdown for the user
+            var breakdown = CalculateProfileCompletionForUser(request.User);
+            var completionPercentage = CalculateCompletionPercentage(request.User);
+
+            return Ok(new VerificationRequestDto
+            {
+                Id = request.Id,
+                UserId = request.UserId,
+                Username = request.User.UserName,
+                KnownAs = request.User.KnownAs,
+                PhotoUrl = request.User.Photos.FirstOrDefault(p => p.IsMain && p.IsApproved)?.Url,
+                RequestedAt = request.RequestedAt,
+                CompletionPercentage = completionPercentage, // Real-time
+                Status = request.Status.ToString(),
+                ReviewedByUsername = request.ReviewedBy?.UserName,
+                ReviewedAt = request.ReviewedAt,
+                RejectionReason = request.RejectionReason,
+                CompletionBreakdown = breakdown
+            });
+        }
+
+        [Authorize(Policy = "RequireAdminRole")]
+        [HttpPut("verification-requests/{requestId}/approve")]
+        public async Task<ActionResult> ApproveVerificationRequest(int requestId)
+        {
+            var request = await _context.VerificationRequests
+                .Include(r => r.User)
+                .FirstOrDefaultAsync(r => r.Id == requestId);
+
+            if (request == null) return NotFound();
+            if (request.Status != VerificationStatus.Pending)
+                return BadRequest("This request has already been processed.");
+
+            var currentUserId = User.GetUserId();
+
+            request.Status = VerificationStatus.Approved;
+            request.ReviewedById = currentUserId;
+            request.ReviewedAt = DateTime.UtcNow;
+
+            // Grant the verified badge
+            request.User.IsVerified = true;
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Verification request approved. User is now verified." });
+        }
+
+        [Authorize(Policy = "RequireAdminRole")]
+        [HttpPut("verification-requests/{requestId}/reject")]
+        public async Task<ActionResult> RejectVerificationRequest(int requestId, [FromBody] RejectVerificationDto rejectDto)
+        {
+            var request = await _context.VerificationRequests
+                .Include(r => r.User)
+                .FirstOrDefaultAsync(r => r.Id == requestId);
+
+            if (request == null) return NotFound();
+            if (request.Status != VerificationStatus.Pending)
+                return BadRequest("This request has already been processed.");
+
+            var currentUserId = User.GetUserId();
+
+            request.Status = VerificationStatus.Rejected;
+            request.ReviewedById = currentUserId;
+            request.ReviewedAt = DateTime.UtcNow;
+            request.RejectionReason = rejectDto?.Reason ?? "Verification request rejected by admin.";
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Verification request rejected.", reason = request.RejectionReason });
+        }
+
+        [Authorize(Policy = "RequireAdminRole")]
+        [HttpGet("verification-requests/count")]
+        public async Task<ActionResult> GetPendingVerificationCount()
+        {
+            var count = await _context.VerificationRequests
+                .CountAsync(r => r.Status == VerificationStatus.Pending);
+            
+            return Ok(new { count });
+        }
+
+        private ProfileCompletionBreakdown CalculateProfileCompletionForUser(AppUser user)
+        {
+            var approvedPhotos = user.Photos.Where(p => p.IsApproved).ToList();
+            
+            var languages = ParseJsonArrayInternal(user.LanguagesJson);
+            var passions = ParseJsonArrayInternal(user.PassionsJson);
+            var spotifyArtists = ParseJsonArrayInternal(user.SpotifyArtistsJson);
+
+            var breakdown = new ProfileCompletionBreakdown
+            {
+                ApprovedPhotoCount = approvedPhotos.Count,
+                HasMinPhotos = approvedPhotos.Count >= 1,
+                HasFullPhotos = approvedPhotos.Count >= 3,
+                EmailVerified = user.EmailConfirmed,
+                GoogleConnected = !string.IsNullOrEmpty(user.GoogleId),
+                FaceVerified = user.IsFaceVerified,
+                PassionCount = passions.Count,
+                HasHeight = user.Height.HasValue && user.Height > 0,
+                HasRelationshipGoal = !string.IsNullOrEmpty(user.RelationshipGoal),
+                LanguageCount = languages.Count,
+                HasZodiac = !string.IsNullOrEmpty(user.Zodiac),
+                HasEducation = !string.IsNullOrEmpty(user.Education),
+                HasFamilyPlans = !string.IsNullOrEmpty(user.FamilyPlans),
+                HasPersonalityType = !string.IsNullOrEmpty(user.PersonalityType),
+                HasCommunicationStyle = !string.IsNullOrEmpty(user.CommunicationStyle),
+                HasLoveStyle = !string.IsNullOrEmpty(user.LoveStyle),
+                HasPets = !string.IsNullOrEmpty(user.Pets),
+                HasDrinking = !string.IsNullOrEmpty(user.Drinking),
+                HasSmoking = !string.IsNullOrEmpty(user.Smoking),
+                HasWorkout = !string.IsNullOrEmpty(user.Workout),
+                HasDietaryPreference = !string.IsNullOrEmpty(user.DietaryPreference),
+                HasSleepingHabits = !string.IsNullOrEmpty(user.SleepingHabits),
+                HasCity = !string.IsNullOrEmpty(user.City),
+                HasJobTitle = !string.IsNullOrEmpty(user.JobTitle),
+                HasCompany = !string.IsNullOrEmpty(user.Company),
+                HasSchool = !string.IsNullOrEmpty(user.School),
+                HasSpotifyAnthem = !string.IsNullOrEmpty(user.SpotifyAnthem),
+                HasSpotifyArtists = !string.IsNullOrEmpty(user.SpotifyArtistsJson) && user.SpotifyArtistsJson.Length > 2
+            };
+
+            breakdown.MeetsMinimumRequirements = 
+                (breakdown.EmailVerified || breakdown.GoogleConnected) &&
+                breakdown.FaceVerified &&
+                breakdown.HasMinPhotos;
+
+            breakdown.MeetsAutoApprovalRequirements = 
+                breakdown.HasFullPhotos &&
+                (breakdown.EmailVerified || breakdown.GoogleConnected) &&
+                breakdown.FaceVerified &&
+                breakdown.PassionCount >= 2 &&
+                breakdown.HasHeight &&
+                breakdown.HasRelationshipGoal &&
+                breakdown.LanguageCount >= 1 &&
+                breakdown.HasZodiac &&
+                breakdown.HasEducation &&
+                breakdown.HasFamilyPlans &&
+                breakdown.HasPersonalityType &&
+                breakdown.HasCommunicationStyle &&
+                breakdown.HasLoveStyle &&
+                breakdown.HasPets &&
+                breakdown.HasDrinking &&
+                breakdown.HasSmoking &&
+                breakdown.HasWorkout &&
+                breakdown.HasDietaryPreference &&
+                breakdown.HasSleepingHabits &&
+                breakdown.HasCity &&
+                breakdown.HasJobTitle &&
+                breakdown.HasCompany &&
+                breakdown.HasSchool &&
+                breakdown.HasSpotifyAnthem &&
+                breakdown.HasSpotifyArtists;
+
+            return breakdown;
+        }
+
+        private List<string> ParseJsonArrayInternal(string json)
+        {
+            if (string.IsNullOrEmpty(json)) return new List<string>();
+            try
+            {
+                return System.Text.Json.JsonSerializer.Deserialize<List<string>>(json) ?? new List<string>();
+            }
+            catch
+            {
+                return new List<string>();
+            }
+        }
+
+
+        private int CalculateCompletionPercentage(AppUser user)
+        {
+            if (user == null) return 0;
+            double completed = 0;
+            double total = 0;
+
+            // Basic fields (2 items, 1 each) - LookingFor removed as it's legacy field replaced by RelationshipGoal
+            total += 2;
+            if (!string.IsNullOrEmpty(user.Introduction)) completed += 1;
+            if (!string.IsNullOrEmpty(user.City)) completed += 1;
+
+            // New fields (each worth 3)
+            // height, relationshipGoal, zodiac, education, familyPlans,
+            // personalityType, communicationStyle, loveStyle, pets, drinking,
+            // smoking, workout, dietaryPreference, sleepingHabits, jobTitle,
+            // company, school
+            string[] fields = new[] {
+                user.Height.HasValue && user.Height > 0 ? "height" : null,
+                user.RelationshipGoal,
+                user.Zodiac,
+                user.Education,
+                user.FamilyPlans,
+                user.PersonalityType,
+                user.CommunicationStyle,
+                user.LoveStyle,
+                user.Pets,
+                user.Drinking,
+                user.Smoking,
+                user.Workout,
+                user.DietaryPreference,
+                user.SleepingHabits,
+                user.JobTitle,
+                user.Company,
+                user.School
+            };
+
+            foreach (var field in fields)
+            {
+                total += 3;
+                if (!string.IsNullOrEmpty(field)) completed += 3;
+            }
+
+            // Languages
+            total += 3;
+            var languages = ParseJsonArrayInternal(user.LanguagesJson);
+            if (languages.Count > 0) completed += 3;
+
+            // Passions (worth 15 if >= 2)
+            total += 15;
+            var passions = ParseJsonArrayInternal(user.PassionsJson);
+            if (passions.Count >= 2) completed += 15;
+
+            // Prompts
+            total += 3;
+            // Parse prompts JSON. It's a list of objects, not strings, but we just check count.
+            // Simpler to just check string presence for now if JSON parsing is complex, 
+            // but we have ParseJsonArrayInternal which returns List<string>.
+            // PromptsJson is List<PromptDto>. Let's do a simple check.
+            if (!string.IsNullOrEmpty(user.PromptsJson) && user.PromptsJson.Length > 5) 
+            {
+                // Basic check if it contains any data. 
+                // Ideally deserialize List<PromptDto>.
+                completed += 3;
+            }
+
+            // Spotify Anthem
+            total += 3;
+            if (!string.IsNullOrEmpty(user.SpotifyAnthem)) completed += 3;
+
+            // Spotify Artists
+            total += 3;
+            if (!string.IsNullOrEmpty(user.SpotifyArtistsJson) && user.SpotifyArtistsJson.Length > 2) completed += 3;
+
+            if (total == 0) return 0;
+            var percentage = (int)Math.Round((completed / total) * 100);
+            
+            // Debug logging
+            if (percentage < 100)
+            {
+                Console.WriteLine($"Admin Completion Debug for {user.UserName}:");
+                Console.WriteLine($"  Total: {total}, Completed: {completed}, Percentage: {percentage}%");
+                Console.WriteLine($"  Introduction: {!string.IsNullOrEmpty(user.Introduction)}");
+                Console.WriteLine($"  City: {!string.IsNullOrEmpty(user.City)}");
+                Console.WriteLine($"  Height: {user.Height.HasValue && user.Height > 0}");
+                Console.WriteLine($"  Languages: {languages.Count}");
+                Console.WriteLine($"  Passions: {passions.Count}");
+                Console.WriteLine($"  Prompts: {!string.IsNullOrEmpty(user.PromptsJson) && user.PromptsJson.Length > 5}");
+                Console.WriteLine($"  SpotifyAnthem: {!string.IsNullOrEmpty(user.SpotifyAnthem)}");
+                Console.WriteLine($"  SpotifyArtists: {!string.IsNullOrEmpty(user.SpotifyArtistsJson) && user.SpotifyArtistsJson.Length > 2}");
+            }
+            
+            return percentage;
         }
     }
 

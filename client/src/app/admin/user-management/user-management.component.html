@@ -74,13 +74,17 @@
                     onerror="this.src='/assets/user.png'">
                   <div>
                     <h6>{{ user.knownAs }}</h6>
-                    <small class="text-muted">&#64;{{ user.username }} <span class="mx-1">•</span> ID: #{{ user.id
-                      }}</small>
+                    <small class="text-muted">&#64;{{ user.username }}</small>
+                    <small class="text-muted d-block" style="font-size: 0.7rem;">ID: #{{ user.id }}</small>
                   </div>
                 </div>
               </td>
               <td>
+                @if(user.email) {
                 <div class="email-truncate" [title]="user.email">{{ user.email }}</div>
+                } @else {
+                <span class="text-muted" style="font-style: italic; font-size: 0.75rem;">No email</span>
+                }
               </td>
               <td>
                 <!-- Inline Role Dropdown -->

@@ -24,6 +24,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
   // Notification counts for badges
   pendingPhotosCount = 0;
   pendingReportsCount = 0;
+  pendingVerificationsCount = 0;
   private refreshSubscription?: Subscription;
 
   private accountService: AccountService = inject(AccountService);
@@ -51,6 +52,11 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
     this.refreshSubscription = interval(30000).subscribe(() => {
       this.loadNotificationCounts();
     });
+
+    // Subscribe to immediate refresh requests from child components
+    this.adminService.refreshCounts$.subscribe(() => {
+      this.loadNotificationCounts();
+    });
   }
 
   ngOnDestroy(): void {
@@ -65,6 +71,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
       next: (stats) => {
         this.pendingPhotosCount = stats?.pendingPhotos || 0;
         this.pendingReportsCount = stats?.pendingReports || 0;
+        this.pendingVerificationsCount = stats?.pendingVerifications || 0;
       },
       error: (err) => {
         console.warn('Failed to load notification counts:', err);

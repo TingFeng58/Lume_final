@@ -1,4 +1,4 @@
-import { Component, inject, Input, OnInit, ViewChild, ElementRef, QueryList, ViewChildren } from '@angular/core';
+import { Component, inject, Input, OnInit, ViewChild, ElementRef, QueryList, ViewChildren, Output, EventEmitter } from '@angular/core';
 import { Member } from '../../_models/member';
 import { FileUploader, FileUploadModule } from 'ng2-file-upload';
 import { environment } from '../../../environments/environment';
@@ -25,6 +25,7 @@ import { FaceCaptureModalComponent } from '../../modals/face-capture-modal/face-
 export class PhotoEditorComponent implements OnInit {
 
   @Input() member: Member | undefined;
+  @Output() photosChanged = new EventEmitter<void>();
   @ViewChildren('fileInputRef') fileInputRefs!: QueryList<ElementRef<HTMLInputElement>>;
 
   uploader: FileUploader | undefined;
@@ -191,6 +192,7 @@ export class PhotoEditorComponent implements OnInit {
           const wasMain = photo.isMain;
           this.member.photos = this.member.photos.filter(x => x.id !== photoId);
           this.toastr.success('Photo deleted');
+          this.photosChanged.emit(); // Notify parent to refresh verification status
           // If deleted photo was main, set first remaining photo as main
           if (wasMain && this.member.photos.length > 0) {
             this.setMainPhoto(this.member.photos[0]);
@@ -373,6 +375,7 @@ export class PhotoEditorComponent implements OnInit {
                 this.deleteOldPhoto(oldPhotoId);
                 this.toastr.clear();
                 this.toastr.success('Photo updated successfully!');
+                this.photosChanged.emit(); // Notify parent to refresh verification status
               },
               error: (err) => {
                 console.error('Error setting new photo as main:', err);
@@ -488,6 +491,7 @@ export class PhotoEditorComponent implements OnInit {
       // manual_review or pending
       this.toastr.info('Photo will be reviewed by our team for approval.', 'Under Review');
     }
+    this.photosChanged.emit(); // Notify parent to refresh verification status
   }
 
   // Photo rejection methods
@@ -496,7 +500,7 @@ export class PhotoEditorComponent implements OnInit {
       next: (rejections) => {
         // Only show unread rejections - dismissed ones stay hidden
         this.rejectedPhotos = rejections.filter((r: any) => !r.isRead);
-        
+
         // Show toast for unread rejections
         if (this.rejectedPhotos.length > 0) {
           this.toastr.warning(`${this.rejectedPhotos.length} photo(s) were rejected. Check details below.`, 'Photo Rejected');
@@ -521,7 +525,7 @@ export class PhotoEditorComponent implements OnInit {
   }
 
   dismissAllRejections(): void {
-    const promises = this.rejectedPhotos.map(r => 
+    const promises = this.rejectedPhotos.map(r =>
       this.memberService.markRejectionAsRead(r.id).toPromise()
     );
     Promise.all(promises).finally(() => {
@@ -534,17 +538,17 @@ export class PhotoEditorComponent implements OnInit {
    */
   formatDate(dateString: string): string {
     if (!dateString) return '';
-    
+
     // Parse the UTC date and convert to local time
     const date = new Date(dateString);
-    
+
     // Check if it's a valid date
     if (isNaN(date.getTime())) return dateString;
-    
+
     // Format: "Dec 21, 2025, 5:51 PM"
     return date.toLocaleString('en-US', {
       month: 'short',
-      day: 'numeric', 
+      day: 'numeric',
       year: 'numeric',
       hour: 'numeric',
       minute: '2-digit',

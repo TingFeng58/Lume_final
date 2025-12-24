@@ -24,6 +24,7 @@ public class DataContext : IdentityDbContext<AppUser, AppRole, int,
     public DbSet<UserHide> UserHides { get; set; }
     public DbSet<UnsuspendRequest> UnsuspendRequests { get; set; }
     public DbSet<PhotoRejection> PhotoRejections { get; set; }
+    public DbSet<VerificationRequest> VerificationRequests { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -165,6 +166,22 @@ public class DataContext : IdentityDbContext<AppUser, AppRole, int,
             .HasOne(ur => ur.ReviewedBy)
             .WithMany()
             .HasForeignKey(ur => ur.ReviewedById)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // VerificationRequest configuration
+        builder.Entity<VerificationRequest>()
+            .HasKey(vr => vr.Id);
+
+        builder.Entity<VerificationRequest>()
+            .HasOne(vr => vr.User)
+            .WithMany(u => u.VerificationRequests)
+            .HasForeignKey(vr => vr.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<VerificationRequest>()
+            .HasOne(vr => vr.ReviewedBy)
+            .WithMany()
+            .HasForeignKey(vr => vr.ReviewedById)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

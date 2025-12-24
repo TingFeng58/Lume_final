@@ -8,6 +8,7 @@ namespace API.DTOs
         public int PendingReports { get; set; }
         public int TotalReports { get; set; }
         public int ResolvedReports { get; set; }
+        public int PendingVerifications { get; set; }
     }
 }
 

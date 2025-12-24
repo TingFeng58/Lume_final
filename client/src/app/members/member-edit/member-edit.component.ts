@@ -69,6 +69,9 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
   isEnhancing = false;
   originalText = '';
 
+  // Track changes made through modals or code that Angular forms don't detect
+  hasChanges = false;
+
   // Constants for dropdowns
   RELATIONSHIP_GOALS = RELATIONSHIP_GOALS;
   LANGUAGES = LANGUAGES;
@@ -108,6 +111,12 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
   blockedUsers: any[] = [];
   isLoadingBlockedUsers = false;
 
+  // Verification status state
+  verificationStatus: any = null;
+  isLoadingVerification = false;
+  isRequestingVerification = false;
+  showRequirementsTips = localStorage.getItem('hideVerificationTips') !== 'true';
+
   // Preview card navigation state
 
 
@@ -132,6 +141,7 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
   ngOnInit(): void {
     this.loadMember();
     this.loadBlockedUsers();
+    this.loadVerificationStatus();
   }
 
   ngAfterViewInit(): void {
@@ -351,8 +361,10 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
     this.membersService.updateMember(updateData as any).subscribe({
       next: _ => {
         this.toastr.success('Profile updated successfully');
-        this.editForm?.reset(this.member);
+        this.editForm?.form.markAsPristine(); // Mark as pristine instead of resetting to avoid data loss
+        this.hasChanges = false;
         this.loadMember(); // Reload to get updated data
+        this.loadVerificationStatus(); // Refresh verification status in real-time
       },
       error: err => {
         // Don't show error toast here - the error interceptor already handles it
@@ -383,6 +395,15 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
     this.showPassionsModal = false;
   }
 
+  onPassionsChange(passions: string[]) {
+    if (this.member) {
+      this.member.passions = passions;
+      this.hasChanges = true;
+      this.editForm?.form.markAsDirty();
+      this.closePassionsModal();
+    }
+  }
+
   addPassion(passion: string) {
     if (!this.member) return;
     if (!this.member.passions) this.member.passions = [];
@@ -396,6 +417,7 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
       const index = this.member.passions.indexOf(passion);
       if (index > -1) {
         this.member.passions.splice(index, 1);
+        this.hasChanges = true;
       }
     }
   }
@@ -421,6 +443,7 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
       const index = this.member.languages.indexOf(language);
       if (index > -1) {
         this.member.languages.splice(index, 1);
+        this.hasChanges = true;
       }
     }
   }
@@ -428,6 +451,7 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
   onLanguagesChange(languages: string[]) {
     if (this.member) {
       this.member.languages = languages;
+      this.hasChanges = true;
       this.editForm?.form.markAsDirty();
       this.closeLanguagesModal();
     }
@@ -530,10 +554,9 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
     let completed = 0;
     let total = 0;
 
-    // Basic fields
-    total += 3;
+    // Basic fields (2 items) - lookingFor removed as legacy field replaced by relationshipGoal
+    total += 2;
     if (this.member.introduction) completed++;
-    if (this.member.lookingFor) completed++;
     if (this.member.city) completed++;
 
     // New fields (each worth 3%)
@@ -554,11 +577,20 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
     if (this.member.languages && this.member.languages.length > 0) completed += 3;
 
     total += 15;
-    if (this.member.passions && this.member.passions.length >= 3) completed += 15;
+    // Requirement is 2+ passions
+    if (this.member.passions && this.member.passions.length >= 2) completed += 15;
 
     total += 3;
     if (this.member.prompts && this.member.prompts.length > 0) completed += 3;
 
+    // Spotify
+    total += 3;
+    if (this.member.spotifyAnthem) completed += 3;
+
+    total += 3;
+    if (this.member.spotifyArtists && this.member.spotifyArtists.length > 0) completed += 3;
+
+    if (total === 0) return 0;
     return Math.round((completed / total) * 100);
   }
 
@@ -615,12 +647,96 @@ export class MemberEditComponent implements OnInit, AfterViewInit {
     return `${years} year${years > 1 ? 's' : ''} ago`;
   }
 
+  // Verification methods
+  loadVerificationStatus(): void {
+    this.isLoadingVerification = true;
+    this.membersService.getVerificationStatus().subscribe({
+      next: (status) => {
+        this.verificationStatus = status;
+        this.isLoadingVerification = false;
+      },
+      error: (err) => {
+        console.error('Error loading verification status:', err);
+        this.isLoadingVerification = false;
+      }
+    });
+  }
+
+  requestVerification(): void {
+    if (this.isRequestingVerification) return;
+
+    this.isRequestingVerification = true;
+    this.membersService.requestVerification().subscribe({
+      next: (response) => {
+        this.isRequestingVerification = false;
+        if (response.autoApproved) {
+          this.toastr.success(response.message, 'Verified!', { timeOut: 5000 });
+          if (this.member) this.member.isVerified = true;
+        } else {
+          this.toastr.info(response.message, 'Request Submitted');
+        }
+        this.loadVerificationStatus();
+      },
+      error: (err) => {
+        this.isRequestingVerification = false;
+        const message = err.error?.message || 'Failed to request verification';
+        this.toastr.error(message);
+        console.error('Verification request error:', err);
+      }
+    });
+  }
+
+  isCheckingStatus = false;
+
+  checkStatus(): void {
+    if (this.isCheckingStatus) return;
+
+    this.isCheckingStatus = true;
+    this.membersService.checkVerificationStatus().subscribe({
+      next: (response) => {
+        this.isCheckingStatus = false;
+        if (response.approved) {
+          this.toastr.success(response.message, 'Verified!', { timeOut: 5000 });
+          if (this.member) this.member.isVerified = true;
+          this.loadVerificationStatus();
+        } else {
+          this.toastr.info(response.message, 'Status Checked');
+        }
+      },
+      error: (err) => {
+        this.isCheckingStatus = false;
+        this.toastr.error(err.error?.message || 'Failed to check status');
+      }
+    });
+  }
+
+  formatDate(date: Date | string): string {
+    if (!date) return 'N/A';
+    const dateStr = date.toString();
+    const normalizedDate = (typeof date === 'string' && !dateStr.endsWith('Z') && !dateStr.match(/[+-]\d{2}:\d{2}$/))
+      ? dateStr + 'Z'
+      : dateStr;
+
+    return new Date(normalizedDate).toLocaleString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+
   getInterestsArray(): string[] {
     if (!this.member?.interests) return [];
     if (typeof this.member.interests === 'string') {
       return this.member.interests.split(',').map(i => i.trim()).filter(i => i.length > 0);
     }
     return [];
+  }
+
+  toggleRequirementsTips(): void {
+    this.showRequirementsTips = !this.showRequirementsTips;
+    localStorage.setItem('hideVerificationTips', this.showRequirementsTips ? 'false' : 'true');
   }
 
 

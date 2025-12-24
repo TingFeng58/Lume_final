@@ -140,7 +140,13 @@ namespace API.Services
                     };
                 }
 
-                var result = await response.Content.ReadFromJsonAsync<CompareApiResponse>();
+                var responseContent = await response.Content.ReadAsStringAsync();
+                _logger.LogInformation("Compare response raw: {Content}", responseContent);
+
+                var result = System.Text.Json.JsonSerializer.Deserialize<CompareApiResponse>(responseContent, 
+                    new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                
+                _logger.LogInformation("Parsed Action: '{Action}', Similarity: {Similarity}", result?.Action, result?.Similarity);
                 return new FaceCompareResultDto
                 {
                     Success = result?.Success ?? false,

@@ -194,4 +194,17 @@ export class MembersService {
   markRejectionAsRead(rejectionId: number) {
     return this.http.put(this.baseUrl + 'users/photo-rejections/' + rejectionId + '/read', {});
   }
+
+  // Verification badge methods
+  getVerificationStatus() {
+    return this.http.get<any>(this.baseUrl + 'users/verification-status');
+  }
+
+  requestVerification() {
+    return this.http.post<any>(this.baseUrl + 'users/request-verification', {});
+  }
+
+  checkVerificationStatus() {
+    return this.http.post<any>(this.baseUrl + 'users/check-verification-status', {});
+  }
 }

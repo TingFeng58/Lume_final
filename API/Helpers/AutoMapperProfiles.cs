@@ -58,6 +58,8 @@ namespace API.Helpers
                         opt => opt.MapFrom(src => src.SpotifyArtistsData != null && src.SpotifyArtistsData.Count > 0 
                             ? SerializeJsonList(src.SpotifyArtistsData) 
                             : SerializeJsonList(src.SpotifyArtists)))
+                .ForMember(dest => dest.SpotifyAnthem,
+                        opt => opt.MapFrom(src => src.SpotifyAnthem))
                 // Explicitly map location coordinates to ensure they're saved
                 .ForMember(dest => dest.Latitude,
                         opt => opt.MapFrom(src => src.Latitude))

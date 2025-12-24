@@ -88,6 +88,9 @@ namespace API
         // Email Verification Code (for mobile users who can't click localhost links)
         public string? EmailVerificationCode { get; set; }      // 6-digit numeric code
         public DateTime? EmailVerificationCodeExpiry { get; set; } // Code expiration time
+        
+        // Verification Requests
+        public List<VerificationRequest> VerificationRequests { get; set; } = new();
     }
 
     public enum UserStatus

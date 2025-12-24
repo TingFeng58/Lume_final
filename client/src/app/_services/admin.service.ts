@@ -7,23 +7,33 @@ import { Report } from '../_models/report';
 import { UserActivity } from '../_models/userActivity';
 import { DashboardStats } from '../_models/dashboardStats';
 import { AdminSettings } from '../_models/adminSettings';
+import { Subject } from 'rxjs';
 
 @Injectable({
   providedIn: 'root'
 })
 export class AdminService {
   baseUrl = environment.apiUrl;
-  
+
   private http: HttpClient = inject(HttpClient);
+
+  // Subject to trigger notification count refresh
+  private refreshCountsSubject = new Subject<void>();
+  refreshCounts$ = this.refreshCountsSubject.asObservable();
 
   constructor() { }
 
-  getUsersWithRoles(){
+  // Call this to trigger sidebar count refresh
+  triggerCountRefresh(): void {
+    this.refreshCountsSubject.next();
+  }
+
+  getUsersWithRoles() {
     return this.http.get<User[]>(this.baseUrl + 'admin/users-with-roles');
   }
 
-  updatedUserRoles(username: string, roles: any[]){
-    return this.http.post<string[]>(this.baseUrl + 'admin/edit-roles/' 
+  updatedUserRoles(username: string, roles: any[]) {
+    return this.http.post<string[]>(this.baseUrl + 'admin/edit-roles/'
       + username + '?roles=' + roles, {})
   }
 
@@ -66,19 +76,19 @@ export class AdminService {
   }
 
   toggleUserVerification(username: string) {
-    return this.http.put<{isVerified: boolean}>(this.baseUrl + 'admin/users/' + username + '/verify', {});
+    return this.http.put<{ isVerified: boolean }>(this.baseUrl + 'admin/users/' + username + '/verify', {});
   }
 
   suspendUser(username: string) {
-    return this.http.put<{status: string}>(this.baseUrl + 'admin/users/' + username + '/suspend', {});
+    return this.http.put<{ status: string }>(this.baseUrl + 'admin/users/' + username + '/suspend', {});
   }
 
   banUser(username: string) {
-    return this.http.put<{status: string}>(this.baseUrl + 'admin/users/' + username + '/ban', {});
+    return this.http.put<{ status: string }>(this.baseUrl + 'admin/users/' + username + '/ban', {});
   }
 
   activateUser(username: string) {
-    return this.http.put<{status: string}>(this.baseUrl + 'admin/users/' + username + '/activate', {});
+    return this.http.put<{ status: string }>(this.baseUrl + 'admin/users/' + username + '/activate', {});
   }
 
   // Reports methods
@@ -124,5 +134,27 @@ export class AdminService {
 
   rejectUnsuspendRequest(requestId: number, reviewNotes?: string) {
     return this.http.post(this.baseUrl + 'admin/unsuspend-requests/' + requestId + '/reject', { reviewNotes });
+  }
+
+  // Verification request methods
+  getVerificationRequests(status: string = 'Pending') {
+    let params = new HttpParams().set('status', status);
+    return this.http.get<any[]>(this.baseUrl + 'admin/verification-requests', { params });
+  }
+
+  getVerificationRequest(requestId: number) {
+    return this.http.get<any>(this.baseUrl + 'admin/verification-requests/' + requestId);
+  }
+
+  approveVerificationRequest(requestId: number) {
+    return this.http.put(this.baseUrl + 'admin/verification-requests/' + requestId + '/approve', {});
+  }
+
+  rejectVerificationRequest(requestId: number, reason: string) {
+    return this.http.put(this.baseUrl + 'admin/verification-requests/' + requestId + '/reject', { reason });
+  }
+
+  getPendingVerificationsCount() {
+    return this.http.get<{ count: number }>(this.baseUrl + 'admin/verification-requests/count');
   }
 }

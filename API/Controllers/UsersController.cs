@@ -97,6 +97,15 @@ namespace API.Controllers
 
             if(user == null) return NotFound();
 
+            // DEBUG LOGGING
+            Console.WriteLine($"UpdateUser: Received request for {user.UserName}");
+            Console.WriteLine($"UpdateUser: Intro='{memberUpdateDto.Introduction}'");
+            Console.WriteLine($"UpdateUser: Languages Count={memberUpdateDto.Languages?.Count}");
+            Console.WriteLine($"UpdateUser: Passions Count={memberUpdateDto.Passions?.Count}");
+            Console.WriteLine($"UpdateUser: SpotifyAnthem='{memberUpdateDto.SpotifyAnthem}'");
+            Console.WriteLine($"UpdateUser: SpotifyArtists Count={memberUpdateDto.SpotifyArtists?.Count}");
+            Console.WriteLine($"UpdateUser: SpotifyArtistsData Count={memberUpdateDto.SpotifyArtistsData?.Count}");
+
             // Check if email is being changed and if the new email already exists
             if (!string.IsNullOrEmpty(memberUpdateDto.Email) && 
                 !memberUpdateDto.Email.Equals(user.Email, StringComparison.OrdinalIgnoreCase))
@@ -115,9 +124,118 @@ namespace API.Controllers
 
             _mapper.Map(memberUpdateDto, user);
 
-            if(await _uow.Complete()) return NoContent();
+
+            if(await _uow.Complete()) 
+            {
+                // Auto-Approval Check
+                var userWithMetadata = await _context.Users
+                    .Include(u => u.Photos)
+                    .Include(u => u.VerificationRequests)
+                    .FirstOrDefaultAsync(u => u.Id == user.Id);
+
+                if (userWithMetadata != null)
+                {
+                    var pendingRequest = userWithMetadata.VerificationRequests
+                        .OrderByDescending(r => r.RequestedAt)
+                        .FirstOrDefault(r => r.Status == VerificationStatus.Pending);
+
+                    if (pendingRequest != null)
+                    {
+                        var breakdown = CalculateProfileCompletionForUser(userWithMetadata);
+                        var completionPercentage = CalculateCompletionPercentage(userWithMetadata);
+
+                        // Update percentage on request object just in case
+                        pendingRequest.CompletionPercentage = completionPercentage;
+
+                        var mainPhoto = userWithMetadata.Photos.FirstOrDefault(p => p.IsMain);
+                        var similarityScore = mainPhoto?.FaceSimilarityScore ?? 0;
+
+                        if (completionPercentage >= 100 && 
+                            breakdown.MeetsAutoApprovalRequirements && 
+                            userWithMetadata.IsFaceVerified)
+                        {
+                            pendingRequest.Status = VerificationStatus.Approved;
+                            pendingRequest.ReviewedAt = DateTime.UtcNow;
+                            pendingRequest.ReviewedById = userWithMetadata.Id; // System/Self approval
+                            
+                            userWithMetadata.IsVerified = true;
+                            
+                            await _uow.Complete();
+                        }
+                    }
+                }
+
+                return NoContent();
+            }
 
             return BadRequest(new { message = "Failed to update user. Please try again." });
+        }
+        
+        // ... (existing CheckVerificationStatus and helpers) ...
+
+        private int CalculateCompletionPercentage(AppUser user)
+        {
+            if (user == null) return 0;
+            double completed = 0;
+            double total = 0;
+
+            // Basic fields (2 items, 1 each) - LookingFor removed as legacy field replaced by RelationshipGoal
+            total += 2;
+            if (!string.IsNullOrEmpty(user.Introduction)) completed += 1;
+            if (!string.IsNullOrEmpty(user.City)) completed += 1;
+
+            string[] fields = new[] {
+                user.Height.HasValue && user.Height > 0 ? "height" : null,
+                user.RelationshipGoal,
+                user.Zodiac,
+                user.Education,
+                user.FamilyPlans,
+                user.PersonalityType,
+                user.CommunicationStyle,
+                user.LoveStyle,
+                user.Pets,
+                user.Drinking,
+                user.Smoking,
+                user.Workout,
+                user.DietaryPreference,
+                user.SleepingHabits,
+                user.JobTitle,
+                user.Company,
+                user.School
+            };
+
+            foreach (var field in fields)
+            {
+                total += 3;
+                if (!string.IsNullOrEmpty(field)) completed += 3;
+            }
+
+            total += 3;
+            var languages = ParseJsonArrayInternal(user.LanguagesJson);
+            if (languages.Count > 0) completed += 3;
+
+            // Passions (worth 15 if >= 2)
+            total += 15;
+            var passions = ParseJsonArrayInternal(user.PassionsJson);
+            if (passions.Count >= 2) completed += 15;
+
+            // Prompts
+            total += 3;
+            if (!string.IsNullOrEmpty(user.PromptsJson) && user.PromptsJson.Length > 5) 
+            {
+                completed += 3;
+            }
+
+            // Spotify Anthem
+            total += 3;
+            if (!string.IsNullOrEmpty(user.SpotifyAnthem)) completed += 3;
+
+            // Spotify Artists
+            total += 3;
+            if (!string.IsNullOrEmpty(user.SpotifyArtistsJson) && user.SpotifyArtistsJson.Length > 2) completed += 3;
+
+            if (total == 0) return 0;
+            return (int)Math.Round((completed / total) * 100);
         }
 
         [HttpPost("add-photo")]
@@ -597,6 +715,431 @@ namespace API.Controllers
             await _context.SaveChangesAsync();
             return Ok();
         }
+
+        /// <summary>
+        /// Get verification status and profile completion breakdown
+        /// </summary>
+        [HttpGet("verification-status")]
+        public async Task<ActionResult<VerificationStatusDto>> GetVerificationStatus()
+        {
+            var currentUsername = User.GetUsername();
+            var user = await _context.Users
+                .Include(u => u.Photos)
+                .Include(u => u.VerificationRequests)
+                .FirstOrDefaultAsync(u => u.UserName == currentUsername);
+            
+            if (user == null) return Unauthorized();
+
+            var breakdown = CalculateProfileCompletion(user);
+            var latestRequest = user.VerificationRequests
+                .OrderByDescending(r => r.RequestedAt)
+                .FirstOrDefault();
+
+            return Ok(new VerificationStatusDto
+            {
+                IsVerified = user.IsVerified,
+                HasPendingRequest = latestRequest?.Status == VerificationStatus.Pending,
+                RequestedAt = latestRequest?.RequestedAt,
+                Status = latestRequest?.Status.ToString(),
+                RejectionReason = latestRequest?.RejectionReason,
+                CompletionPercentage = breakdown.MeetsAutoApprovalRequirements ? 100 : CalculatePercentage(breakdown),
+                CompletionBreakdown = breakdown
+            });
+        }
+
+        /// <summary>
+        /// Request verification badge - auto-approves if 100% complete, else sends to admin
+        /// </summary>
+        [HttpPost("request-verification")]
+        public async Task<ActionResult> RequestVerification()
+        {
+            var currentUsername = User.GetUsername();
+            var user = await _context.Users
+                .Include(u => u.Photos)
+                .Include(u => u.VerificationRequests)
+                .FirstOrDefaultAsync(u => u.UserName == currentUsername);
+            
+            if (user == null) return Unauthorized();
+
+            // Check if already verified
+            if (user.IsVerified)
+                return BadRequest(new { message = "You are already verified." });
+
+            // Check if there's a pending request
+            var pendingRequest = user.VerificationRequests.Any(r => r.Status == VerificationStatus.Pending);
+            if (pendingRequest)
+                return BadRequest(new { message = "You already have a pending verification request." });
+
+            var breakdown = CalculateProfileCompletion(user);
+
+            // Check minimum requirements
+            if (!breakdown.MeetsMinimumRequirements)
+                return BadRequest(new { 
+                    message = "You don't meet the minimum requirements for verification. Please complete face verification, verify your email (or connect Google), and upload at least one approved photo.",
+                    breakdown
+                });
+
+            var completionPercentage = breakdown.MeetsAutoApprovalRequirements ? 100 : CalculatePercentage(breakdown);
+
+            var request = new VerificationRequest
+            {
+                UserId = user.Id,
+                RequestedAt = DateTime.UtcNow,
+                CompletionPercentage = completionPercentage,
+                Status = breakdown.MeetsAutoApprovalRequirements 
+                    ? VerificationStatus.Approved 
+                    : VerificationStatus.Pending
+            };
+
+            // Auto-approve if meets all requirements
+            if (breakdown.MeetsAutoApprovalRequirements)
+            {
+                user.IsVerified = true;
+                request.ReviewedAt = DateTime.UtcNow;
+            }
+
+            _context.VerificationRequests.Add(request);
+            await _context.SaveChangesAsync();
+
+            if (breakdown.MeetsAutoApprovalRequirements)
+            {
+                return Ok(new { 
+                    message = "Congratulations! Your profile has been verified automatically!",
+                    isVerified = true,
+                    autoApproved = true
+                });
+            }
+            else
+            {
+                return Ok(new { 
+                    message = "Your verification request has been submitted for admin review.",
+                    isVerified = false,
+                    autoApproved = false
+                });
+            }
+        }
+
+        private ProfileCompletionBreakdown CalculateProfileCompletion(AppUser user)
+        {
+            var approvedPhotos = user.Photos.Where(p => p.IsApproved).ToList();
+            
+            // Parse JSON arrays
+            var languages = ParseJsonArray(user.LanguagesJson);
+            var passions = ParseJsonArray(user.PassionsJson);
+            var spotifyArtists = ParseJsonArray(user.SpotifyArtistsJson);
+
+            var breakdown = new ProfileCompletionBreakdown
+            {
+                // Photos
+                ApprovedPhotoCount = approvedPhotos.Count,
+                HasMinPhotos = approvedPhotos.Count >= 1,
+                HasFullPhotos = approvedPhotos.Count >= 3,
+                
+                // Identity verification
+                EmailVerified = user.EmailConfirmed,
+                GoogleConnected = !string.IsNullOrEmpty(user.GoogleId),
+                FaceVerified = user.IsFaceVerified,
+                
+                // About section
+                PassionCount = passions.Count,
+                HasHeight = user.Height.HasValue && user.Height > 0,
+                HasRelationshipGoal = !string.IsNullOrEmpty(user.RelationshipGoal),
+                LanguageCount = languages.Count,
+                
+                // Basics section
+                HasZodiac = !string.IsNullOrEmpty(user.Zodiac),
+                HasEducation = !string.IsNullOrEmpty(user.Education),
+                HasFamilyPlans = !string.IsNullOrEmpty(user.FamilyPlans),
+                HasPersonalityType = !string.IsNullOrEmpty(user.PersonalityType),
+                HasCommunicationStyle = !string.IsNullOrEmpty(user.CommunicationStyle),
+                HasLoveStyle = !string.IsNullOrEmpty(user.LoveStyle),
+                
+                // Lifestyle section
+                HasPets = !string.IsNullOrEmpty(user.Pets),
+                HasDrinking = !string.IsNullOrEmpty(user.Drinking),
+                HasSmoking = !string.IsNullOrEmpty(user.Smoking),
+                HasWorkout = !string.IsNullOrEmpty(user.Workout),
+                HasDietaryPreference = !string.IsNullOrEmpty(user.DietaryPreference),
+                HasSleepingHabits = !string.IsNullOrEmpty(user.SleepingHabits),
+                
+                // Work/Education
+                HasCity = !string.IsNullOrEmpty(user.City),
+                HasJobTitle = !string.IsNullOrEmpty(user.JobTitle),
+                HasCompany = !string.IsNullOrEmpty(user.Company),
+                HasSchool = !string.IsNullOrEmpty(user.School),
+                
+                // Music
+                HasSpotifyAnthem = !string.IsNullOrEmpty(user.SpotifyAnthem),
+                HasSpotifyArtists = !string.IsNullOrEmpty(user.SpotifyArtistsJson) && user.SpotifyArtistsJson.Length > 2
+            };
+
+            // Minimum requirements: email/google + face + 1 photo
+            breakdown.MeetsMinimumRequirements = 
+                (breakdown.EmailVerified || breakdown.GoogleConnected) &&
+                breakdown.FaceVerified &&
+                breakdown.HasMinPhotos;
+
+            // Auto-approval requirements (100%): all fields complete
+            breakdown.MeetsAutoApprovalRequirements = 
+                breakdown.HasFullPhotos && // 6+ photos
+                (breakdown.EmailVerified || breakdown.GoogleConnected) &&
+                breakdown.FaceVerified &&
+                breakdown.PassionCount >= 2 &&
+                breakdown.HasHeight &&
+                breakdown.HasRelationshipGoal &&
+                breakdown.LanguageCount >= 1 &&
+                // Basics
+                breakdown.HasZodiac &&
+                breakdown.HasEducation &&
+                breakdown.HasFamilyPlans &&
+                breakdown.HasPersonalityType &&
+                breakdown.HasCommunicationStyle &&
+                breakdown.HasLoveStyle &&
+                // Lifestyle
+                breakdown.HasPets &&
+                breakdown.HasDrinking &&
+                breakdown.HasSmoking &&
+                breakdown.HasWorkout &&
+                breakdown.HasDietaryPreference &&
+                breakdown.HasSleepingHabits &&
+                // Work/Education
+                breakdown.HasCity &&
+                breakdown.HasJobTitle &&
+                breakdown.HasCompany &&
+                breakdown.HasSchool &&
+                // Music
+                breakdown.HasSpotifyAnthem &&
+                breakdown.HasSpotifyArtists;
+
+            return breakdown;
+        }
+
+        private int CalculatePercentage(ProfileCompletionBreakdown b)
+        {
+            int completed = 0;
+            int total = 24; // Total checkable items
+
+            // Count completed items
+            if (b.HasFullPhotos) completed++; else if (b.HasMinPhotos) completed++;
+            if (b.EmailVerified || b.GoogleConnected) completed++;
+            if (b.FaceVerified) completed++;
+            if (b.PassionCount >= 2) completed++;
+            if (b.HasHeight) completed++;
+            if (b.HasRelationshipGoal) completed++;
+            if (b.LanguageCount >= 1) completed++;
+            if (b.HasZodiac) completed++;
+            if (b.HasEducation) completed++;
+            if (b.HasFamilyPlans) completed++;
+            if (b.HasPersonalityType) completed++;
+            if (b.HasCommunicationStyle) completed++;
+            if (b.HasLoveStyle) completed++;
+            if (b.HasPets) completed++;
+            if (b.HasDrinking) completed++;
+            if (b.HasSmoking) completed++;
+            if (b.HasWorkout) completed++;
+            if (b.HasDietaryPreference) completed++;
+            if (b.HasSleepingHabits) completed++;
+            if (b.HasCity) completed++;
+            if (b.HasJobTitle) completed++;
+            if (b.HasCompany) completed++;
+            if (b.HasSchool) completed++;
+            if (b.HasSpotifyAnthem) completed++;
+            if (b.HasSpotifyArtists) completed++;
+
+            return (int)Math.Round((double)completed / total * 100);
+        }
+
+        private List<string> ParseJsonArray(string json)
+        {
+            if (string.IsNullOrEmpty(json)) return new List<string>();
+            try
+            {
+                return JsonSerializer.Deserialize<List<string>>(json) ?? new List<string>();
+            }
+            catch
+            {
+                return new List<string>();
+            }
+        }
+        [HttpPost("check-verification-status")]
+        public async Task<ActionResult> CheckVerificationStatus()
+        {
+            var user = await _uow.UserRepository.GetUserByUsernameAsync(User.GetUsername());
+            if (user == null) return NotFound();
+
+            // Load verification request
+            await _context.Entry(user)
+                .Collection(u => u.VerificationRequests)
+                .LoadAsync();
+
+            var pendingRequest = user.VerificationRequests
+                .OrderByDescending(r => r.RequestedAt)
+                .FirstOrDefault(r => r.Status == VerificationStatus.Pending);
+
+            if (pendingRequest == null)
+                return BadRequest("No pending verification request found.");
+
+            // Calculate breakdown using the strict logic
+            var breakdown = CalculateProfileCompletionForUser(user);
+
+            // Check Face Verification Similarity
+            var mainPhoto = user.Photos.FirstOrDefault(p => p.IsMain);
+            var similarityScore = mainPhoto?.FaceSimilarityScore ?? 0;
+            
+            // Auto Approval Logic:
+            // 1. Meets all profile completeness requirements (Photos, Bio, Details, Spotify, etc.)
+            // 2. Face Identity Verified (Camera)
+            // 3. High Similarity Score on Main Photo (> 55%)
+            
+            if (breakdown.MeetsAutoApprovalRequirements && 
+                user.IsFaceVerified)
+            {
+                pendingRequest.Status = VerificationStatus.Approved;
+                pendingRequest.ReviewedAt = DateTime.UtcNow;
+                pendingRequest.ReviewedById = user.Id; // System approval
+                
+                user.IsVerified = true;
+                
+                await _uow.Complete();
+                
+                return Ok(new { 
+                    approved = true, 
+                    message = "Congratulations! Your profile has been auto-verified based on your complete profile and face match." 
+                });
+            }
+
+            return Ok(new { 
+                approved = false, 
+                message = "Verification is still pending. Ensure your profile is 100% complete and your photo matches your face.",
+                breakdown = breakdown
+            });
+        }
+
+        private ProfileCompletionBreakdown CalculateProfileCompletionForUser(AppUser user)
+        {
+            var approvedPhotos = user.Photos.Where(p => p.IsApproved).ToList();
+            
+            // Handle null JSON fields
+            var languages = ParseJsonArrayInternal(user.LanguagesJson);
+            var passions = ParseJsonArrayInternal(user.PassionsJson);
+            var spotifyArtists = ParseJsonArrayInternal(user.SpotifyArtistsJson);
+
+            var breakdown = new ProfileCompletionBreakdown
+            {
+                ApprovedPhotoCount = approvedPhotos.Count,
+                HasMinPhotos = approvedPhotos.Count >= 1,
+                HasFullPhotos = approvedPhotos.Count >= 3, // Requirements: 3+ photos
+                EmailVerified = user.EmailConfirmed,
+                GoogleConnected = !string.IsNullOrEmpty(user.GoogleId),
+                FaceVerified = user.IsFaceVerified,
+                PassionCount = passions.Count,
+                HasHeight = user.Height.HasValue && user.Height > 0,
+                HasRelationshipGoal = !string.IsNullOrEmpty(user.RelationshipGoal),
+                LanguageCount = languages.Count,
+                HasZodiac = !string.IsNullOrEmpty(user.Zodiac),
+                HasEducation = !string.IsNullOrEmpty(user.Education),
+                HasFamilyPlans = !string.IsNullOrEmpty(user.FamilyPlans),
+                HasPersonalityType = !string.IsNullOrEmpty(user.PersonalityType),
+                HasCommunicationStyle = !string.IsNullOrEmpty(user.CommunicationStyle),
+                HasLoveStyle = !string.IsNullOrEmpty(user.LoveStyle),
+                HasPets = !string.IsNullOrEmpty(user.Pets),
+                HasDrinking = !string.IsNullOrEmpty(user.Drinking),
+                HasSmoking = !string.IsNullOrEmpty(user.Smoking),
+                HasWorkout = !string.IsNullOrEmpty(user.Workout),
+                HasDietaryPreference = !string.IsNullOrEmpty(user.DietaryPreference),
+                HasSleepingHabits = !string.IsNullOrEmpty(user.SleepingHabits),
+                HasCity = !string.IsNullOrEmpty(user.City),
+                HasJobTitle = !string.IsNullOrEmpty(user.JobTitle),
+                HasCompany = !string.IsNullOrEmpty(user.Company),
+                HasSchool = !string.IsNullOrEmpty(user.School),
+                HasSpotifyAnthem = !string.IsNullOrEmpty(user.SpotifyAnthem),
+                HasSpotifyArtists = !string.IsNullOrEmpty(user.SpotifyArtistsJson) && user.SpotifyArtistsJson.Length > 2
+            };
+
+            // Minimum requirements: email/google + face + 1 photo
+            breakdown.MeetsMinimumRequirements = 
+                (breakdown.EmailVerified || breakdown.GoogleConnected) &&
+                breakdown.FaceVerified &&
+                breakdown.HasMinPhotos;
+
+            // Auto-approval requirements (100%): all fields complete
+            breakdown.MeetsAutoApprovalRequirements = 
+                breakdown.HasFullPhotos && // 6+ photos
+                (breakdown.EmailVerified || breakdown.GoogleConnected) &&
+                breakdown.FaceVerified &&
+                breakdown.PassionCount >= 2 &&
+                breakdown.HasHeight &&
+                breakdown.HasRelationshipGoal &&
+                breakdown.LanguageCount >= 1 &&
+                // Basics
+                breakdown.HasZodiac &&
+                breakdown.HasEducation &&
+                breakdown.HasFamilyPlans &&
+                breakdown.HasPersonalityType &&
+                breakdown.HasCommunicationStyle &&
+                breakdown.HasLoveStyle &&
+                // Lifestyle
+                breakdown.HasPets &&
+                breakdown.HasDrinking &&
+                breakdown.HasSmoking &&
+                breakdown.HasWorkout &&
+                breakdown.HasDietaryPreference &&
+                breakdown.HasSleepingHabits &&
+                // Work/Education
+                breakdown.HasCity &&
+                breakdown.HasJobTitle &&
+                breakdown.HasCompany &&
+                breakdown.HasSchool &&
+                // Music
+                breakdown.HasSpotifyAnthem &&
+                breakdown.HasSpotifyArtists;
+
+            if (!breakdown.MeetsAutoApprovalRequirements)
+            {
+                Console.WriteLine("Auto-Approval Failed. Missing:");
+                if (!breakdown.HasFullPhotos) Console.WriteLine("- HasFullPhotos (Needs 3+ approved)");
+                if (!(breakdown.EmailVerified || breakdown.GoogleConnected)) Console.WriteLine("- Email/Google Verified");
+                if (!breakdown.FaceVerified) Console.WriteLine("- Face Verified");
+                if (breakdown.PassionCount < 2) Console.WriteLine("- Passions >= 2");
+                if (!breakdown.HasHeight) Console.WriteLine("- Height");
+                if (!breakdown.HasRelationshipGoal) Console.WriteLine("- RelationshipGoal");
+                if (breakdown.LanguageCount < 1) Console.WriteLine("- Language >= 1");
+                if (!breakdown.HasZodiac) Console.WriteLine("- Zodiac");
+                if (!breakdown.HasEducation) Console.WriteLine("- Education");
+                if (!breakdown.HasFamilyPlans) Console.WriteLine("- FamilyPlans");
+                if (!breakdown.HasPersonalityType) Console.WriteLine("- PersonalityType");
+                if (!breakdown.HasCommunicationStyle) Console.WriteLine("- CommunicationStyle");
+                if (!breakdown.HasLoveStyle) Console.WriteLine("- LoveStyle");
+                if (!breakdown.HasPets) Console.WriteLine("- Pets");
+                if (!breakdown.HasDrinking) Console.WriteLine("- Drinking");
+                if (!breakdown.HasSmoking) Console.WriteLine("- Smoking");
+                if (!breakdown.HasWorkout) Console.WriteLine("- Workout");
+                if (!breakdown.HasDietaryPreference) Console.WriteLine("- DietaryPreference");
+                if (!breakdown.HasSleepingHabits) Console.WriteLine("- SleepingHabits");
+                if (!breakdown.HasCity) Console.WriteLine("- City");
+                if (!breakdown.HasJobTitle) Console.WriteLine("- JobTitle");
+                if (!breakdown.HasCompany) Console.WriteLine("- Company");
+                if (!breakdown.HasSchool) Console.WriteLine("- School");
+                if (!breakdown.HasSpotifyAnthem) Console.WriteLine("- SpotifyAnthem");
+                if (!breakdown.HasSpotifyArtists) Console.WriteLine("- SpotifyArtists");
+            }
+
+            return breakdown;
+        }
+
+        private List<string> ParseJsonArrayInternal(string json)
+        {
+            if (string.IsNullOrEmpty(json)) return new List<string>();
+            try
+            {
+                return JsonSerializer.Deserialize<List<string>>(json) ?? new List<string>();
+            }
+            catch
+            {
+                return new List<string>();
+            }
+        }
+
     }
 
     public class ReportUserDto

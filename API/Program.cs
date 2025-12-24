@@ -12,7 +12,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
-builder.Services.AddControllers();
+builder.Services.AddControllers().AddJsonOptions(options => 
+{
+    options.JsonSerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString;
+});
 builder.Services.AddAplicationServices(builder.Configuration);
 builder.Services.AddIdentityServices(builder.Configuration);
 
@@ -265,38 +268,60 @@ try
         }
         
         // Add DateAdded column to Photos table if it doesn't exist
-        try
-        {
-            var photoConnection = context.Database.GetDbConnection();
-            await photoConnection.OpenAsync();
-            using var photoCommand = photoConnection.CreateCommand();
-            
-            // Check DateAdded column
-            photoCommand.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Photos') WHERE name='DateAdded';";
-            var dateAddedExists = Convert.ToInt32(await photoCommand.ExecuteScalarAsync());
-            if (dateAddedExists == 0)
+            try
             {
-                // Add column as nullable first
-                photoCommand.CommandText = "ALTER TABLE Photos ADD COLUMN DateAdded TEXT;";
-                await photoCommand.ExecuteNonQueryAsync();
+                var photoConnection = context.Database.GetDbConnection();
+                await photoConnection.OpenAsync();
+                using var photoCommand = photoConnection.CreateCommand();
                 
-                // Set default value for existing records
-                photoCommand.CommandText = "UPDATE Photos SET DateAdded = datetime('now') WHERE DateAdded IS NULL;";
-                await photoCommand.ExecuteNonQueryAsync();
+                // Check DateAdded column
+                photoCommand.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Photos') WHERE name='DateAdded';";
+                var dateAddedExists = Convert.ToInt32(await photoCommand.ExecuteScalarAsync());
+                if (dateAddedExists == 0)
+                {
+                    photoCommand.CommandText = "ALTER TABLE Photos ADD COLUMN DateAdded TEXT;";
+                    await photoCommand.ExecuteNonQueryAsync();
+                    photoCommand.CommandText = "UPDATE Photos SET DateAdded = datetime('now') WHERE DateAdded IS NULL;";
+                    await photoCommand.ExecuteNonQueryAsync();
+                    logger.LogInformation("Added DateAdded column to Photos table.");
+                }
+
+                // Check FaceSimilarityScore column
+                photoCommand.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Photos') WHERE name='FaceSimilarityScore';";
+                var scoreExists = Convert.ToInt32(await photoCommand.ExecuteScalarAsync());
+                if (scoreExists == 0)
+                {
+                    photoCommand.CommandText = "ALTER TABLE Photos ADD COLUMN FaceSimilarityScore REAL;";
+                    await photoCommand.ExecuteNonQueryAsync();
+                    logger.LogInformation("Added FaceSimilarityScore column to Photos table.");
+                }
+
+                // Check VerificationStatus column
+                photoCommand.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Photos') WHERE name='VerificationStatus';";
+                var verificationStatusExists = Convert.ToInt32(await photoCommand.ExecuteScalarAsync());
+                if (verificationStatusExists == 0)
+                {
+                    photoCommand.CommandText = "ALTER TABLE Photos ADD COLUMN VerificationStatus TEXT;";
+                    await photoCommand.ExecuteNonQueryAsync();
+                    logger.LogInformation("Added VerificationStatus column to Photos table.");
+                }
+
+                // Check HasFaceDetected column
+                photoCommand.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Photos') WHERE name='HasFaceDetected';";
+                var hasFaceExists = Convert.ToInt32(await photoCommand.ExecuteScalarAsync());
+                if (hasFaceExists == 0)
+                {
+                    photoCommand.CommandText = "ALTER TABLE Photos ADD COLUMN HasFaceDetected INTEGER NOT NULL DEFAULT 0;";
+                    await photoCommand.ExecuteNonQueryAsync();
+                    logger.LogInformation("Added HasFaceDetected column to Photos table.");
+                }
                 
-                logger.LogInformation("Added DateAdded column to Photos table.");
+                await photoConnection.CloseAsync();
             }
-            else
+            catch (Microsoft.Data.Sqlite.SqliteException ex)
             {
-                logger.LogDebug("DateAdded column already exists in Photos table. Skipping.");
+                logger.LogWarning(ex, "Error adding columns to Photos table: {Message}", ex.Message);
             }
-            
-            await photoConnection.CloseAsync();
-        }
-        catch (Microsoft.Data.Sqlite.SqliteException ex)
-        {
-            logger.LogWarning(ex, "Error adding DateAdded column to Photos table: {Message}", ex.Message);
-        }
         
         // Create Reports table if it doesn't exist
     try
